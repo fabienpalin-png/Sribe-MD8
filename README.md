@@ -66,6 +66,11 @@ La version 7 reste intacte dans `MD7/` ; la maquette validée est dans `maquette
   bouton « Dictionnaire du document (N) » pour ajouter/retirer des mots propre au document
   (stockés localement par document) ; ces mots ne sont plus signalés et servent aussi à la
   prédiction.
+- **Dictionnaire hors ligne** (menu Édition → Dictionnaire, palette `Ctrl+K`, clic droit sur un mot
+  → Dictionnaire, ou `/dictionnaire` dans le texte) : recherche d'un mot avec **définition** et
+  **étymologie** (Littré, 12 000 mots courants, `src/js/lexique.js`), **synonymes** (thésaurus
+  local), **famille / dérivés** et **mots proches / paronymes** cliquables ; recherche insensible
+  aux accents et suggestions de mots proches si le mot est absent du lexique.
 - **Mode lecture** plein écran (`Ctrl+L`, `Échap` pour quitter), sans lettrine : bouton `Aa`
   pour régler en direct **typographie**, **taille** et **interligne**, et bouton **Pages**
   optionnel (une page à la fois, Précédent/Suivant, flèches ← →, numéro de page).
@@ -113,6 +118,7 @@ MD8/v1/
   src/              interface de l'application (HTML/CSS/JS ES modules)
     js/markdown.js  fonctions Markdown pures (parse, sérialisation, TOC, transformations)
     js/storage.js   couche stockage (SQLite Tauri ou repli localStorage)
+    js/lexique.js   dictionnaire hors ligne (définitions, étymologies, famille, paronymes)
     js/app.js       application (éditeur, bibliothèque, palette, réglages, lecture)
   src-tauri/        coque Tauri 2 + commandes SQLite (rusqlite)
   tests/            auto-checks Node

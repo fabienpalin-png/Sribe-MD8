@@ -143,6 +143,17 @@ check('synonyms loaded', Object.keys(synData).length > 10000);
 check('synonyms maison', String(synData.maison || '').includes('baraque') && String(synData.maison || '').includes('cabane'));
 check('synonyms écrire', String(synData['écrire'] || '').includes('rédiger'));
 
+// --- Lexique / dictionnaire hors ligne ----------------------------
+const lexMod = await import('../src/js/lexique.js');
+const lexData = JSON.parse(lexMod.LEXIQUE_TEXT);
+check('lexique loaded', Object.keys(lexData).length >= 12000);
+check('lexique définition maison', String(lexData.maison && lexData.maison.d || '').includes('Bâtiment servant de logis'));
+check('lexique étymologie maison', String(lexData.maison && lexData.maison.e || '').includes('mansionem'));
+check('lexique étymologie homme', String(lexData.homme && lexData.homme.e || '').includes('hominem'));
+check('lexique famille maison', Array.isArray(lexData.maison && lexData.maison.f) && lexData.maison.f.includes('maisonnette'));
+check('lexique mots proches maison', Array.isArray(lexData.maison && lexData.maison.p) && lexData.maison.p.includes('raison') && lexData.maison.p.includes('saison'));
+check('lexique mots proches homme', Array.isArray(lexData.homme && lexData.homme.p) && lexData.homme.p.includes('comme') && lexData.homme.p.includes('pomme'));
+
 // --- Storage fallback (localStorage) ------------------------------
 const mem = {};
 globalThis.localStorage = {

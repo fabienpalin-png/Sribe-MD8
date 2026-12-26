@@ -1487,6 +1487,7 @@ function openProofContextMenu(x, y, entry) {
     '<p class="pcm-msg">' + escapeHtml(match.message || '') + '</p>' +
     (suggestions ? '<div class="pcm-suggestions">' + suggestions + '</div>' : '') +
     synonymsBlockFor(word) +
+    '<div class="pcm-dict-row"><button type="button" class="pcm-suggestion soft" data-pcm-action="dictionary" data-pcm-dict-word="' + escapeHtml(word) + '">Dictionnaire : définitions, étymologie</button></div>' +
     '<div class="pcm-actions">' +
       (isSpell ? '<button type="button" data-pcm-action="add-dict" data-pcm-index="' + index + '">Ajouter au dictionnaire</button>' : '') +
       '<button type="button" data-pcm-action="ignore" data-pcm-index="' + index + '">Ignorer</button>' +
@@ -1602,6 +1603,7 @@ function openGenericContextMenu(x, y, target) {
     '</div>' : '') +
     (selectedText ? '<div class="pcm-comment-row"><button type="button" class="pcm-suggestion soft" data-pcm-action="add-comment">Commenter la sélection</button></div>' : '') +
     (wordInfo ? synonymsBlockFor(wordInfo.word) : '') +
+    (wordInfo ? '<div class="pcm-dict-row"><button type="button" class="pcm-suggestion soft" data-pcm-action="dictionary" data-pcm-dict-word="' + escapeHtml(wordInfo.word) + '">Dictionnaire : définitions, étymologie</button></div>' : '') +
     '<div class="pcm-generic-actions">' +
       '<button type="button" data-pcm-action="cut">Couper <span>Ctrl X</span></button>' +
       '<button type="button" data-pcm-action="copy">Copier <span>Ctrl C</span></button>' +
@@ -1852,6 +1854,214 @@ function getSynonymsFor(word) {
   const raw = synonymsData[key];
   if (!raw || typeof raw !== 'string') return [];
   return raw.split('|').filter(Boolean).slice(0, 12);
+}
+
+// ------------------------------------------------------------
+// Dictionnaire hors ligne : definitions et etymologie (Littre),
+// synonymes, famille de mots et mots proches (paronymes).
+// ------------------------------------------------------------
+
+let lexiqueData = null;
+let lexiquePromise = null;
+let lexiqueIndexCache = null;
+
+function ensureLexique() {
+  if (lexiqueData) return Promise.resolve(lexiqueData);
+  if (!lexiquePromise) {
+    lexiquePromise = import('./lexique.js').then(function (mod) {
+      try {
+        lexiqueData = JSON.parse(mod.LEXIQUE_TEXT || '{}');
+      } catch (e) {
+        lexiqueData = {};
+      }
+      lexiqueIndexCache = null;
+      return lexiqueData;
+    }).catch(function () {
+      lexiquePromise = null;
+      lexiqueData = {};
+      return lexiqueData;
+    });
+  }
+  return lexiquePromise;
+}
+
+function lexiqueIndex() {
+  if (!lexiqueData) return { keys: [], norm: {} };
+  if (!lexiqueIndexCache) {
+    const keys = Object.keys(lexiqueData).sort(function (a, b) { return a.localeCompare(b, 'fr'); });
+    const norm = {};
+    keys.forEach(function (word) {
+      const n = normalizeText(word);
+      if (n && !norm[n]) norm[n] = word;
+    });
+    lexiqueIndexCache = { keys: keys, norm: norm };
+  }
+  return lexiqueIndexCache;
+}
+
+function dictionarySearchWord(value) {
+  return normalizeDictWord(value);
+}
+
+function resolveLexiqueKey(word) {
+  if (!lexiqueData || !word) return '';
+  if (lexiqueData[word]) return word;
+  const idx = lexiqueIndex();
+  return idx.norm[normalizeText(word)] || '';
+}
+
+function dictionarySuggestionWords(key, limit) {
+  if (!lexiqueData || !key) return [];
+  const idx = lexiqueIndex();
+  const q = normalizeText(key);
+  const starts = [];
+  const contains = [];
+  for (let i = 0; i < idx.keys.length; i++) {
+    const w = idx.keys[i];
+    const n = normalizeText(w);
+    if (n.indexOf(q) === 0) starts.push(w);
+    else if (q.length >= 3 && n.indexOf(q) !== -1) contains.push(w);
+    if (starts.length >= (limit || 12)) break;
+  }
+  return starts.concat(contains).slice(0, limit || 12);
+}
+
+function dictionaryChipsHtml(list) {
+  return list.map(function (word) {
+    return '<button type="button" class="dict-chip" data-dict-word="' + escapeHtml(word) + '">' + escapeHtml(word) + '</button>';
+  }).join('');
+}
+
+function dictionarySectionHtml(title, body) {
+  return '<div class="dict-section">' +
+    '<div class="dict-section-title">' + title + '</div>' +
+    body +
+  '</div>';
+}
+
+function renderDictionaryEntry(word) {
+  const host = document.getElementById('dict-content');
+  if (!host) return;
+  const key = dictionarySearchWord(word);
+  if (!key) {
+    host.innerHTML = '<p class="stats-empty">Saisissez un mot pour afficher sa définition, son étymologie, ses synonymes, sa famille et des mots proches.</p>';
+    return;
+  }
+  if (!lexiqueData || !synonymsData) {
+    const pending = [];
+    if (!lexiqueData) pending.push(ensureLexique());
+    if (!synonymsData) pending.push(ensureSynonyms());
+    host.innerHTML = '<p class="stats-empty">Chargement du dictionnaire…</p>';
+    Promise.all(pending).then(function () {
+      const input = document.getElementById('dict-input');
+      if (input && dictionarySearchWord(input.value) === key) renderDictionaryEntry(key);
+    });
+    return;
+  }
+  const resolved = resolveLexiqueKey(key);
+  const entry = resolved ? lexiqueData[resolved] : null;
+  const displayWord = resolved || key;
+  const syns = getSynonymsFor(displayWord);
+  const family = entry && Array.isArray(entry.f) ? entry.f : [];
+  const paronyms = entry && Array.isArray(entry.p) ? entry.p : [];
+  let html = '<div class="dict-word">' + escapeHtml(displayWord) + '</div>';
+  if (entry) {
+    html += dictionarySectionHtml(
+      'Définition <span>(Littré)</span>',
+      entry.d ? '<p class="dict-def">' + escapeHtml(entry.d) + '</p>' : '<p class="stats-empty">Aucune définition disponible.</p>'
+    );
+    if (entry.e) {
+      html += dictionarySectionHtml(
+        'Étymologie <span>(Littré)</span>',
+        '<p class="dict-etymology">' + escapeHtml(entry.e) + '</p>'
+      );
+    }
+    html += dictionarySectionHtml(
+      'Synonymes',
+      syns.length ? '<div class="dict-chips">' + dictionaryChipsHtml(syns) + '</div>' : '<p class="stats-empty">Aucun synonyme connu.</p>'
+    );
+    if (family.length) {
+      html += dictionarySectionHtml(
+        'Famille / dérivés',
+        '<div class="dict-chips">' + dictionaryChipsHtml(family) + '</div>'
+      );
+    }
+    if (paronyms.length) {
+      html += dictionarySectionHtml(
+        'Mots proches / paronymes',
+        '<div class="dict-chips">' + dictionaryChipsHtml(paronyms) + '</div>'
+      );
+    }
+  } else {
+    const hasLexique = lexiqueIndex().keys.length > 0;
+    html += hasLexique
+      ? '<p class="stats-empty">Aucune entrée pour « ' + escapeHtml(key) + ' » dans le lexique local (12 000 mots courants).</p>'
+      : '<p class="stats-empty">Le lexique local n\'a pas pu être chargé.</p>';
+    if (syns.length) {
+      html += dictionarySectionHtml(
+        'Synonymes',
+        '<div class="dict-chips">' + dictionaryChipsHtml(syns) + '</div>'
+      );
+    }
+    const suggestions = dictionarySuggestionWords(key, 12);
+    if (suggestions.length) {
+      html += dictionarySectionHtml(
+        'Mots proches dans le lexique',
+        '<div class="dict-chips">' + dictionaryChipsHtml(suggestions) + '</div>'
+      );
+    }
+  }
+  host.innerHTML = html;
+}
+
+function openDictionaryModal(initialWord) {
+  ensureLexique();
+  ensureSynonyms();
+  const card = showModal(
+    '<h2>Dictionnaire</h2>' +
+    '<p>Définitions et étymologies (Littré), synonymes, famille de mots et mots proches — hors ligne.</p>' +
+    '<div class="dict-search">' +
+      '<input class="modal-input" id="dict-input" type="text" placeholder="Rechercher un mot…" autocomplete="off" spellcheck="false" value="' + escapeHtml(initialWord || '') + '">' +
+      '<button class="btn btn-accent" id="dict-search-btn" type="button">Chercher</button>' +
+    '</div>' +
+    '<div class="dict-content" id="dict-content"></div>' +
+    '<div class="modal-actions"><button class="btn btn-primary" id="modal-ok-btn" type="button">Fermer</button></div>'
+  );
+  card.classList.add('modal-wide');
+  const input = card.querySelector('#dict-input');
+  const host = card.querySelector('#dict-content');
+  let searchTimer = null;
+  function search() {
+    const word = dictionarySearchWord(input.value);
+    if (!word) { renderDictionaryEntry(''); return; }
+    renderDictionaryEntry(word);
+  }
+  card.querySelector('#dict-search-btn').addEventListener('click', function () {
+    clearTimeout(searchTimer);
+    search();
+  });
+  input.addEventListener('input', function () {
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(search, 180);
+  });
+  input.addEventListener('keydown', function (event) {
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      clearTimeout(searchTimer);
+      search();
+    }
+  });
+  host.addEventListener('click', function (event) {
+    const chip = event.target.closest('[data-dict-word]');
+    if (!chip) return;
+    input.value = chip.getAttribute('data-dict-word');
+    clearTimeout(searchTimer);
+    renderDictionaryEntry(input.value);
+  });
+  card.querySelector('#modal-ok-btn').addEventListener('click', hideModal);
+  $('modal-overlay').onclick = function (event) { if (event.target === $('modal-overlay')) hideModal(); };
+  renderDictionaryEntry(dictionarySearchWord(input.value));
+  if (!input.value) input.focus();
 }
 
 function renderSynonymChips(key) {
@@ -2488,6 +2698,7 @@ const SLASH_ITEMS = [
   { id: 'open-library', label: 'Bibliothèque', icon: '▤', hint: 'Ctrl P', group: 'Action', command: 'open-library' },
   { id: 'find-replace', label: 'Rechercher et remplacer', icon: '⌕', hint: 'Ctrl H', group: 'Action', command: 'find-replace' },
   { id: 'stats', label: 'Statistiques', icon: '∑', hint: '', group: 'Action', command: 'stats' },
+  { id: 'dictionary', label: 'Dictionnaire', icon: 'D', hint: 'définitions, synonymes', group: 'Action', command: 'dictionary' },
   { id: 'reading', label: 'Mode lecture', icon: 'Aa', hint: 'Ctrl L', group: 'Action', command: 'reading' },
   { id: 'settings', label: 'Écriture et apparence', icon: '⚙', hint: '', group: 'Action', command: 'settings' }
 ];
@@ -3452,7 +3663,8 @@ const COMMANDS = [
   { id: 'redo', label: 'Rétablir', group: 'Édition', hint: 'Ctrl Y' },
   { id: 'find-replace', label: 'Rechercher et remplacer…', group: 'Édition', hint: 'Ctrl H' },
   { id: 'stats', label: 'Statistiques du document', group: 'Édition', hint: '' },
-  { id: 'relecteur', label: 'Relecteur — correcteur local', group: 'Édition', hint: 'Ctrl R' },
+  { id: 'relecteur', label: 'Relecteur - correcteur local', group: 'Édition', hint: 'Ctrl R' },
+  { id: 'dictionary', label: 'Dictionnaire - définitions, étymologie, synonymes', group: 'Édition', hint: 'hors ligne' },
   { id: 'toggle-source', label: 'Code Markdown brut', group: 'Affichage', hint: 'Ctrl Maj M' },
   { id: 'reading', label: 'Mode lecture', group: 'Affichage', hint: 'Ctrl L' },
   { id: 'fullscreen', label: 'Plein écran', group: 'Affichage', hint: 'F11' },
@@ -3554,6 +3766,7 @@ function runCommand(id) {
     case 'find-replace': openFindReplace(); break;
     case 'stats': openStats(); break;
     case 'relecteur': openProofreadPanel('corrections'); break;
+    case 'dictionary': openDictionaryModal(); break;
     case 'citations': notYet('Les citations et sources'); break;
     case 'history': openHistoryModal(); break;
     case 'book': notYet('Le projet livre et les chapitres'); break;
@@ -3945,6 +4158,7 @@ function showHelp() {
     '<p><strong>Prédiction de mots :</strong> <kbd>Espace</kbd> valide la proposition sélectionnée, <kbd>↑</kbd>/<kbd>↓</kbd> change de proposition, <kbd>Tab</kbd> ignore la proposition sans modifier le texte, <kbd>Échap</kbd> masque la barre.</p>' +
     '<p><strong>Code Markdown brut :</strong> bouton <code>MD</code> en haut à droite ou <kbd>Ctrl</kbd>+<kbd>Maj</kbd>+<kbd>M</kbd> pour afficher/éditer le Markdown source, puis revenir à l’aperçu (le document reste affiché en encre neutre, sans couleur).</p>' +
     '<p><strong>Relecteur :</strong> bouton ✓ en haut à droite, <kbd>Ctrl</kbd>+<kbd>R</kbd> ou onglet « Relecteur » du panneau de droite. Correcteur local Grammalecte hors ligne : fautes surlignées par couleur (orthographe rouge, grammaire ambre, répétitions bleu), suggestions cliquables, remplacer / ignorer / tout corriger. <strong>Clic droit sur un mot surligné</strong> : propositions à valider directement sur le mot.</p>' +
+    '<p><strong>Dictionnaire :</strong> menu Édition → Dictionnaire, palette <kbd>Ctrl</kbd>+<kbd>K</kbd> (« dictionnaire »), clic droit sur un mot → Dictionnaire, ou <code>/dictionnaire</code> dans le texte. Hors ligne : définitions et étymologies (Littré), synonymes, famille de mots et mots proches ; taper un mot et cliquer sur une puce pour naviguer.</p>' +
     '<p><strong>Raccourcis :</strong><br>' +
     '<kbd>Ctrl</kbd>+<kbd>K</kbd> palette de commandes · <kbd>Ctrl</kbd>+<kbd>P</kbd> basculer de document · <kbd>Ctrl</kbd>+<kbd>S</kbd> enregistrer · <kbd>Ctrl</kbd>+<kbd>E</kbd> exporter en .md · <kbd>Ctrl</kbd>+<kbd>L</kbd> mode lecture · <kbd>Ctrl</kbd>+<kbd>N</kbd> nouveau document · <kbd>Ctrl</kbd>+<kbd>,</kbd> réglages (affichage, police, taille) · <kbd>Ctrl</kbd>+<kbd>Maj</kbd>+<kbd>M</kbd> code Markdown brut · <kbd>F1</kbd> aide · <kbd>Échap</kbd> fermer.</p>' +
     '<p><strong>Stockage :</strong> vos documents restent sur cet appareil (SQLite dans l’application, repli localStorage dans le navigateur).</p>' +
@@ -4159,6 +4373,9 @@ function bindEvents() {
         runContextEditAction(action);
       } else if (action === 'synonym') {
         replaceContextWord(btn.getAttribute('data-pcm-word'));
+      } else if (action === 'dictionary') {
+        const dictWord = btn.getAttribute('data-pcm-dict-word') || (state.contextWord && state.contextWord.word) || '';
+        openDictionaryModal(dictWord);
       } else if (action === 'add-comment') {
         openNewCommentDialog(state.currentCommentTarget || '');
       } else if (action === 'fmt-bold' || action === 'fmt-italic') {
