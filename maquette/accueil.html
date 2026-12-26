@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ScribeMD 8 — Maquette · Accueil / Bibliothèque locale</title>
+  <link rel="stylesheet" href="mockup.css">
+</head>
+<body>
+
+  <header class="sheet-top">
+    <a class="sheet-brand" href="index.html">
+      <svg class="mark small" viewBox="0 0 32 32" aria-hidden="true">
+        <rect x="2" y="2" width="28" height="28" rx="8" fill="#24201a"/>
+        <path d="M9 10.5h14M9 15.5h10M9 20.5h12" stroke="#f8f4ec" stroke-width="1.9" stroke-linecap="round"/>
+        <circle cx="23.5" cy="21" r="2.4" fill="#c9784f"/>
+      </svg>
+      ScribeMD 8 · Maquette bureau
+    </a>
+    <nav class="sheet-links" aria-label="?crans de la maquette">
+      <a class="is-active" href="accueil.html">01 Accueil</a>
+      <a href="editeur.html">02 ?diteur</a>
+      <a href="relecteur.html">02b Relecteur</a>
+      <a href="citations.html">02c Citations</a>
+      <a href="recherche.html">02d Recherche</a>
+      <a href="historique.html">02e Historique</a>
+      <a href="lecture.html">02f Lecture</a>
+      <a href="livre.html">02h Livre</a>
+      <a href="menu.html">03 Menu</a>
+      <a href="reglages.html">04 R?glages</a>
+      <a href="sauvegarde.html">04b Sauvegarde</a>
+      <a href="aide.html">05 Aide</a>
+    </nav>
+  </header>
+
+  <div class="stage">
+    <div class="app-window" role="img" aria-label="Maquette de l'écran Accueil de ScribeMD 8">
+
+      <div class="window-bar">
+        <div class="window-title">
+          <svg class="mark small" viewBox="0 0 32 32" aria-hidden="true">
+            <rect x="2" y="2" width="28" height="28" rx="8" fill="#24201a"/>
+            <path d="M9 10.5h14M9 15.5h10M9 20.5h12" stroke="#f8f4ec" stroke-width="1.9" stroke-linecap="round"/>
+            <circle cx="23.5" cy="21" r="2.4" fill="#c9784f"/>
+          </svg>
+          ScribeMD — Bureau
+        </div>
+        <div class="window-controls" aria-hidden="true">
+          <span>—</span><span>□</span><span>×</span>
+        </div>
+      </div>
+
+      <div class="home-layout">
+
+        <aside class="home-sidebar">
+          <div class="brand-lockup">
+            <svg class="mark" viewBox="0 0 32 32" aria-hidden="true">
+              <rect x="2" y="2" width="28" height="28" rx="8" fill="#24201a"/>
+              <path d="M9 10.5h14M9 15.5h10M9 20.5h12" stroke="#f8f4ec" stroke-width="1.9" stroke-linecap="round"/>
+              <circle cx="23.5" cy="21" r="2.4" fill="#c9784f"/>
+            </svg>
+            <div>
+              <div class="brand-name">ScribeMD</div>
+              <span class="brand-sub">Écrire, simplement</span>
+            </div>
+          </div>
+
+          <nav class="side-nav" aria-label="Navigation principale">
+            <div class="side-label">Espace de travail</div>
+            <a class="side-link is-active" href="#">
+              <svg class="side-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M3.5 5.5c2.5 0 4.5.6 6.5 2 2-1.4 4-2 6.5-2v9c-2.5 0-4.5.6-6.5 2-2-1.4-4-2-6.5-2v-9Z"/>
+                <path d="M10 7.5v9"/>
+              </svg>
+              Bibliothèque
+              <span class="count">8</span>
+            </a>
+            <a class="side-link" href="#">
+              <svg class="side-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M4 3.5h8l4 4v9H4v-13Z"/><path d="M12 3.5v4h4M7 10.5h6M7 13.5h4"/>
+              </svg>
+              Fichiers récents
+              <span class="count">4</span>
+            </a>
+            <a class="side-link is-muted" href="#">
+              <svg class="side-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M4.5 5.5h11M5.5 5.5l.7 10.5h7.6l.7-10.5M8 5.5V4h4v1.5M8.5 8.5v5M11.5 8.5v5"/>
+              </svg>
+              Corbeille
+              <span class="count">2</span>
+            </a>
+          </nav>
+
+          <div>
+            <div class="side-label">Dossiers</div>
+            <div class="side-folders">
+              <a class="folder-link" href="#"><span class="folder-dot c1"></span> Essais <span class="count" style="margin-left:auto;font-size:10px;opacity:.6">3</span></a>
+              <a class="folder-link" href="#"><span class="folder-dot c2"></span> Journal <span class="count" style="margin-left:auto;font-size:10px;opacity:.6">2</span></a>
+              <a class="folder-link" href="#"><span class="folder-dot c3"></span> Lectures <span class="count" style="margin-left:auto;font-size:10px;opacity:.6">1</span></a>
+              <a class="folder-link" href="#"><span class="folder-dot"></span> Sans dossier</a>
+            </div>
+          </div>
+
+          <div class="sidebar-foot">
+            <div class="local-chip">
+              <span class="pulse"></span>
+              <div>
+                <strong>Local · aucune connexion requise</strong>
+                <span>Vos écrits restent sur cet appareil.</span>
+              </div>
+            </div>
+            <div class="sidebar-links">
+              <a href="#">Réglages</a>
+              <a href="#">Aide</a>
+              <a href="#">À propos</a>
+            </div>
+          </div>
+        </aside>
+
+        <main class="home-main">
+
+          <div class="home-head">
+            <div>
+              <p class="eyebrow">Bibliothèque locale · écran secondaire</p>
+              <h1>Vos écrits, <em>à portée de main.</em></h1>
+              <p class="home-sub">Le lancement ouvre directement votre dernier document. Ici, rangez, retrouvez et ouvrez vos textes — tout reste sur cet appareil.</p>
+            </div>
+            <div class="head-actions">
+              <a class="btn btn-ghost" href="#">
+                <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M3.5 6.5h5l1.5 1.5h6.5v7.5h-13v-9Z"/>
+                </svg>
+                Ouvrir un fichier .md
+              </a>
+              <a class="btn btn-accent" href="editeur.html">
+                <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+                  <path d="M10 4v12M4 10h12"/>
+                </svg>
+                Nouveau document
+              </a>
+            </div>
+          </div>
+
+          <section class="continue-card">
+            <div>
+              <div class="card-kicker">Reprendre l’écriture <span class="tag">En cours</span></div>
+              <h2>L’art de l’attention</h2>
+              <p class="continue-excerpt">Écrire demande moins de temps qu’on ne le croit. Ce qu’il faut, c’est un endroit calme où les idées ne sont pas interrompues…</p>
+              <div class="continue-meta">
+                <span>Modifié il y a 12 min</span>
+                <span>·</span>
+                <span>1 248 mots</span>
+                <span>·</span>
+                <span>Essais</span>
+              </div>
+            </div>
+            <div class="continue-side">
+              <div class="progress-ring" aria-label="Objectif d’écriture : 62 %">
+                <svg viewBox="0 0 58 58" aria-hidden="true">
+                  <circle class="ring-bg" cx="29" cy="29" r="24" fill="none" stroke-width="4"/>
+                  <circle class="ring-val" cx="29" cy="29" r="24" fill="none" stroke-width="4" stroke-dasharray="150.8" stroke-dashoffset="57.3"/>
+                </svg>
+                <span>62%</span>
+              </div>
+              <a class="continue-open" href="editeur.html">
+                Continuer
+                <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M4 10h11M10.5 5.5 15 10l-4.5 4.5"/>
+                </svg>
+              </a>
+            </div>
+          </section>
+
+          <div class="library-toolbar">
+            <div class="section-title">
+              <h2>Documents</h2>
+              <span>8 documents · 42 Ko</span>
+            </div>
+            <label class="search-box">
+              <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true">
+                <circle cx="9" cy="9" r="5.2"/><path d="m13 13 3.5 3.5"/>
+              </svg>
+              <input type="search" placeholder="Rechercher un document…" aria-label="Rechercher un document">
+            </label>
+          </div>
+
+          <div class="filter-row">
+            <span class="chip is-active">Tous</span>
+            <span class="chip">Récents</span>
+            <span class="chip">Sans dossier</span>
+            <span class="chip">Essais</span>
+            <span class="chip">Journal</span>
+            <span class="chip">Lectures</span>
+            <span class="new-folder-btn">+ Nouveau dossier</span>
+          </div>
+
+          <div class="bulk-bar">
+            <span class="bb-count">2 sélectionnés</span>
+            <span class="bb-btn">Déplacer vers…</span>
+            <span class="bb-btn">Épingler</span>
+            <span class="bb-btn">Exporter</span>
+            <span class="bb-btn">Mettre à la corbeille</span>
+            <span class="bb-spacer"></span>
+            <span class="bb-btn">Tout désélectionner</span>
+          </div>
+
+          <div class="library-grid">
+            <div class="doc-list">
+              <a class="doc-row" href="editeur.html">
+                <span class="row-check" aria-hidden="true"></span>
+                <span class="doc-glyph" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+                <div style="min-width:0">
+                  <p class="doc-title">L’art de l’attention</p>
+                  <p class="doc-excerpt">Écrire demande moins de temps qu’on ne le croit. Ce qu’il faut, c’est un endroit calme…</p>
+                </div>
+                <div class="doc-meta">
+                  <div class="doc-meta-text">il y a 12 min<br>1 248 mots <span class="folder-pill">Essais</span></div>
+                  <span class="row-more" aria-label="Actions du document">⋯</span>
+                </div>
+              </a>
+
+              <a class="doc-row" href="editeur.html">
+                <span class="row-check is-checked" aria-hidden="true"></span>
+                <span class="doc-glyph" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+                <div style="min-width:0">
+                  <p class="doc-title">Carnet du matin — 14 décembre</p>
+                  <p class="doc-excerpt">La lumière était basse sur la table. J’ai ouvert le carnet sans savoir ce qui viendrait…</p>
+                </div>
+                <div class="doc-meta">
+                  <div class="doc-meta-text">hier, 08:14<br>412 mots <span class="folder-pill">Journal</span></div>
+                  <span class="row-more is-open" aria-label="Actions du document">⋯</span>
+                </div>
+                <div class="row-menu" role="menu" aria-label="Actions sur le document">
+                  <div class="rm-item">Ouvrir <span class="key">Entrée</span></div>
+                  <div class="rm-item">Renommer <span class="key">F2</span></div>
+                  <div class="rm-item">Déplacer vers… <span class="key">Ctrl M</span></div>
+                  <div class="rm-item">Dupliquer <span class="key">Ctrl D</span></div>
+                  <div class="rm-item">Épingler en tête</div>
+                  <div class="rm-item">Exporter .md <span class="key">Ctrl E</span></div>
+                  <div class="rm-sep"></div>
+                  <div class="rm-item danger">Mettre à la corbeille <span class="key">Suppr</span></div>
+                </div>
+              </a>
+
+              <a class="doc-row" href="editeur.html">
+                <span class="row-check is-checked" aria-hidden="true"></span>
+                <span class="doc-glyph" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+                <div style="min-width:0">
+                  <p class="doc-title">Notes de lecture — Le geste et la parole</p>
+                  <p class="doc-excerpt">Le geste précède la parole. L’outil n’est pas un objet neutre : il façonne celui qui l’utilise…</p>
+                </div>
+                <div class="doc-meta">
+                  <div class="doc-meta-text">12 déc.<br>736 mots <span class="folder-pill">Lectures</span></div>
+                  <span class="row-more" aria-label="Actions du document">⋯</span>
+                </div>
+              </a>
+
+              <a class="doc-row" href="editeur.html">
+                <span class="row-check" aria-hidden="true"></span>
+                <span class="doc-glyph" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+                <div style="min-width:0">
+                  <p class="doc-title">Idées pour un essai sur le silence</p>
+                  <p class="doc-excerpt">Le silence n’est pas l’absence de bruit. C’est une qualité d’écoute, une place laissée…</p>
+                </div>
+                <div class="doc-meta">
+                  <div class="doc-meta-text">10 déc.<br>289 mots <span class="folder-pill">Essais</span></div>
+                  <span class="row-more" aria-label="Actions du document">⋯</span>
+                </div>
+              </a>
+
+              <a class="doc-row" href="editeur.html">
+                <span class="row-check" aria-hidden="true"></span>
+                <span class="doc-glyph" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+                <div style="min-width:0">
+                  <p class="doc-title">Brouillon sans titre</p>
+                  <p class="doc-excerpt">…</p>
+                </div>
+                <div class="doc-meta">
+                  <div class="doc-meta-text">9 déc.<br>18 mots</div>
+                  <span class="row-more" aria-label="Actions du document">⋯</span>
+                </div>
+              </a>
+            </div>
+
+            <aside class="recent-files">
+              <h3>Fichiers récents</h3>
+              <p class="note">Fichiers <code>.md</code> liés directement sur votre disque.</p>
+              <div class="file-grid">
+                <a class="file-item" href="editeur.html">
+                  <span class="file-name">
+                    <svg width="13" height="13" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M4 3.5h8l4 4v9H4v-13Z"/><path d="M12 3.5v4h4"/></svg>
+                    attention.md
+                  </span>
+                  <span class="file-path">Documents\Écrits\Essais</span>
+                  <span class="file-date">Modifié il y a 12 min · 4,2 Ko</span>
+                </a>
+                <a class="file-item" href="editeur.html">
+                  <span class="file-name">
+                    <svg width="13" height="13" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M4 3.5h8l4 4v9H4v-13Z"/><path d="M12 3.5v4h4"/></svg>
+                    carnet-2026-12-14.md
+                  </span>
+                  <span class="file-path">Documents\Journal</span>
+                  <span class="file-date">Hier · 1,6 Ko</span>
+                </a>
+                <a class="file-item" href="editeur.html">
+                  <span class="file-name">
+                    <svg width="13" height="13" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M4 3.5h8l4 4v9H4v-13Z"/><path d="M12 3.5v4h4"/></svg>
+                    notes-lecture.md
+                  </span>
+                  <span class="file-path">Documents\Lectures</span>
+                  <span class="file-date">12 déc. · 3,1 Ko</span>
+                </a>
+              </div>
+              <div class="drop-hint">
+                Glissez un fichier <strong>.md</strong> ici<br>pour l’ouvrir dans l’éditeur.
+              </div>
+            </aside>
+          </div>
+
+          <footer class="app-foot">
+            <span>ScribeMD 8 · Maquette bureau · stockage local SQLite</span>
+            <span>v0.1 — 26 décembre 2026</span>
+          </footer>
+
+        </main>
+      </div>
+    </div>
+  </div>
+
+  <section class="notes" aria-label="Notes de maquette">
+    <div class="note-card">
+      <h3>Écran secondaire</h3>
+      <p><strong>Ce n’est pas l’écran de démarrage.</strong> Au lancement, ScribeMD ouvre
+        directement le dernier document dans l’éditeur, prêt à écrire. La bibliothèque s’atteint
+        ensuite par « Bibliothèque », le menu ou <kbd>Ctrl</kbd>+<kbd>P</kbd> : elle sert à
+        ranger, retrouver, importer et ouvrir un fichier, sans jamais s’imposer.</p>
+    </div>
+    <div class="note-card">
+      <h3>États prévus</h3>
+      <div class="state-pills">
+        <span class="state-pill">Premier lancement (vide)</span>
+        <span class="state-pill">Bibliothèque remplie</span>
+        <span class="state-pill">Recherche sans résultat</span>
+        <span class="state-pill">Corbeille</span>
+        <span class="state-pill">Hors ligne / local</span>
+      </div>
+      <p style="margin-top:10px">Le bandeau « Local · aucune connexion requise » remplace l’ancien voyant serveur
+        rouge : pas d’angoisse, l’application fonctionne.</p>
+    </div>
+    <div class="note-card">
+      <h3>Actions de bibliothèque</h3>
+      <ul>
+        <li><strong>Un document</strong> : menu ⋯ (ou clic droit) — Ouvrir, Renommer, Déplacer vers…, Dupliquer, Épingler, Exporter <code>.md</code>, Mettre à la corbeille. Raccourcis affichés.</li>
+        <li><strong>Plusieurs documents</strong> : cases à cocher + barre d’actions groupées (déplacer, épingler, exporter, corbeille).</li>
+        <li><strong>Dossiers</strong> : « + Nouveau dossier », glisser-déposer pour déplacer ; recherche globale FTS5 (<kbd>Ctrl</kbd>+<kbd>Maj</kbd>+<kbd>F</kbd>).</li>
+        <li>Barre latérale : Bibliothèque, Fichiers récents, Corbeille, dossiers ; actions fréquentes en haut (Ouvrir, Nouveau).</li>
+        <li>Tout au clavier : flèches pour parcourir, <kbd>Entrée</kbd> ouvrir, <kbd>F2</kbd> renommer, <kbd>Ctrl</kbd>+<kbd>D</kbd> dupliquer, <kbd>Suppr</kbd> corbeille.</li>
+      </ul>
+    </div>
+  </section>
+
+</body>
+</html>

@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ScribeMD 8 — Maquette · Historique &amp; corbeille</title>
+  <link rel="stylesheet" href="mockup.css">
+</head>
+<body>
+
+  <header class="sheet-top">
+    <a class="sheet-brand" href="index.html">
+      <svg class="mark small" viewBox="0 0 32 32" aria-hidden="true">
+        <rect x="2" y="2" width="28" height="28" rx="8" fill="#24201a"/>
+        <path d="M9 10.5h14M9 15.5h10M9 20.5h12" stroke="#f8f4ec" stroke-width="1.9" stroke-linecap="round"/>
+        <circle cx="23.5" cy="21" r="2.4" fill="#c9784f"/>
+      </svg>
+      ScribeMD 8 · Maquette bureau
+    </a>
+    <nav class="sheet-links" aria-label="?crans de la maquette">
+      <a href="accueil.html">01 Accueil</a>
+      <a href="editeur.html">02 ?diteur</a>
+      <a href="relecteur.html">02b Relecteur</a>
+      <a href="citations.html">02c Citations</a>
+      <a href="recherche.html">02d Recherche</a>
+      <a class="is-active" href="historique.html">02e Historique</a>
+      <a href="lecture.html">02f Lecture</a>
+      <a href="livre.html">02h Livre</a>
+      <a href="menu.html">03 Menu</a>
+      <a href="reglages.html">04 R?glages</a>
+      <a href="sauvegarde.html">04b Sauvegarde</a>
+      <a href="aide.html">05 Aide</a>
+    </nav>
+  </header>
+
+  <div class="stage">
+    <div class="app-window" role="img" aria-label="Maquette de l'historique des versions et de la corbeille de ScribeMD 8">
+
+      <div class="window-bar">
+        <div class="window-title">
+          <svg class="mark small" viewBox="0 0 32 32" aria-hidden="true">
+            <rect x="2" y="2" width="28" height="28" rx="8" fill="#24201a"/>
+            <path d="M9 10.5h14M9 15.5h10M9 20.5h12" stroke="#f8f4ec" stroke-width="1.9" stroke-linecap="round"/>
+            <circle cx="23.5" cy="21" r="2.4" fill="#c9784f"/>
+          </svg>
+          ScribeMD — Bureau
+        </div>
+        <div class="window-controls" aria-hidden="true"><span>—</span><span>□</span><span>×</span></div>
+      </div>
+
+      <div class="editor-shell">
+        <header class="editor-top">
+          <a class="editor-back" href="editeur.html">
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11.5 4.5 6 10l5.5 5.5"/></svg>
+            Écriture
+          </a>
+          <div class="editor-top-title">L’art de l’attention</div>
+          <div class="editor-top-right">
+            <span class="save-state"><span class="dot"></span><span class="label">Enregistré · 14:32</span></span>
+            <button class="icon-btn" type="button" aria-label="Menu"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M4 6h12M4 10h12M4 14h8"/></svg></button>
+          </div>
+        </header>
+
+        <div class="help-scene">
+          <div class="help-bg" aria-hidden="true">
+            <div class="page">
+              <h1>L’art de l’attention</h1>
+              <div class="prose"><p>Écrire demande moins de temps qu’on ne le croit. Ce qu’il faut, c’est un endroit calme où les idées ne sont pas interrompues par le premier outil venu.</p></div>
+            </div>
+          </div>
+
+          <section class="history-overlay" aria-label="Historique des versions et corbeille">
+            <aside class="history-side">
+              <h2>Historique</h2>
+              <div class="history-tabs" role="tablist" aria-label="Historique ou corbeille">
+                <span class="history-tab is-active" role="tab" aria-selected="true">Versions</span>
+                <span class="history-tab" role="tab" aria-selected="false">Corbeille (2)</span>
+              </div>
+
+              <div class="timeline">
+                <div class="tl-item">
+                  <span class="tl-dot"></span>
+                  <div>
+                    <p class="tl-when">Aujourd’hui · 14:32</p>
+                    <p class="tl-what">Sauvegarde automatique · 1 248 mots</p>
+                  </div>
+                </div>
+                <div class="tl-item is-active">
+                  <span class="tl-dot"></span>
+                  <div>
+                    <p class="tl-when">Aujourd’hui · 11:05 <span class="tl-badge">Nommée</span></p>
+                    <p class="tl-what">Avant la coupe · 1 298 mots</p>
+                  </div>
+                </div>
+                <div class="tl-item">
+                  <span class="tl-dot"></span>
+                  <div>
+                    <p class="tl-when">Hier · 18:20</p>
+                    <p class="tl-what">Sauvegarde automatique · 1 251 mots</p>
+                  </div>
+                </div>
+                <div class="tl-item">
+                  <span class="tl-dot"></span>
+                  <div>
+                    <p class="tl-when">Hier · 09:12</p>
+                    <p class="tl-what">Ouverture du document · 1 220 mots</p>
+                  </div>
+                </div>
+                <div class="tl-item">
+                  <span class="tl-dot"></span>
+                  <div>
+                    <p class="tl-when">12 déc. · 21:40 <span class="tl-badge">Nommée</span></p>
+                    <p class="tl-what">Premier jet · 1 102 mots</p>
+                  </div>
+                </div>
+                <div class="tl-item">
+                  <span class="tl-dot"></span>
+                  <div>
+                    <p class="tl-when">12 déc. · 10:15</p>
+                    <p class="tl-what">Création du document</p>
+                  </div>
+                </div>
+              </div>
+
+              <div class="side-hint" style="margin-top:12px">
+                Les sauvegardes automatiques sont conservées localement (30 jours glissants) ;
+                les versions nommées ne s’effacent jamais sans action.
+              </div>
+            </aside>
+
+            <div class="history-main">
+              <div class="history-main-head">
+                <div>
+                  <p class="hm-kicker">Version nommée · 26 décembre 2026, 11:05</p>
+                  <h1>Avant la coupe</h1>
+                  <p>1 298 mots · conservée dans SQLite · comparaison avec le texte actuel</p>
+                </div>
+              </div>
+
+              <div class="history-actions">
+                <span class="btn btn-accent">Restaurer cette version</span>
+                <span class="btn btn-ghost">Comparer</span>
+                <span class="btn btn-ghost">Nommer…</span>
+                <span class="btn btn-ghost btn-quiet">Exporter cette version</span>
+              </div>
+
+              <div class="history-preview">
+                <h3>L’art de l’attention</h3>
+                <p>Écrire demande moins de temps qu’on ne le croit. Ce qu’il faut, c’est un endroit calme où les idées ne sont pas interrompues par le premier outil venu. Une page, une phrase, et le silence autour.</p>
+                <p>On croit souvent qu’il faut tout organiser avant de commencer : classer ses notes, choisir un modèle, préparer un plan parfait. En réalité, le geste d’écrire commence par un mouvement plus simple — poser les mots, l’un après l’autre, <del>sans qu’une fenêtre ne vienne réclamer son dû</del> <ins>sans qu’un outil ne vienne réclamer son dû</ins>.</p>
+                <p>Les outils ne devraient jamais se tenir au milieu du chemin. Ils attendent sur le côté, disponibles et discrets. On les appelle quand on en a besoin ; on les oublie aussitôt qu’ils ont servi.</p>
+                <p><ins>Chaque outil bien placé est au contraire une invitation à continuer.</ins></p>
+              </div>
+
+              <div class="trash-strip">
+                <h3>Corbeille</h3>
+                <div class="trash-item">
+                  <div>
+                    <strong>Carnet du matin — 14 décembre</strong>
+                    <div class="ti-meta">Journal · supprimé hier · 412 mots</div>
+                  </div>
+                  <div class="ti-actions">
+                    <span class="primary">Restaurer</span>
+                    <span>Supprimer définitivement</span>
+                  </div>
+                </div>
+                <div class="trash-item">
+                  <div>
+                    <strong>Brouillon sans titre</strong>
+                    <div class="ti-meta">Sans dossier · supprimé le 9 déc. · 18 mots</div>
+                  </div>
+                  <div class="ti-actions">
+                    <span class="primary">Restaurer</span>
+                    <span>Supprimer définitivement</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <section class="notes" aria-label="Notes de maquette">
+    <div class="note-card">
+      <h3>Historique lisible</h3>
+      <ul>
+        <li>Timeline verticale : sauvegardes automatiques (30 jours glissants) + versions nommées conservées.</li>
+        <li>Clic sur une version → aperçu à droite, avec différences <ins>ajoutées</ins> / <del>retirées</del>.</li>
+        <li>« Restaurer cette version » remplace le texte après confirmation, sans perdre la version courante (elle reste dans l’historique).</li>
+        <li>« Nommer… » crée un jalon ; « Exporter cette version » produit un <code>.md</code> ou un bundle.</li>
+        <li>Chaque sauvegarde automatique reste locale, dans SQLite ; rien n’est envoyé sans connexion.</li>
+      </ul>
+    </div>
+    <div class="note-card">
+      <h3>Corbeille</h3>
+      <p>Les documents supprimés restent 30 jours dans la corbeille (ou jusqu’à « Supprimer
+        définitivement »). Restaurer remet le document à sa place avec son historique. La barre
+        d’état de la bibliothèque indique « 2 éléments dans la corbeille ». La suppression
+        définitive demande une confirmation claire et n’efface pas immédiatement les sauvegardes
+        déjà exportées.</p>
+    </div>
+    <div class="note-card">
+      <h3>Sécurité &amp; raccourcis</h3>
+      <div class="state-pills">
+        <span class="state-pill">Sauvegarde auto</span>
+        <span class="state-pill">Version nommée</span>
+        <span class="state-pill">Différence</span>
+        <span class="state-pill">Version restaurée</span>
+        <span class="state-pill">Corbeille vide</span>
+        <span class="state-pill">Récupération après crash</span>
+      </div>
+      <p style="margin-top:10px"><kbd>Ctrl</kbd>+<kbd>Z</kbd> annule la dernière action ; la reprise
+        après fermeture brutale restitue la dernière sauvegarde automatique sans dialogue.</p>
+    </div>
+  </section>
+
+</body>
+</html>

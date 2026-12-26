@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ScribeMD 8 — Maquette · Éditeur</title>
+  <link rel="stylesheet" href="mockup.css">
+</head>
+<body>
+
+  <header class="sheet-top">
+    <a class="sheet-brand" href="index.html">
+      <svg class="mark small" viewBox="0 0 32 32" aria-hidden="true">
+        <rect x="2" y="2" width="28" height="28" rx="8" fill="#24201a"/>
+        <path d="M9 10.5h14M9 15.5h10M9 20.5h12" stroke="#f8f4ec" stroke-width="1.9" stroke-linecap="round"/>
+        <circle cx="23.5" cy="21" r="2.4" fill="#c9784f"/>
+      </svg>
+      ScribeMD 8 · Maquette bureau
+    </a>
+    <nav class="sheet-links" aria-label="?crans de la maquette">
+      <a href="accueil.html">01 Accueil</a>
+      <a class="is-active" href="editeur.html">02 ?diteur</a>
+      <a href="relecteur.html">02b Relecteur</a>
+      <a href="citations.html">02c Citations</a>
+      <a href="recherche.html">02d Recherche</a>
+      <a href="historique.html">02e Historique</a>
+      <a href="lecture.html">02f Lecture</a>
+      <a href="livre.html">02h Livre</a>
+      <a href="menu.html">03 Menu</a>
+      <a href="reglages.html">04 R?glages</a>
+      <a href="sauvegarde.html">04b Sauvegarde</a>
+      <a href="aide.html">05 Aide</a>
+    </nav>
+  </header>
+
+  <div class="stage">
+    <div class="app-window" role="img" aria-label="Maquette de l'écran Éditeur de ScribeMD 8">
+
+      <div class="window-bar">
+        <div class="window-title">
+          <svg class="mark small" viewBox="0 0 32 32" aria-hidden="true">
+            <rect x="2" y="2" width="28" height="28" rx="8" fill="#24201a"/>
+            <path d="M9 10.5h14M9 15.5h10M9 20.5h12" stroke="#f8f4ec" stroke-width="1.9" stroke-linecap="round"/>
+            <circle cx="23.5" cy="21" r="2.4" fill="#c9784f"/>
+          </svg>
+          ScribeMD — Bureau
+        </div>
+        <div class="window-controls" aria-hidden="true">
+          <span>—</span><span>□</span><span>×</span>
+        </div>
+      </div>
+
+      <div class="editor-shell">
+
+        <header class="editor-top">
+          <a class="editor-back" href="accueil.html">
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M11.5 4.5 6 10l5.5 5.5"/>
+            </svg>
+            Bibliothèque
+          </a>
+          <div class="editor-top-title">L’art de l’attention</div>
+          <div class="editor-top-right">
+            <span class="save-state" title="Enregistré automatiquement sur cet appareil">
+              <span class="dot"></span>
+              <span class="label">Enregistré · 14:32</span>
+            </span>
+            <button class="icon-btn" type="button" aria-label="Menu" title="Menu (Échap pour fermer)">
+              <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true">
+                <path d="M4 6h12M4 10h12M4 14h8"/>
+              </svg>
+            </button>
+          </div>
+        </header>
+
+        <div class="editor-layout">
+
+          <!-- Colonne gauche : bascule de documents en un clic -->
+          <aside class="editor-side" aria-label="Documents">
+            <div class="panel-head">
+              <h2>Documents</h2>
+              <button class="panel-fold" type="button" aria-label="Replier le panneau Documents" title="Replier (Ctrl+P bascule) — masqué en mode zen">
+                <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4.5 7 10l5 5.5"/></svg>
+              </button>
+            </div>
+
+            <div class="switch-list">
+              <a class="switch-item is-active" href="editeur.html" aria-current="page">
+                <span class="switch-glyph" aria-hidden="true"><i></i><i></i><i></i></span>
+                <div style="min-width:0">
+                  <p class="switch-title">L’art de l’attention</p>
+                  <p class="switch-meta">Essais · il y a 12 min · 1 248 mots</p>
+                </div>
+              </a>
+
+              <a class="switch-item" href="#">
+                <span class="switch-glyph" aria-hidden="true"><i></i><i></i><i></i></span>
+                <div style="min-width:0">
+                  <p class="switch-title">Carnet du matin — 14 décembre</p>
+                  <p class="switch-meta">Journal · hier · 412 mots</p>
+                </div>
+              </a>
+
+              <a class="switch-item" href="#">
+                <span class="switch-glyph" aria-hidden="true"><i></i><i></i><i></i></span>
+                <div style="min-width:0">
+                  <p class="switch-title">Notes de lecture — Le geste et la parole</p>
+                  <p class="switch-meta">Lectures · 12 déc. · 736 mots</p>
+                </div>
+              </a>
+
+              <a class="switch-item" href="#">
+                <span class="switch-glyph" aria-hidden="true"><i></i><i></i><i></i></span>
+                <div style="min-width:0">
+                  <p class="switch-title">Idées pour un essai sur le silence</p>
+                  <p class="switch-meta">Essais · 10 déc. · 289 mots</p>
+                </div>
+              </a>
+
+              <a class="switch-item" href="#">
+                <span class="switch-glyph" aria-hidden="true"><i></i><i></i><i></i></span>
+                <div style="min-width:0">
+                  <p class="switch-title">Brouillon sans titre</p>
+                  <p class="switch-meta">Sans dossier · 9 déc. · 18 mots</p>
+                </div>
+              </a>
+            </div>
+
+            <a class="switch-new" href="editeur.html">
+              <svg width="13" height="13" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M10 4v12M4 10h12"/></svg>
+              Nouveau document
+            </a>
+
+            <a class="switch-all" href="accueil.html">Toute la bibliothèque <span>Ctrl+P</span></a>
+
+            <p class="side-hint">Un clic bascule de document. Les panneaux se replient pour écrire au calme (zen, focus).</p>
+          </aside>
+
+          <!-- Centre : la page, nue -->
+          <div class="editor-center">
+            <div class="editor-scroll">
+              <article class="page" id="haut">
+                <h1 class="doc-title-editable">L’art de l’attention</h1>
+                <div class="doc-subline">
+                  <span>Essais</span>
+                  <span class="sep"></span>
+                  <span>Modifié le 14 décembre 2026</span>
+                  <span class="sep"></span>
+                  <span>1 248 mots</span>
+                  <span class="sep"></span>
+                  <span>Enregistré sur cet appareil</span>
+                </div>
+
+                <div class="prose">
+                  <p class="lead">Écrire demande moins de temps qu’on ne le croit. Ce qu’il faut, c’est un endroit calme où les idées ne sont pas interrompues par le premier outil venu. Une page, une phrase, et le silence autour.</p>
+
+                  <p>On croit souvent qu’il faut tout organiser avant de commencer : classer ses notes, choisir un modèle, préparer un plan parfait. En réalité, le geste d’écrire commence par un mouvement plus simple — poser les mots, l’un après l’autre, sans qu’une fenêtre ne vienne réclamer son dû.</p>
+
+                  <h2 id="silence">Le silence autour</h2>
+
+                  <p>Les outils ne devraient jamais se tenir au milieu du chemin. Ils attendent sur le côté, disponibles et discrets. On les appelle quand on en a besoin ; on les oublie aussitôt qu’ils ont servi. <span class="selection-anchor"><span class="selected">Un endroit calme</span><span class="floating-toolbar" role="toolbar" aria-label="Mise en forme de la sélection"><span class="ft-btn serif">G</span><span class="ft-btn italic">I</span><span class="ft-btn">H1</span><span class="ft-sep"></span><span class="ft-btn">Lien</span><span class="ft-btn accent">Plus</span></span><span class="toolbar-caption">Outils à la sélection</span></span> ne se construit pas avec des réglages : il naît quand l’interface s’efface.</p>
+
+                  <blockquote>« Écrire, c’est tourner son attention vers ce qui compte, et laisser le reste attendre. »</blockquote>
+
+                  <figure class="book-figure is-selected">
+                    <div class="fig-frame">
+                      <div class="book-image">
+                        <svg viewBox="0 0 640 250" role="img" aria-label="Illustration : un cahier ouvert, une bouteille d’encre et une fenêtre au soir">
+                          <defs>
+                            <linearGradient id="paperBg" x1="0" y1="0" x2="1" y2="1">
+                              <stop offset="0" stop-color="#f6efe1"/>
+                              <stop offset="1" stop-color="#e7dcc9"/>
+                            </linearGradient>
+                          </defs>
+                          <rect width="640" height="250" fill="url(#paperBg)"/>
+                          <rect x="420" y="32" width="150" height="104" rx="6" fill="#d9b18a" opacity=".55"/>
+                          <rect x="436" y="46" width="54" height="76" rx="3" fill="#a9b59a" opacity=".6"/>
+                          <rect x="502" y="46" width="54" height="76" rx="3" fill="#9c4a2c" opacity=".28"/>
+                          <path d="M420 32v104M495 32v104M420 84h150" stroke="#f8f4ec" stroke-width="4" opacity=".8"/>
+                          <path d="M36 190h568" stroke="#b9ab95" stroke-width="2"/>
+                          <path d="M120 168c42-22 126-22 168 0v20c-42-22-126-22-168 0z" fill="#fffdf8" stroke="#c9bba6" stroke-width="1.5"/>
+                          <path d="M288 168c42-22 126-22 168 0v20c-42-22-126-22-168 0z" fill="#fffdf8" stroke="#c9bba6" stroke-width="1.5"/>
+                          <path d="M288 168v20" stroke="#c9bba6" stroke-width="1.5"/>
+                          <path d="M156 167c30-12 76-13 104-6M156 176c30-12 76-13 104-6M332 167c30-12 76-13 104-6M332 176c30-12 76-13 104-6" stroke="#cdbfab" stroke-width="2" fill="none" stroke-linecap="round"/>
+                          <path d="M486 138c14 8 14 20 0 28-12-8-12-20 0-28z" fill="#6e5a47"/>
+                          <rect x="478" y="164" width="16" height="26" rx="4" fill="#2f2922"/>
+                          <rect x="482" y="128" width="8" height="14" rx="2" fill="#3d352c"/>
+                          <circle cx="490" cy="116" r="14" fill="#9c4a2c" opacity=".18"/>
+                          <path d="M238 206h52M360 206h40" stroke="#c9bba6" stroke-width="2" stroke-linecap="round"/>
+                        </svg>
+                      </div>
+                    </div>
+                    <figcaption>Figure 1 — Le cahier et l’encre, le soir.</figcaption>
+                    <div class="image-toolbar" role="toolbar" aria-label="Réglages de l’image sélectionnée">
+                      <span class="it-label">Taille</span>
+                      <span class="it-btn">S</span>
+                      <span class="it-btn is-active">M</span>
+                      <span class="it-btn">L</span>
+                      <span class="it-sep"></span>
+                      <span class="it-label">Alignement</span>
+                      <span class="it-btn">Gauche</span>
+                      <span class="it-btn is-active">Centre</span>
+                      <span class="it-btn">Droite</span>
+                      <span class="it-sep"></span>
+                      <span class="it-btn">Légende</span>
+                      <span class="it-btn">Remplacer</span>
+                      <span class="it-btn danger">Supprimer</span>
+                    </div>
+                  </figure>
+
+                  <h2 id="bibliotheque">Une bibliothèque, pas un tableau de bord</h2>
+
+                  <p>Le lendemain, on rouvre l’application et l’on retrouve son texte là où on l’avait laissé. Pas de compte à confirmer, pas de synchronisation à attendre : le document est là, sur le disque, lisible par n’importe quel autre outil. Le reste — les versions, les images, les commentaires — reste à portée, sans jamais s’imposer.</p>
+
+                  <h2 id="outils">Les outils sur le côté</h2>
+
+                  <h3 id="changer">Changer de document sans quitter l’écriture</h3>
+
+                  <p>À gauche, la liste des documents reste à un clic : on passe d’un texte à l’autre sans fermer la fenêtre ni perdre sa page. À droite, le sommaire suit les titres du document : un clic sur une entrée amène directement au passage, même dans un long texte.</p>
+
+                  <p>Cette tranquillité a un prix : celui de la rigueur dans ce qu’on choisit de montrer. Chaque bouton qui n’est pas nécessaire est une raison de plus de quitter la phrase en cours. Chaque outil bien placé est au contraire une invitation à continuer.<span class="type-caret" aria-hidden="true"></span></p>
+                </div>
+              </article>
+            </div>
+
+            <footer class="editor-foot">
+              <span>Local · sauvegarde automatique à 14:32</span>
+              <span class="kbd"><kbd>Ctrl</kbd> + <kbd>K</kbd> Commandes · <kbd>Ctrl</kbd> + <kbd>S</kbd> Enregistrer</span>
+            </footer>
+          </div>
+
+          <!-- Colonne droite : sommaire cliquable -->
+          <aside class="editor-toc" aria-label="Sommaire du document">
+            <div class="panel-head">
+              <h2>Sommaire</h2>
+              <button class="panel-fold" type="button" aria-label="Replier le sommaire" title="Replier — un clic sur un titre y amène directement">
+                <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 4.5 13 10l-5 5.5"/></svg>
+              </button>
+            </div>
+
+            <nav class="toc-list" aria-label="Titres du document">
+              <a class="toc-item lvl-1 is-active" href="#haut" aria-current="location">L’art de l’attention</a>
+              <a class="toc-item lvl-2" href="#silence">Le silence autour</a>
+              <a class="toc-item lvl-2" href="#bibliotheque">Une bibliothèque, pas un tableau de bord</a>
+              <a class="toc-item lvl-2" href="#outils">Les outils sur le côté</a>
+              <a class="toc-item lvl-3" href="#changer">Changer de document sans quitter l’écriture</a>
+            </nav>
+
+            <div class="toc-progress">
+              <div class="bar"><i></i></div>
+              62 % du texte · 1 248 mots
+            </div>
+          </aside>
+
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <section class="notes" aria-label="Notes de maquette">
+    <div class="note-card">
+      <h3>Basculer &amp; naviguer en un clic</h3>
+      <ul>
+        <li><strong>À gauche</strong> : la liste des documents, toujours à un clic. Le document actif est surligné ; « Toute la bibliothèque » et « Nouveau document » restent accessibles.</li>
+        <li><strong>À droite</strong> : le sommaire suit les titres (H1, H2, H3). Un clic sur une entrée amène directement au passage ; l’entrée active suit la lecture.</li>
+        <li>Les deux panneaux se replient d’un clic (chevrons) et disparaissent en mode zen ou focus.</li>
+      </ul>
+    </div>
+    <div class="note-card">
+      <h3>Ouvre prêt à écrire</h3>
+      <p>Au lancement, l’application rouvre directement le <strong>dernier document ouvert</strong>,
+        curseur disponible (premier lancement : page blanche). La bibliothèque reste secondaire,
+        accessible par « Bibliothèque », le menu ou <kbd>Ctrl</kbd>+<kbd>P</kbd>. Le centre est une
+        page nue : titre discret, sauvegarde discrète, barre d’outils uniquement à la sélection.</p>
+      <p style="margin-top:6px">Le sommaire et les documents sont là en mode standard, repliables
+        en un clic et masqués en mode zen/focus.</p>
+    </div>
+    <div class="note-card">
+      <h3>Markdown vivant, sans mode aperçu</h3>
+      <p>La syntaxe est reconnue <strong>automatiquement pendant la frappe</strong> : le bloc se
+        transforme en direct, le texte source Markdown reste la vérité du document. Aucun bouton
+        à activer.</p>
+      <div class="md-demo">
+        <span class="md-chip"><code>#</code> → titre</span>
+        <span class="md-chip"><code>**</code> → gras</span>
+        <span class="md-chip"><code>*</code> → italique</span>
+        <span class="md-chip"><code>&gt;</code> → citation</span>
+        <span class="md-chip"><code>-</code> → liste</span>
+        <span class="md-chip"><code>---</code> → séparateur</span>
+        <span class="md-chip"><code>![](…)</code> → image</span>
+      </div>
+      <p style="margin-top:8px">La barre contextuelle et le menu servent de raccourcis pour ceux
+        qui préfèrent les boutons ; le mode source brut reste disponible.</p>
+    </div>
+    <div class="note-card">
+      <h3>Édition de livre, pas PAO</h3>
+      <p>Pas de colonnes, cadres ni polices par bloc. Pour le rendu : taille d’image
+        <strong>S / M / L</strong>, alignement <strong>gauche / centre / droite</strong>, légende,
+        titres et citations. Les menus restent simples au premier regard ; chaque entrée approfondit
+        (sous-menus, panneaux, palette <kbd>Ctrl</kbd>+<kbd>K</kbd>) sans jamais bloquer l’écriture.</p>
+      <div class="state-pills">
+        <span class="state-pill">Nouveau document</span>
+        <span class="state-pill">Lié à un fichier</span>
+        <span class="state-pill">Non enregistré</span>
+        <span class="state-pill">Sauvegardé</span>
+        <span class="state-pill">Fichier modifié dehors</span>
+        <span class="state-pill">Panneaux repliés</span>
+        <span class="state-pill">Zen</span>
+        <span class="state-pill">Machine à écrire</span>
+        <span class="state-pill">Focus</span>
+      </div>
+    </div>
+    <div class="note-card">
+      <h3>Images, simplement</h3>
+      <ul>
+        <li><strong>Insérer</strong> : bouton image, menu, <code>/image</code>, glisser-déposer ou collage direct dans la page.</li>
+        <li><strong>Toujours copiée localement</strong> dans le stockage de l’app (ou le dossier d’assets à côté du <code>.md</code>) : l’image ne casse pas si le fichier d’origine bouge.</li>
+        <li><strong>Sélectionnée</strong> : barre simple — taille <strong>S / M / L</strong>, alignement <strong>gauche / centre / droite</strong>, légende, remplacer, supprimer. Pas de recadrage, rotation, texte autour ni position libre (pas de PAO).</li>
+        <li><strong>Markdown natif</strong> : <code>![légende](assets/image.jpg)</code> + attributs simples repris de la 7.17 (<code>{sm|md|lg}</code>, alignement) ; le bundle <code>.scribemd</code> embarque les images.</li>
+        <li>Formats JPG, PNG, GIF, WebP, SVG (assaini), 8 Mo max ; image manquante → cadre explicite avec « Relier… » / « Remplacer… ».</li>
+      </ul>
+    </div>
+  </section>
+
+</body>
+</html>

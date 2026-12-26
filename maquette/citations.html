@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ScribeMD 8 — Maquette · Citations &amp; sources</title>
+  <link rel="stylesheet" href="mockup.css">
+</head>
+<body>
+
+  <header class="sheet-top">
+    <a class="sheet-brand" href="index.html">
+      <svg class="mark small" viewBox="0 0 32 32" aria-hidden="true">
+        <rect x="2" y="2" width="28" height="28" rx="8" fill="#24201a"/>
+        <path d="M9 10.5h14M9 15.5h10M9 20.5h12" stroke="#f8f4ec" stroke-width="1.9" stroke-linecap="round"/>
+        <circle cx="23.5" cy="21" r="2.4" fill="#c9784f"/>
+      </svg>
+      ScribeMD 8 · Maquette bureau
+    </a>
+    <nav class="sheet-links" aria-label="?crans de la maquette">
+      <a href="accueil.html">01 Accueil</a>
+      <a href="editeur.html">02 ?diteur</a>
+      <a href="relecteur.html">02b Relecteur</a>
+      <a class="is-active" href="citations.html">02c Citations</a>
+      <a href="recherche.html">02d Recherche</a>
+      <a href="historique.html">02e Historique</a>
+      <a href="lecture.html">02f Lecture</a>
+      <a href="livre.html">02h Livre</a>
+      <a href="menu.html">03 Menu</a>
+      <a href="reglages.html">04 R?glages</a>
+      <a href="sauvegarde.html">04b Sauvegarde</a>
+      <a href="aide.html">05 Aide</a>
+    </nav>
+  </header>
+
+  <div class="stage">
+    <div class="app-window" role="img" aria-label="Maquette de la gestion des citations et sources de ScribeMD 8">
+
+      <div class="window-bar">
+        <div class="window-title">
+          <svg class="mark small" viewBox="0 0 32 32" aria-hidden="true">
+            <rect x="2" y="2" width="28" height="28" rx="8" fill="#24201a"/>
+            <path d="M9 10.5h14M9 15.5h10M9 20.5h12" stroke="#f8f4ec" stroke-width="1.9" stroke-linecap="round"/>
+            <circle cx="23.5" cy="21" r="2.4" fill="#c9784f"/>
+          </svg>
+          ScribeMD — Bureau
+        </div>
+        <div class="window-controls" aria-hidden="true">
+          <span>—</span><span>□</span><span>×</span>
+        </div>
+      </div>
+
+      <div class="editor-shell">
+
+        <header class="editor-top">
+          <a class="editor-back" href="accueil.html">
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11.5 4.5 6 10l5.5 5.5"/></svg>
+            Bibliothèque
+          </a>
+          <div class="editor-top-title">L’art de l’attention</div>
+          <div class="editor-top-right">
+            <span class="review-badge-top">Citations &amp; sources</span>
+            <span class="save-state"><span class="dot"></span><span class="label">Enregistré · 14:32</span></span>
+            <button class="icon-btn" type="button" aria-label="Menu">
+              <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M4 6h12M4 10h12M4 14h8"/></svg>
+            </button>
+          </div>
+        </header>
+
+        <div class="editor-layout is-review">
+
+          <!-- Gauche : bascule de documents -->
+          <aside class="editor-side" aria-label="Documents">
+            <div class="panel-head">
+              <h2>Documents</h2>
+              <button class="panel-fold" type="button" aria-label="Replier le panneau Documents" title="Replier">
+                <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4.5 7 10l5 5.5"/></svg>
+              </button>
+            </div>
+            <div class="switch-list">
+              <a class="switch-item is-active" href="citations.html" aria-current="page">
+                <span class="switch-glyph" aria-hidden="true"><i></i><i></i><i></i></span>
+                <div style="min-width:0">
+                  <p class="switch-title">L’art de l’attention</p>
+                  <p class="switch-meta">Essais · il y a 12 min</p>
+                </div>
+              </a>
+              <a class="switch-item" href="#">
+                <span class="switch-glyph" aria-hidden="true"><i></i><i></i><i></i></span>
+                <div style="min-width:0">
+                  <p class="switch-title">Carnet du matin — 14 décembre</p>
+                  <p class="switch-meta">Journal · hier</p>
+                </div>
+              </a>
+              <a class="switch-item" href="#">
+                <span class="switch-glyph" aria-hidden="true"><i></i><i></i><i></i></span>
+                <div style="min-width:0">
+                  <p class="switch-title">Notes de lecture — Le geste et la parole</p>
+                  <p class="switch-meta">Lectures · 12 déc.</p>
+                </div>
+              </a>
+              <a class="switch-item" href="#">
+                <span class="switch-glyph" aria-hidden="true"><i></i><i></i><i></i></span>
+                <div style="min-width:0">
+                  <p class="switch-title">Idées pour un essai sur le silence</p>
+                  <p class="switch-meta">Essais · 10 déc.</p>
+                </div>
+              </a>
+            </div>
+            <a class="switch-new" href="editeur.html">
+              <svg width="13" height="13" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M10 4v12M4 10h12"/></svg>
+              Nouveau document
+            </a>
+            <a class="switch-all" href="accueil.html">Toute la bibliothèque <span>Ctrl+P</span></a>
+            <p class="side-hint">Une citation s’insère en tapant <code>&gt; </code> en début de ligne ; une note de bas de page avec <code>[^1]</code>. Markdown pur, lisible partout.</p>
+          </aside>
+
+          <!-- Centre : document avec citation sélectionnée -->
+          <div class="editor-center">
+            <div class="editor-scroll">
+              <article class="page">
+                <h1 class="doc-title-editable">L’art de l’attention</h1>
+                <div class="doc-subline">
+                  <span>Essais</span>
+                  <span class="sep"></span>
+                  <span>14 décembre 2026</span>
+                  <span class="sep"></span>
+                  <span>1 248 mots</span>
+                  <span class="sep"></span>
+                  <span>3 citations · 2 notes</span>
+                </div>
+
+                <div class="prose">
+                  <p class="lead">Écrire demande moins de temps qu’on ne le croit. Ce qu’il faut, c’est un endroit calme où les idées ne sont pas interrompues par le premier outil venu.</p>
+
+                  <p>On croit souvent qu’il faut tout organiser avant de commencer : classer ses notes, choisir un modèle, préparer un plan parfait.<sup class="fn-ref">1</sup> En réalité, le geste d’écrire commence par un mouvement plus simple — poser les mots, l’un après l’autre, sans qu’une fenêtre ne vienne réclamer son dû.</p>
+
+                  <h2 id="silence">Le silence autour</h2>
+
+                  <blockquote class="cite is-selected style-centered">
+                    <span class="cite-text">« Écrire, c’est tourner son attention vers ce qui compte, et laisser le reste attendre. »</span>
+                    <span class="cite-source">Auteur, <em>Titre de l’ouvrage</em>, p. 42</span>
+                  </blockquote>
+                  <div class="image-toolbar citation-toolbar" role="toolbar" aria-label="Réglages de la citation sélectionnée">
+                    <span class="it-label">Style</span>
+                    <span class="it-btn">Retrait</span>
+                    <span class="it-btn is-active">Centrée</span>
+                    <span class="it-btn">Épigraphe</span>
+                    <span class="it-sep"></span>
+                    <span class="it-btn">Source…</span>
+                    <span class="it-btn">Note</span>
+                    <span class="it-sep"></span>
+                    <span class="it-btn">« »</span>
+                    <span class="it-btn danger">Supprimer</span>
+                  </div>
+
+                  <p>Les outils ne devraient jamais se tenir au milieu du chemin. Ils attendent sur le côté, disponibles et discrets. On les appelle quand on en a besoin ; on les oublie aussitôt qu’ils ont servi.</p>
+
+                  <blockquote class="cite">
+                    <span class="cite-text">« Une page, une phrase, et le silence autour. »</span>
+                    <span class="cite-source">Carnet de notes personnel, 14 décembre 2026</span>
+                  </blockquote>
+
+                  <h2 id="bibliotheque">Une bibliothèque, pas un tableau de bord</h2>
+
+                  <p>Le lendemain, on rouvre l’application et l’on retrouve son texte là où on l’avait laissé. Pas de compte à confirmer, pas de synchronisation à attendre : le document est là, sur le disque, lisible par n’importe quel autre outil.</p>
+
+                  <blockquote class="cite style-epigraph">
+                    <span class="cite-text">« Le silence n’est pas l’absence de bruit. C’est une qualité d’écoute, une place laissée. »</span>
+                    <span class="cite-source">Auteur, <em>Autre ouvrage</em>, p. 108</span>
+                  </blockquote>
+
+                  <div class="cite-footnotes">
+                    <p><sup>1</sup> Auteur, <em>Titre de l’ouvrage</em>, p. 12.</p>
+                    <p><sup>2</sup> Auteur, <em>Autre ouvrage</em>, p. 108.</p>
+                  </div>
+                </div>
+              </article>
+            </div>
+
+            <footer class="editor-foot">
+              <span>Local · citations et notes enregistrées dans le Markdown</span>
+              <span class="kbd"><kbd>Ctrl</kbd>+<kbd>K</kbd> « Nouvelle citation »</span>
+            </footer>
+          </div>
+
+          <!-- Droite : panneau citations & sources -->
+          <aside class="review-panel citations-panel" aria-label="Citations et sources">
+            <div class="review-head">
+              <h2>
+                <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.5 6.5c-1.8.7-2.8 2-2.8 4v3h4v-4h-2c0-1 .4-1.7 1.5-2.2l-.7-.8ZM13.5 6.5c-1.8.7-2.8 2-2.8 4v3h4v-4h-2c0-1 .4-1.7 1.5-2.2l-.7-.8Z"/></svg>
+                Citations
+                <span class="count">3</span>
+              </h2>
+              <button class="panel-fold" type="button" aria-label="Fermer le panneau" title="Fermer (Échap)">
+                <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M5 5l10 10M15 5 5 15"/></svg>
+              </button>
+            </div>
+
+            <div class="review-tabs" role="tablist" aria-label="Vue des citations">
+              <span class="review-tab is-active" role="tab" aria-selected="true">Citations <span class="n">3</span></span>
+              <span class="review-tab" role="tab" aria-selected="false">Notes <span class="n">2</span></span>
+              <span class="review-tab" role="tab" aria-selected="false">Sources</span>
+            </div>
+
+            <div class="review-source">
+              <span class="dot"></span>
+              <span>Markdown natif : blocs <code>&gt;</code> pour les citations, <code>[^1]</code> pour les notes. Aucune base externe requise.</span>
+            </div>
+
+            <div class="review-list">
+
+              <div class="review-card cite-card is-active">
+                <div class="cite-card-top">
+                  <span class="cite-num">1</span>
+                  <span class="rv-badge gram">Centrée</span>
+                  <span class="cite-style-badge">§ 3</span>
+                </div>
+                <p class="rv-quote">« Écrire, c’est tourner son attention vers ce qui compte… »</p>
+                <p class="cite-source-line"><strong>Auteur</strong>, <em>Titre de l’ouvrage</em>, p. 42</p>
+                <div class="rv-actions">
+                  <span class="rv-btn primary">Aller au passage</span>
+                  <span class="rv-btn">Modifier la source</span>
+                </div>
+              </div>
+
+              <div class="review-card cite-card">
+                <div class="cite-card-top">
+                  <span class="cite-num">2</span>
+                  <span class="rv-badge typo">Retrait</span>
+                  <span class="cite-style-badge">§ 4</span>
+                </div>
+                <p class="rv-quote">« Une page, une phrase, et le silence autour. »</p>
+                <p class="cite-source-line"><strong>Carnet de notes personnel</strong>, 14 décembre 2026</p>
+                <div class="rv-actions">
+                  <span class="rv-btn primary">Aller au passage</span>
+                  <span class="rv-btn">Modifier la source</span>
+                </div>
+              </div>
+
+              <div class="review-card cite-card">
+                <div class="cite-card-top">
+                  <span class="cite-num">3</span>
+                  <span class="rv-badge spell">Épigraphe</span>
+                  <span class="cite-style-badge">§ 6</span>
+                </div>
+                <p class="rv-quote">« Le silence n’est pas l’absence de bruit… »</p>
+                <p class="cite-source-line"><strong>Auteur</strong>, <em>Autre ouvrage</em>, p. 108</p>
+                <div class="rv-actions">
+                  <span class="rv-btn primary">Aller au passage</span>
+                  <span class="rv-btn">Modifier la source</span>
+                </div>
+              </div>
+
+            </div>
+
+            <div class="review-foot">
+              <div class="cite-toggle-row">
+                <span>Bibliographie en fin de document<small>Générée à l’export depuis les sources</small></span>
+                <span class="toggle on" role="img" aria-label="Activé"></span>
+              </div>
+              <div class="cite-toggle-row">
+                <span>Guillemets français « »<small>Ajoutés automatiquement autour de la citation</small></span>
+                <span class="toggle on" role="img" aria-label="Activé"></span>
+              </div>
+              <div class="review-foot-row">
+                <span class="btn btn-accent">Nouvelle citation</span>
+                <span class="btn btn-ghost btn-quiet">Insérer une note</span>
+              </div>
+            </div>
+          </aside>
+
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <section class="notes" aria-label="Notes de maquette">
+    <div class="note-card">
+      <h3>Citation = Markdown natif</h3>
+      <p>Un bloc citation s’écrit avec <code>&gt; </code> en début de ligne ; la source reste une
+        ligne lisible, l’attribution en italique précédée d’un tiret cadratin. Rien de propriétaire,
+        le fichier s’ouvre partout.</p>
+      <div class="cite-md-example"><span class="k">&gt;</span> « Écrire, c’est tourner son attention
+<span class="k">&gt;</span> vers ce qui compte, et laisser le reste attendre. »
+<span class="k">&gt;</span>
+<span class="k">&gt;</span> — Auteur, *Titre de l’ouvrage*, p. 42</div>
+    </div>
+    <div class="note-card">
+      <h3>Styles de citation (simples, orientés livre)</h3>
+      <ul>
+        <li><strong>Retrait</strong> — barre latérale, style par défaut.</li>
+        <li><strong>Centrée</strong> — sans barre, au milieu de la colonne.</li>
+        <li><strong>Épigraphe</strong> — centrée, ornement ❦, en tête de chapitre.</li>
+        <li>Guillemets français « » ajoutés ou retirés d’un clic ; source modifiable à tout moment.</li>
+        <li>Sélectionnée dans la page → barre simple : Style, Source…, Note, « », Supprimer.</li>
+      </ul>
+    </div>
+    <div class="note-card">
+      <h3>Notes, sources et bibliographie</h3>
+      <ul>
+        <li><strong>Notes de bas de page</strong> : syntaxe Markdown standard <code>[^1]</code> (déjà gérée par la 7.17).</li>
+        <li><strong>Panneau Citations</strong> : liste ordonnée avec extrait, source et style ; « Aller au passage » amène au bloc ; « Modifier la source » édite auteur/titre/page.</li>
+        <li><strong>Bibliographie</strong> optionnelle en fin de document, générée à l’export à partir des sources ; la note reste la référence, pas de base externe type Zotero.</li>
+        <li>États : citation sélectionnée, style changé, source vide, note insérée, bibliographie activée, citation supprimée.</li>
+      </ul>
+    </div>
+  </section>
+
+</body>
+</html>

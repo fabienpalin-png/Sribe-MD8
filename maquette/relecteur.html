@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ScribeMD 8 — Maquette · Relecteur</title>
+  <link rel="stylesheet" href="mockup.css">
+</head>
+<body>
+
+  <header class="sheet-top">
+    <a class="sheet-brand" href="index.html">
+      <svg class="mark small" viewBox="0 0 32 32" aria-hidden="true">
+        <rect x="2" y="2" width="28" height="28" rx="8" fill="#24201a"/>
+        <path d="M9 10.5h14M9 15.5h10M9 20.5h12" stroke="#f8f4ec" stroke-width="1.9" stroke-linecap="round"/>
+        <circle cx="23.5" cy="21" r="2.4" fill="#c9784f"/>
+      </svg>
+      ScribeMD 8 · Maquette bureau
+    </a>
+    <nav class="sheet-links" aria-label="?crans de la maquette">
+      <a href="accueil.html">01 Accueil</a>
+      <a href="editeur.html">02 ?diteur</a>
+      <a class="is-active" href="relecteur.html">02b Relecteur</a>
+      <a href="citations.html">02c Citations</a>
+      <a href="recherche.html">02d Recherche</a>
+      <a href="historique.html">02e Historique</a>
+      <a href="lecture.html">02f Lecture</a>
+      <a href="livre.html">02h Livre</a>
+      <a href="menu.html">03 Menu</a>
+      <a href="reglages.html">04 R?glages</a>
+      <a href="sauvegarde.html">04b Sauvegarde</a>
+      <a href="aide.html">05 Aide</a>
+    </nav>
+  </header>
+
+  <div class="stage">
+    <div class="app-window" role="img" aria-label="Maquette de l'écran Relecteur de ScribeMD 8">
+
+      <div class="window-bar">
+        <div class="window-title">
+          <svg class="mark small" viewBox="0 0 32 32" aria-hidden="true">
+            <rect x="2" y="2" width="28" height="28" rx="8" fill="#24201a"/>
+            <path d="M9 10.5h14M9 15.5h10M9 20.5h12" stroke="#f8f4ec" stroke-width="1.9" stroke-linecap="round"/>
+            <circle cx="23.5" cy="21" r="2.4" fill="#c9784f"/>
+          </svg>
+          ScribeMD — Bureau
+        </div>
+        <div class="window-controls" aria-hidden="true">
+          <span>—</span><span>□</span><span>×</span>
+        </div>
+      </div>
+
+      <div class="editor-shell">
+
+        <header class="editor-top">
+          <a class="editor-back" href="accueil.html">
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M11.5 4.5 6 10l5.5 5.5"/>
+            </svg>
+            Bibliothèque
+          </a>
+          <div class="editor-top-title">L’art de l’attention</div>
+          <div class="editor-top-right">
+            <span class="review-badge-top">
+              <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M4 10.5 8 14.5 16 5.5"/>
+              </svg>
+              Relecteur
+            </span>
+            <span class="save-state" title="Enregistré automatiquement sur cet appareil">
+              <span class="dot"></span>
+              <span class="label">Enregistré · 14:32</span>
+            </span>
+            <button class="icon-btn" type="button" aria-label="Menu" title="Menu">
+              <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true">
+                <path d="M4 6h12M4 10h12M4 14h8"/>
+              </svg>
+            </button>
+          </div>
+        </header>
+
+        <div class="editor-layout is-review">
+
+          <!-- Colonne gauche : bascule de documents -->
+          <aside class="editor-side" aria-label="Documents">
+            <div class="panel-head">
+              <h2>Documents</h2>
+              <button class="panel-fold" type="button" aria-label="Replier le panneau Documents" title="Replier">
+                <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4.5 7 10l5 5.5"/></svg>
+              </button>
+            </div>
+
+            <div class="switch-list">
+              <a class="switch-item is-active" href="relecteur.html" aria-current="page">
+                <span class="switch-glyph" aria-hidden="true"><i></i><i></i><i></i></span>
+                <div style="min-width:0">
+                  <p class="switch-title">L’art de l’attention</p>
+                  <p class="switch-meta">Essais · il y a 12 min</p>
+                </div>
+              </a>
+              <a class="switch-item" href="#">
+                <span class="switch-glyph" aria-hidden="true"><i></i><i></i><i></i></span>
+                <div style="min-width:0">
+                  <p class="switch-title">Carnet du matin — 14 décembre</p>
+                  <p class="switch-meta">Journal · hier</p>
+                </div>
+              </a>
+              <a class="switch-item" href="#">
+                <span class="switch-glyph" aria-hidden="true"><i></i><i></i><i></i></span>
+                <div style="min-width:0">
+                  <p class="switch-title">Notes de lecture — Le geste et la parole</p>
+                  <p class="switch-meta">Lectures · 12 déc.</p>
+                </div>
+              </a>
+              <a class="switch-item" href="#">
+                <span class="switch-glyph" aria-hidden="true"><i></i><i></i><i></i></span>
+                <div style="min-width:0">
+                  <p class="switch-title">Idées pour un essai sur le silence</p>
+                  <p class="switch-meta">Essais · 10 déc.</p>
+                </div>
+              </a>
+            </div>
+
+            <a class="switch-new" href="editeur.html">
+              <svg width="13" height="13" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M10 4v12M4 10h12"/></svg>
+              Nouveau document
+            </a>
+            <a class="switch-all" href="accueil.html">Toute la bibliothèque <span>Ctrl+P</span></a>
+            <p class="side-hint">Le mode Relecteur s’ouvre depuis le menu ou l’icône de correction ; il ne modifie jamais le texte sans confirmation.</p>
+          </aside>
+
+          <!-- Centre : document avec passages surlignés -->
+          <div class="editor-center">
+            <div class="editor-scroll" id="haut">
+              <article class="page">
+                <h1 class="doc-title-editable">L’art de l’attention</h1>
+                <div class="doc-subline">
+                  <span>Essais</span>
+                  <span class="sep"></span>
+                  <span>14 décembre 2026</span>
+                  <span class="sep"></span>
+                  <span>1 248 mots</span>
+                  <span class="sep"></span>
+                  <span>3 propositions</span>
+                </div>
+
+                <div class="prose">
+                  <p class="lead">Écrire demande moins de temps qu’on ne le croit. Ce qu’il faut, c’est un endroit calme où les idées ne sont pas interrompues par le premier outil venu. Une page, une phrase, et le silence autour.</p>
+
+                  <p>On croit souvent qu’il faut tout organiser avant de commencer : classer ses notes, choisir un modèle, préparer un plan parfait. En réalité, le geste d’écrire commence par un mouvement plus simple — poser les mots, l’un après l’autre, sans qu’une fenêtre ne vienne réclamer son dû.</p>
+
+                  <h2 id="silence">Le silence autour</h2>
+
+                  <p>Les outils ne devraient jamais se tenir au milieu du chemin. Ils attendent <span class="rv-mark typo">sur le coté</span>, disponibles et discrets. On les appelle quand on en a besoin ; on les oublie aussitôt qu’ils ont servi. <span class="selection-anchor"><span class="rv-mark gram active">Ceux qui écrive</span><span class="rv-pop" role="status"><span class="rv-pop-word">écrivent</span><span class="rv-pop-key">Entrée</span></span></span> sans bruit vont souvent plus loin.</p>
+
+                  <blockquote>« Écrire, c’est tourner son attention vers ce qui compte, et laisser le reste attendre. »</blockquote>
+
+                  <h2 id="bibliotheque">Une bibliothèque, pas un tableau de bord</h2>
+
+                  <p>Le lendemain, on rouvre l’application et l’on retrouve son texte là où on l’avait laissé. Pas de compte à confirmer, pas de synchronisation à attendre : le document est là, sur le disque, lisible par n’importe quel autre outil. Le reste — les versions, les images, les commentaires — reste à portée, sans jamais s’imposer.</p>
+
+                  <p>Cette tranquillité demande <span class="rv-mark spell">d’avantage</span> de rigueur dans ce qu’on choisit de montrer. Chaque bouton qui n’est pas nécessaire est une raison de plus de quitter la phrase en cours. Chaque outil bien placé est au contraire une invitation à continuer.</p>
+                </div>
+              </article>
+            </div>
+
+            <footer class="editor-foot">
+              <span>Local · correction Grammalecte hors ligne</span>
+              <span class="kbd"><kbd>Entrée</kbd> Remplacer · <kbd>Échap</kbd> Fermer le relecteur</span>
+            </footer>
+          </div>
+
+          <!-- Colonne droite : panneau Relecteur -->
+          <aside class="review-panel" aria-label="Relecteur">
+            <div class="review-head">
+              <h2>
+                <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M3.5 10.5 8 15l8.5-10"/>
+                </svg>
+                Relecteur
+                <span class="count">3</span>
+              </h2>
+              <button class="panel-fold" type="button" aria-label="Fermer le relecteur" title="Fermer (Échap)">
+                <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M5 5l10 10M15 5 5 15"/></svg>
+              </button>
+            </div>
+
+            <div class="review-tabs" role="tablist" aria-label="Type de relecture">
+              <span class="review-tab is-active" role="tab" aria-selected="true">Corrections <span class="n">3</span></span>
+              <span class="review-tab is-soon" role="tab" aria-selected="false" title="Commentaires de relecture — après la connexion serveur (V8.x)">Commentaires <span class="n">2</span></span>
+            </div>
+
+            <div class="review-source">
+              <span class="dot"></span>
+              <span>Correcteur local Grammalecte · fonctionne sans réseau, rien n’est envoyé.</span>
+            </div>
+
+            <div class="review-list">
+
+              <div class="review-card is-active">
+                <div class="review-card-top">
+                  <span class="rv-badge gram">Grammaire</span>
+                  <span class="rv-pos">§ 3 · position 412</span>
+                </div>
+                <p class="rv-quote">« Ceux qui écrive sans bruit… »</p>
+                <p class="rv-msg">Accord du verbe avec le sujet « ceux qui » : le verbe se met au pluriel.</p>
+                <div class="rv-suggestions">
+                  <span class="rv-suggestion">écrivent <span class="key">Entrée</span></span>
+                  <span class="rv-suggestion soft">écriraient</span>
+                </div>
+                <div class="rv-actions">
+                  <span class="rv-btn primary">Remplacer</span>
+                  <span class="rv-btn">Ignorer</span>
+                  <span class="rv-btn muted">Ignorer la règle</span>
+                </div>
+              </div>
+
+              <div class="review-card">
+                <div class="review-card-top">
+                  <span class="rv-badge typo">Orthographe</span>
+                  <span class="rv-pos">§ 4 · position 587</span>
+                </div>
+                <p class="rv-quote">« Ils attendent sur le coté… »</p>
+                <p class="rv-msg">Accent manquant : « côté » prend un accent aigu.</p>
+                <div class="rv-suggestions">
+                  <span class="rv-suggestion">côté <span class="key">Entrée</span></span>
+                </div>
+                <div class="rv-actions">
+                  <span class="rv-btn primary">Remplacer</span>
+                  <span class="rv-btn">Ignorer</span>
+                  <span class="rv-btn muted">Ignorer la règle</span>
+                </div>
+              </div>
+
+              <div class="review-card">
+                <div class="review-card-top">
+                  <span class="rv-badge spell">Orthographe</span>
+                  <span class="rv-pos">§ 6 · position 1 102</span>
+                </div>
+                <p class="rv-quote">« … demande d’avantage de rigueur… »</p>
+                <p class="rv-msg">Confusion : « davantage » (plus) s’écrit en un seul mot. « d’avantage » désigne un bénéfice.</p>
+                <div class="rv-suggestions">
+                  <span class="rv-suggestion">davantage <span class="key">Entrée</span></span>
+                  <span class="rv-suggestion soft">d’avantage</span>
+                </div>
+                <div class="rv-actions">
+                  <span class="rv-btn primary">Remplacer</span>
+                  <span class="rv-btn">Ignorer</span>
+                  <span class="rv-btn muted">Ignorer la règle</span>
+                </div>
+              </div>
+
+            </div>
+
+            <div class="review-foot">
+              <div class="review-summary">
+                <span>3 propositions · 0 appliquée</span>
+                <span>Local · hors ligne</span>
+              </div>
+              <div class="review-foot-row">
+                <span class="btn btn-accent">Tout corriger (3)</span>
+                <span class="btn btn-ghost btn-quiet">Ignorer tout</span>
+              </div>
+            </div>
+          </aside>
+
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <section class="notes" aria-label="Notes de maquette">
+    <div class="note-card">
+      <h3>Corriger sans quitter son texte</h3>
+      <ul>
+        <li>Passages fautifs surlignés dans la page ; clic sur le passage actif → bulle de suggestion (<kbd>Entrée</kbd> pour remplacer).</li>
+        <li>Panneau <strong>Relecteur</strong> à droite : liste des propositions, catégories, position, suggestion, remplacer/ignorer.</li>
+        <li>Le surlignage disparaît dès qu’on modifie le texte ; une nouvelle analyse le rétablit.</li>
+        <li>Le correcteur local Grammalecte fonctionne <strong>sans réseau</strong> et rien n’est envoyé.</li>
+      </ul>
+    </div>
+    <div class="note-card">
+      <h3>Onglet Commentaires (V8.x)</h3>
+      <p>Le second onglet « Commentaires » accueillera la relecture partagée : fils de discussion
+        ancrés sur un passage, accepter/refuser, répondre. Il restera affiché mais discret tant que
+        la synchronisation n’est pas active ; en local, on pourra annoter pour soi.</p>
+      <div class="state-pills">
+        <span class="state-pill">Corrections 3</span>
+        <span class="state-pill">Commentaires 2</span>
+        <span class="state-pill">Aucune faute</span>
+        <span class="state-pill">Tout corrigé</span>
+      </div>
+    </div>
+    <div class="note-card">
+      <h3>États prévus</h3>
+      <div class="state-pills">
+        <span class="state-pill">Analyse en cours</span>
+        <span class="state-pill">3 propositions</span>
+        <span class="state-pill">Erreur ignorée</span>
+        <span class="state-pill">Tout corrigé</span>
+        <span class="state-pill">Premier chargement</span>
+        <span class="state-pill">Panneau fermé</span>
+      </div>
+      <p style="margin-top:10px">Aucune pop-up pendant la frappe : l’analyse est lancée à la demande
+        (bouton ou raccourci) et les résultats attendent leur tour.</p>
+    </div>
+  </section>
+
+</body>
+</html>

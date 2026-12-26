@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ScribeMD 8 — Maquette · Rechercher &amp; remplacer</title>
+  <link rel="stylesheet" href="mockup.css">
+</head>
+<body>
+
+  <header class="sheet-top">
+    <a class="sheet-brand" href="index.html">
+      <svg class="mark small" viewBox="0 0 32 32" aria-hidden="true">
+        <rect x="2" y="2" width="28" height="28" rx="8" fill="#24201a"/>
+        <path d="M9 10.5h14M9 15.5h10M9 20.5h12" stroke="#f8f4ec" stroke-width="1.9" stroke-linecap="round"/>
+        <circle cx="23.5" cy="21" r="2.4" fill="#c9784f"/>
+      </svg>
+      ScribeMD 8 · Maquette bureau
+    </a>
+    <nav class="sheet-links" aria-label="?crans de la maquette">
+      <a href="accueil.html">01 Accueil</a>
+      <a href="editeur.html">02 ?diteur</a>
+      <a href="relecteur.html">02b Relecteur</a>
+      <a href="citations.html">02c Citations</a>
+      <a class="is-active" href="recherche.html">02d Recherche</a>
+      <a href="historique.html">02e Historique</a>
+      <a href="lecture.html">02f Lecture</a>
+      <a href="livre.html">02h Livre</a>
+      <a href="menu.html">03 Menu</a>
+      <a href="reglages.html">04 R?glages</a>
+      <a href="sauvegarde.html">04b Sauvegarde</a>
+      <a href="aide.html">05 Aide</a>
+    </nav>
+  </header>
+
+  <div class="stage">
+    <div class="app-window" role="img" aria-label="Maquette de la recherche et du remplacement dans ScribeMD 8">
+
+      <div class="window-bar">
+        <div class="window-title">
+          <svg class="mark small" viewBox="0 0 32 32" aria-hidden="true">
+            <rect x="2" y="2" width="28" height="28" rx="8" fill="#24201a"/>
+            <path d="M9 10.5h14M9 15.5h10M9 20.5h12" stroke="#f8f4ec" stroke-width="1.9" stroke-linecap="round"/>
+            <circle cx="23.5" cy="21" r="2.4" fill="#c9784f"/>
+          </svg>
+          ScribeMD — Bureau
+        </div>
+        <div class="window-controls" aria-hidden="true"><span>—</span><span>□</span><span>×</span></div>
+      </div>
+
+      <div class="editor-shell">
+        <header class="editor-top">
+          <a class="editor-back" href="accueil.html">
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11.5 4.5 6 10l5.5 5.5"/></svg>
+            Bibliothèque
+          </a>
+          <div class="editor-top-title">L’art de l’attention</div>
+          <div class="editor-top-right">
+            <span class="save-state"><span class="dot"></span><span class="label">Enregistré · 14:32</span></span>
+            <button class="icon-btn" type="button" aria-label="Menu">
+              <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M4 6h12M4 10h12M4 14h8"/></svg>
+            </button>
+          </div>
+        </header>
+
+        <div class="editor-layout is-review">
+
+          <aside class="editor-side" aria-label="Documents">
+            <div class="panel-head">
+              <h2>Documents</h2>
+              <button class="panel-fold" type="button" aria-label="Replier"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4.5 7 10l5 5.5"/></svg></button>
+            </div>
+            <div class="switch-list">
+              <a class="switch-item is-active" href="recherche.html"><span class="switch-glyph" aria-hidden="true"><i></i><i></i><i></i></span><div style="min-width:0"><p class="switch-title">L’art de l’attention</p><p class="switch-meta">Essais · il y a 12 min</p></div></a>
+              <a class="switch-item" href="#"><span class="switch-glyph" aria-hidden="true"><i></i><i></i><i></i></span><div style="min-width:0"><p class="switch-title">Carnet du matin — 14 décembre</p><p class="switch-meta">Journal · hier</p></div></a>
+              <a class="switch-item" href="#"><span class="switch-glyph" aria-hidden="true"><i></i><i></i><i></i></span><div style="min-width:0"><p class="switch-title">Notes de lecture — Le geste et la parole</p><p class="switch-meta">Lectures · 12 déc.</p></div></a>
+            </div>
+            <a class="switch-new" href="editeur.html"><svg width="13" height="13" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M10 4v12M4 10h12"/></svg>Nouveau document</a>
+            <a class="switch-all" href="accueil.html">Toute la bibliothèque <span>Ctrl+P</span></a>
+            <p class="side-hint"><kbd>Ctrl</kbd>+<kbd>H</kbd> ouvre ce panneau. <kbd>Ctrl</kbd>+<kbd>Maj</kbd>+<kbd>F</kbd> cherche dans toute la bibliothèque.</p>
+          </aside>
+
+          <div class="editor-center">
+            <div class="editor-scroll">
+              <article class="page">
+                <h1 class="doc-title-editable">L’art de l’attention</h1>
+                <div class="doc-subline">
+                  <span>Essais</span><span class="sep"></span>
+                  <span>14 décembre 2026</span><span class="sep"></span>
+                  <span>7 résultats pour « attention »</span>
+                </div>
+
+                <div class="prose">
+                  <p class="lead">Écrire demande moins de temps qu’on ne le croit. Ce qu’il faut, c’est un endroit calme où les idées ne sont pas interrompues par le premier outil venu. L’<mark class="search-mark">attention</mark> n’est pas une ressource inépuisable : elle se protège.</p>
+
+                  <p>On croit souvent qu’il faut tout organiser avant de commencer : classer ses notes, choisir un modèle, préparer un plan parfait. En réalité, le geste d’écrire demande de l’<mark class="search-mark">attention</mark>, pas de la vitesse.</p>
+
+                  <h2>Le silence autour</h2>
+
+                  <blockquote>« Écrire, c’est tourner son <mark class="search-mark is-current">attention</mark> vers ce qui compte, et laisser le reste attendre. »</blockquote>
+
+                  <p>Les outils ne devraient jamais se tenir au milieu du chemin. Ils attendent sur le côté, disponibles et discrets. Chaque outil bien placé est au contraire une invitation à porter son <mark class="search-mark">attention</mark> ailleurs.</p>
+
+                  <h2>Une bibliothèque, pas un tableau de bord</h2>
+
+                  <p>Le lendemain, on rouvre l’application et l’on retrouve son texte là où on l’avait laissé. Pas de compte à confirmer, pas de synchronisation à attendre : le document est là, sur le disque, lisible par n’importe quel autre outil.</p>
+
+                  <p>Cette tranquillité demande de la rigueur dans ce qu’on choisit de montrer. Chaque bouton qui n’est pas nécessaire est une raison de plus de quitter la phrase en cours. Chaque outil bien placé est au contraire une invitation à continuer, à garder son <mark class="search-mark">attention</mark> sur le texte.</p>
+                </div>
+              </article>
+            </div>
+            <footer class="editor-foot">
+              <span>Local · 7 occurrences dans ce document</span>
+              <span class="kbd"><kbd>Entrée</kbd> résultat suivant · <kbd>Maj</kbd>+<kbd>Entrée</kbd> précédent</span>
+            </footer>
+          </div>
+
+          <aside class="review-panel search-panel" aria-label="Rechercher et remplacer">
+            <div class="review-head">
+              <h2>
+                <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="9" cy="9" r="5.2"/><path d="m13 13 3.5 3.5"/></svg>
+                Rechercher
+              </h2>
+              <button class="panel-fold" type="button" aria-label="Fermer" title="Fermer (Échap)"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M5 5l10 10M15 5 5 15"/></svg></button>
+            </div>
+
+            <div class="review-tabs" role="tablist" aria-label="Portée de la recherche">
+              <span class="review-tab is-active" role="tab" aria-selected="true">Ce document <span class="n">7</span></span>
+              <span class="review-tab" role="tab" aria-selected="false">Bibliothèque</span>
+            </div>
+
+            <div class="search-field">
+              <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="9" cy="9" r="5.2"/><path d="m13 13 3.5 3.5"/></svg>
+              <span class="sf-text"><b>attention</b></span>
+              <span class="sf-count">2 / 7</span>
+            </div>
+            <div class="search-field is-replace">
+              <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h10M11 4l3 3-3 3M16 13H6M9 10l-3 3 3 3"/></svg>
+              <span class="sf-text">présence</span>
+            </div>
+
+            <div class="search-options">
+              <span class="search-opt" title="Respecter la casse">Aa</span>
+              <span class="search-opt is-active" title="Mot entier">mot entier</span>
+              <span class="search-opt" title="Expression régulière (option avancée)">.*</span>
+              <span class="search-opt-note">Plus ▾</span>
+            </div>
+
+            <div class="search-nav">
+              <span class="btn btn-ghost">↑ Précédent</span>
+              <span class="btn btn-ghost">↓ Suivant</span>
+              <span class="nav-count">2 sur 7</span>
+            </div>
+
+            <div class="search-hits">
+              <div class="search-hit">
+                <div class="sh-pos"><span>§ 1 · paragraphe 1</span><span>début</span></div>
+                <p>…L’<mark>attention</mark> n’est pas une ressource inépuisable : elle se protège.</p>
+              </div>
+              <div class="search-hit">
+                <div class="sh-pos"><span>§ 2 · paragraphe 2</span><span>milieu</span></div>
+                <p>…le geste d’écrire demande de l’<mark>attention</mark>, pas de la vitesse.</p>
+              </div>
+              <div class="search-hit is-current">
+                <div class="sh-pos"><span>§ 3 · citation</span><span>sélectionné</span></div>
+                <p>« Écrire, c’est tourner son <mark>attention</mark> vers ce qui compte, et laisser le reste attendre. »</p>
+              </div>
+              <div class="search-hit">
+                <div class="sh-pos"><span>§ 4 · paragraphe 1</span><span>fin</span></div>
+                <p>…une invitation à porter son <mark>attention</mark> ailleurs.</p>
+              </div>
+            </div>
+
+            <div class="review-foot">
+              <div class="review-foot-row">
+                <span class="btn btn-accent">Remplacer</span>
+                <span class="btn btn-ghost">Tout remplacer (7)</span>
+              </div>
+              <div class="review-summary">
+                <span>Recherche exacte · Markdown respecté</span>
+                <span>Entrée · Échap</span>
+              </div>
+            </div>
+          </aside>
+
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <section class="notes" aria-label="Notes de maquette">
+    <div class="note-card">
+      <h3>Simple, puis précis</h3>
+      <ul>
+        <li>Deux champs seulement : chercher, remplacer. Entrée = résultat suivant, Maj+Entrée = précédent, Échap ferme.</li>
+        <li>Options repliées : <strong>Aa</strong> (casse), <strong>mot entier</strong>, <strong>.*</strong> (expression régulière), <strong>Plus ▾</strong> pour les détails.</li>
+        <li>Résultats listés avec extrait et position ; clic = aller au passage dans le texte.</li>
+        <li><kbd>Ctrl</kbd>+<kbd>H</kbd> dans le document, <kbd>Ctrl</kbd>+<kbd>Maj</kbd>+<kbd>F</kbd> dans toute la bibliothèque (SQLite FTS5).</li>
+      </ul>
+    </div>
+    <div class="note-card">
+      <h3>Remplacer sans casser le Markdown</h3>
+      <p>Le remplacement agit sur le texte sans toucher aux blocs, images, citations ni notes. Le
+        remplacer-tout crée une version d’historique « avant remplacement » et reste annulable
+        par <kbd>Ctrl</kbd>+<kbd>Z</kbd>. Les occurrences hors texte (titres, citations, notes) sont
+        incluses et montrées dans la liste.</p>
+    </div>
+    <div class="note-card">
+      <h3>États prévus</h3>
+      <div class="state-pills">
+        <span class="state-pill">Aucun résultat</span>
+        <span class="state-pill">Expression invalide</span>
+        <span class="state-pill">Recherche globale</span>
+        <span class="state-pill">Remplacé 1 / 7</span>
+        <span class="state-pill">Tout remplacé</span>
+        <span class="state-pill">Panneau fermé</span>
+      </div>
+    </div>
+  </section>
+
+</body>
+</html>

@@ -1,0 +1,17 @@
+{
+  "name": "scribemd8",
+  "private": true,
+  "version": "8.0.0",
+  "type": "module",
+  "description": "ScribeMD 8 - application bureau local-first (bureau d'abord, cloud ensuite)",
+  "scripts": {
+    "serve": "node tools/serve.mjs",
+    "test": "node tests/prototype.test.mjs",
+    "tauri": "tauri",
+    "dev": "tauri dev",
+    "build": "tauri build"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2"
+  }
+}

@@ -1,0 +1,12 @@
+# Dependances et builds
+node_modules/
+src-tauri/target/
+src-tauri/gen/
+dist/
+
+# Fichiers locaux
+*.log
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+.DS_Store

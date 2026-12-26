@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ScribeMD 8 — Maquette · Sauvegarde &amp; export</title>
+  <link rel="stylesheet" href="mockup.css">
+</head>
+<body>
+
+  <header class="sheet-top">
+    <a class="sheet-brand" href="index.html">
+      <svg class="mark small" viewBox="0 0 32 32" aria-hidden="true">
+        <rect x="2" y="2" width="28" height="28" rx="8" fill="#24201a"/>
+        <path d="M9 10.5h14M9 15.5h10M9 20.5h12" stroke="#f8f4ec" stroke-width="1.9" stroke-linecap="round"/>
+        <circle cx="23.5" cy="21" r="2.4" fill="#c9784f"/>
+      </svg>
+      ScribeMD 8 · Maquette bureau
+    </a>
+    <nav class="sheet-links" aria-label="?crans de la maquette">
+      <a href="accueil.html">01 Accueil</a>
+      <a href="editeur.html">02 ?diteur</a>
+      <a href="relecteur.html">02b Relecteur</a>
+      <a href="citations.html">02c Citations</a>
+      <a href="recherche.html">02d Recherche</a>
+      <a href="historique.html">02e Historique</a>
+      <a href="lecture.html">02f Lecture</a>
+      <a href="livre.html">02h Livre</a>
+      <a href="menu.html">03 Menu</a>
+      <a href="reglages.html">04 R?glages</a>
+      <a class="is-active" href="sauvegarde.html">04b Sauvegarde</a>
+      <a href="aide.html">05 Aide</a>
+    </nav>
+  </header>
+
+  <div class="stage">
+    <div class="app-window" role="img" aria-label="Maquette de la sauvegarde et de l'export de ScribeMD 8">
+
+      <div class="window-bar">
+        <div class="window-title">
+          <svg class="mark small" viewBox="0 0 32 32" aria-hidden="true">
+            <rect x="2" y="2" width="28" height="28" rx="8" fill="#24201a"/>
+            <path d="M9 10.5h14M9 15.5h10M9 20.5h12" stroke="#f8f4ec" stroke-width="1.9" stroke-linecap="round"/>
+            <circle cx="23.5" cy="21" r="2.4" fill="#c9784f"/>
+          </svg>
+          ScribeMD — Bureau
+        </div>
+        <div class="window-controls" aria-hidden="true"><span>—</span><span>□</span><span>×</span></div>
+      </div>
+
+      <div class="settings-layout">
+        <aside class="settings-side" aria-label="Sections des réglages">
+          <a class="back" href="editeur.html">
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11.5 4.5 6 10l5.5 5.5"/></svg>
+            Retour à l’écriture
+          </a>
+          <div class="side-label">Réglages</div>
+          <a class="settings-nav-item" href="reglages.html">
+            <svg class="settings-nav-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 15.5h12M5.5 4.5h9v11h-9z"/><path d="M7.5 8h5M7.5 11h4"/></svg>
+            Écriture &amp; apparence
+          </a>
+          <a class="settings-nav-item" href="reglages.html#stockage">
+            <svg class="settings-nav-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5h5l1.5 1.5h5.5v8h-12v-9.5Z"/></svg>
+            Stockage local
+          </a>
+          <a class="settings-nav-item is-active" href="sauvegarde.html">
+            <svg class="settings-nav-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5h12v11H4zM7 5.5V4h6v1.5M7.5 11l2 2 3.5-4"/></svg>
+            Sauvegarde &amp; export
+          </a>
+          <a class="settings-nav-item" href="reglages.html#images">
+            <svg class="settings-nav-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="4.5" width="13" height="11" rx="2"/><circle cx="7.5" cy="8.5" r="1.3"/><path d="m5 14 3.5-3 2.5 2 2-1.5 2 2.5"/></svg>
+            Images
+          </a>
+          <a class="settings-nav-item" href="reglages.html#correction">
+            <svg class="settings-nav-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10.5 8 14.5 16 5.5"/></svg>
+            Correction
+          </a>
+          <a class="settings-nav-item" href="aide.html">
+            <svg class="settings-nav-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10" cy="10" r="6"/><path d="M8 8.2c0-1.1.9-1.9 2-1.9s2 .7 2 1.8c0 1.3-2 1.4-2 2.7M10 13.4v.2"/></svg>
+            Aide &amp; raccourcis
+          </a>
+        </aside>
+
+        <main class="settings-main">
+          <div class="settings-head">
+            <p class="eyebrow">Réglages</p>
+            <h1>Sauvegarde &amp; export</h1>
+            <p>Vos écrits restent à vous : sauvegardes automatiques dans un dossier que vous choisissez,
+              export complet en un clic, restauration guidée. Aucune donnée ne quitte l’appareil sans action.</p>
+          </div>
+
+          <div class="settings-grid">
+
+            <div>
+              <section class="setting-card">
+                <h2>Sauvegarde automatique</h2>
+                <div class="status-line" style="margin-bottom:10px">
+                  <span class="dot"></span>
+                  <span>Dernière sauvegarde : aujourd’hui, 14:30 · vérifiée · 8 documents, 12 images</span>
+                </div>
+
+                <div class="path-box" style="margin-bottom:8px">
+                  <svg width="13" height="13" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:0 0 auto;color:var(--faint)"><path d="M4 5.5h5l1.5 1.5h5.5v8h-12v-9.5Z"/></svg>
+                  <span>D:\Sauvegardes\ScribeMD</span>
+                </div>
+
+                <div class="setting-row">
+                  <div class="label">
+                    <strong>Fréquence</strong>
+                    <span>Sauvegardes locales, compressées et datées.</span>
+                  </div>
+                  <div class="segmented">
+                    <span>Fermeture</span>
+                    <span class="is-active">Quotidienne</span>
+                    <span>Hebdomadaire</span>
+                  </div>
+                </div>
+
+                <div class="setting-row">
+                  <div class="label">
+                    <strong>Conserver 30 sauvegardes</strong>
+                    <span>Les plus anciennes sont retirées automatiquement ; les versions nommées restent.</span>
+                  </div>
+                  <div class="range">
+                    <div class="range-track"><i style="width:64%"></i><span class="range-knob" style="left:64%"></span></div>
+                    <span class="range-val">30</span>
+                  </div>
+                </div>
+
+                <div class="setting-row">
+                  <div class="label">
+                    <strong>Inclure les images</strong>
+                    <span>Le dossier des images est copié avec la base et les réglages.</span>
+                  </div>
+                  <div class="toggle on" role="img" aria-label="Activé"></div>
+                </div>
+
+                <div class="setting-row">
+                  <div class="label">
+                    <strong>Vérifier l’intégrité après sauvegarde</strong>
+                    <span>Teste l’archive produite ; signale toute anomalie sans bloquer l’écriture.</span>
+                  </div>
+                  <div class="toggle on" role="img" aria-label="Activé"></div>
+                </div>
+
+                <div class="card-actions">
+                  <span class="btn btn-primary">Sauvegarder maintenant</span>
+                  <span class="btn btn-ghost">Choisir un dossier…</span>
+                  <span class="btn btn-quiet">Ouvrir le dossier</span>
+                </div>
+              </section>
+
+              <section class="setting-card" style="margin-top:18px">
+                <h2>Restaurer</h2>
+                <p class="hint">Restaurer une sauvegarde remplace les données locales après confirmation.
+                  Une copie de sécurité de l’état actuel est créée avant toute restauration.</p>
+                <div class="card-actions">
+                  <span class="btn btn-ghost">Restaurer une sauvegarde…</span>
+                  <span class="btn btn-quiet">Restaurer une version d’un document…</span>
+                </div>
+              </section>
+
+              <section class="setting-card" style="margin-top:18px">
+                <h2>Exporter toutes les données</h2>
+                <p class="hint">Un seul fichier <code>.zip</code> lisible : base SQLite, images, réglages,
+                  historique et projets livre. Idéal pour changer d’ordinateur ou archiver.</p>
+                <div class="card-actions">
+                  <span class="btn btn-accent">Exporter toutes les données (.zip)</span>
+                  <span class="btn btn-ghost">Exporter aussi en Markdown + assets</span>
+                </div>
+              </section>
+            </div>
+
+            <div>
+              <section class="setting-card">
+                <h2>Dernières sauvegardes</h2>
+                <div class="backup-list">
+                  <div class="backup-item">
+                    <span class="bi-date">Aujourd’hui 14:30</span>
+                    <div>
+                      <div class="bi-name">scribemd-20261226-1430.zip</div>
+                      <div class="bi-meta">Automatique · 1,8 Mo · vérifiée</div>
+                    </div>
+                    <div class="bi-actions"><span>Ouvrir</span><span class="primary">Restaurer</span></div>
+                  </div>
+                  <div class="backup-item">
+                    <span class="bi-date">Hier 14:30</span>
+                    <div>
+                      <div class="bi-name">scribemd-20261225-1430.zip</div>
+                      <div class="bi-meta">Automatique · 1,7 Mo · vérifiée</div>
+                    </div>
+                    <div class="bi-actions"><span>Ouvrir</span><span class="primary">Restaurer</span></div>
+                  </div>
+                  <div class="backup-item">
+                    <span class="bi-date">24 déc. 14:30</span>
+                    <div>
+                      <div class="bi-name">scribemd-20261224-1430.zip</div>
+                      <div class="bi-meta">Automatique · 1,7 Mo · vérifiée</div>
+                    </div>
+                    <div class="bi-actions"><span>Ouvrir</span><span class="primary">Restaurer</span></div>
+                  </div>
+                  <div class="backup-item">
+                    <span class="bi-date">23 déc. 09:12</span>
+                    <div>
+                      <div class="bi-name">scribemd-avant-migration.zip</div>
+                      <div class="bi-meta">Manuelle · 1,6 Mo · vérifiée</div>
+                    </div>
+                    <div class="bi-actions"><span>Ouvrir</span><span class="primary">Restaurer</span></div>
+                  </div>
+                </div>
+                <div class="card-actions">
+                  <span class="btn btn-quiet">Voir tout l’historique des sauvegardes</span>
+                </div>
+              </section>
+
+              <section class="setting-card" style="margin-top:18px">
+                <h2>Exporter le document en cours</h2>
+                <p class="hint">Le Markdown reste la source ; les autres formats sont des copies d’édition.</p>
+                <div class="export-format-grid">
+                  <div class="export-format"><span class="ef-tag">MD</span><div>Markdown<small>Natif, lisible partout</small></div></div>
+                  <div class="export-format"><span class="ef-tag">W</span><div>Word .docx<small>Éditable, partage</small></div></div>
+                  <div class="export-format"><span class="ef-tag">HTML</span><div>Belle copie<small>Page sobre</small></div></div>
+                  <div class="export-format"><span class="ef-tag">PDF</span><div>PDF livre<small>Impression sobre</small></div></div>
+                  <div class="export-format" style="grid-column:1 / -1"><span class="ef-tag">SMD</span><div>Document complet (.scribemd)<small>Markdown + images + historique + commentaires</small></div></div>
+                </div>
+              </section>
+
+              <section class="setting-card" style="margin-top:18px">
+                <h2>Projet livre</h2>
+                <div class="setting-row">
+                  <div class="label">
+                    <strong>Inclure les projets livre dans les exports</strong>
+                    <span>Structure des chapitres, métadonnées et compilation.</span>
+                  </div>
+                  <div class="toggle on" role="img" aria-label="Activé"></div>
+                </div>
+                <div class="card-actions">
+                  <span class="btn btn-ghost">Ouvrir un projet livre</span>
+                  <span class="btn btn-quiet">Exporter le livre (.pdf)</span>
+                </div>
+              </section>
+            </div>
+
+          </div>
+        </main>
+      </div>
+    </div>
+  </div>
+
+  <section class="notes" aria-label="Notes de maquette">
+    <div class="note-card">
+      <h3>Sauvegarde locale, sans compte</h3>
+      <p>La sauvegarde automatique écrit une archive datée dans un dossier choisi par l’utilisateur
+        (disque externe, dossier synchronisé, etc.). Fréquence et rétention simples ; l’intégrité est
+        vérifiée après chaque sauvegarde. Rien n’est envoyé sur Internet sans configuration explicite.</p>
+    </div>
+    <div class="note-card">
+      <h3>Restaurer sans peur</h3>
+      <ul>
+        <li>Restaurer une sauvegarde crée d’abord une copie de sécurité de l’état actuel.</li>
+        <li>On peut aussi restaurer une seule version d’un document (voir Historique).</li>
+        <li>« Exporter toutes les données » produit un zip lisible (base, images, réglages, projets).</li>
+        <li>« Exporter aussi en Markdown + assets » donne une arborescence de fichiers .md portable.</li>
+      </ul>
+    </div>
+    <div class="note-card">
+      <h3>Exports d’édition</h3>
+      <div class="state-pills">
+        <span class="state-pill">Sauvegarde en cours</span>
+        <span class="state-pill">Sauvegarde vérifiée</span>
+        <span class="state-pill">Échec d’écriture</span>
+        <span class="state-pill">Restauration confirmée</span>
+        <span class="state-pill">Export .scribemd</span>
+      </div>
+      <p style="margin-top:10px">Les formats d’export d’un document sont aussi accessibles par
+        <kbd>Ctrl</kbd>+<kbd>K</kbd> → « Exporter » (fenêtre de choix de l’écran 03).</p>
+    </div>
+  </section>
+
+</body>
+</html>

@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ScribeMD 8</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2324201a'/%3E%3Cpath d='M9 10.5h14M9 15.5h10M9 20.5h12' stroke='%23f8f4ec' stroke-width='2' stroke-linecap='round'/%3E%3Ccircle cx='23.5' cy='21' r='2.4' fill='%23c9784f'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="app.css">
+</head>
+<body class="app-mode">
+
+  <div class="app-window" id="app-window">
+
+    <!-- ============================================================
+         VUE ÉDITEUR (démarrage : dernier document ouvert, prêt à écrire)
+         ============================================================ -->
+    <div class="editor-shell" id="editor-shell">
+      <header class="editor-top">
+        <button class="editor-back" id="open-library-btn" type="button" title="Bibliothèque (Ctrl+P)">
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11.5 4.5 6 10l5.5 5.5"/></svg>
+          Bibliothèque
+        </button>
+        <div class="editor-top-title" id="top-doc-title">ScribeMD</div>
+        <div class="editor-top-right">
+          <span class="save-state" id="save-state" title="Enregistré automatiquement sur cet appareil">
+            <span class="dot"></span>
+            <span class="label">Prêt</span>
+          </span>
+          <button class="icon-btn" id="palette-open-btn" type="button" aria-label="Commandes" title="Palette de commandes (Ctrl+K)">
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="9" cy="9" r="5.2"/><path d="m13 13 3.5 3.5"/></svg>
+          </button>
+          <button class="icon-btn" id="menu-btn" type="button" aria-label="Menu" title="Menu">
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M4 6h12M4 10h12M4 14h8"/></svg>
+          </button>
+        </div>
+      </header>
+
+      <div class="editor-layout" id="editor-layout">
+
+        <!-- Gauche : bascule de documents -->
+        <aside class="editor-side" id="doc-side" aria-label="Documents">
+          <div class="panel-head">
+            <h2>Documents</h2>
+            <button class="panel-fold" id="fold-side-btn" type="button" aria-label="Replier le panneau Documents" title="Replier">
+              <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4.5 7 10l5 5.5"/></svg>
+            </button>
+          </div>
+          <div class="switch-list" id="doc-switch-list"></div>
+          <button class="switch-new" id="new-doc-btn" type="button">
+            <svg width="13" height="13" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M10 4v12M4 10h12"/></svg>
+            Nouveau document
+          </button>
+          <a class="switch-all" href="#" id="library-link-side">Toute la bibliothèque <span>Ctrl+P</span></a>
+          <p class="side-hint">Un clic bascule de document. Tapez <code># </code>, <code>## </code>, <code>&gt; </code>, <code>- </code> puis espace pour transformer en direct. <code>Ctrl+K</code> ouvre toutes les commandes.</p>
+        </aside>
+
+        <!-- Centre : la page -->
+        <div class="editor-center">
+          <div class="editor-scroll" id="editor-scroll">
+            <article class="page" id="editor-page">
+              <h1 class="doc-title-editable" id="doc-title" contenteditable="true" spellcheck="true" role="textbox" aria-label="Titre du document">Sans titre</h1>
+              <div class="doc-subline" id="doc-subline"></div>
+              <div class="prose" id="editor-surface" contenteditable="true" spellcheck="true" lang="fr" role="textbox" aria-multiline="true" aria-label="Texte du document"></div>
+            </article>
+          </div>
+          <footer class="editor-foot">
+            <span id="foot-status">Local · sauvegarde automatique</span>
+            <span class="kbd"><kbd>Ctrl</kbd>+<kbd>K</kbd> Commandes · <kbd>Ctrl</kbd>+<kbd>S</kbd> Enregistrer</span>
+          </footer>
+        </div>
+
+        <!-- Droite : sommaire cliquable -->
+        <aside class="editor-toc" id="doc-toc" aria-label="Sommaire du document">
+          <div class="panel-head">
+            <h2>Sommaire</h2>
+            <button class="panel-fold" id="fold-toc-btn" type="button" aria-label="Replier le sommaire" title="Replier">
+              <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 4.5 13 10l-5 5.5"/></svg>
+            </button>
+          </div>
+          <nav class="toc-list" id="toc-list" aria-label="Titres du document"></nav>
+          <div class="toc-progress">
+            <div class="bar"><i id="toc-progress-bar"></i></div>
+            <span id="toc-progress-text">0 mot</span>
+          </div>
+        </aside>
+      </div>
+    </div>
+
+    <!-- ============================================================
+         VUE BIBLIOTHÈQUE
+         ============================================================ -->
+    <section class="home-layout hidden" id="library-view" aria-label="Bibliothèque locale">
+      <aside class="home-sidebar">
+        <div class="brand-lockup">
+          <svg class="mark" viewBox="0 0 32 32" aria-hidden="true">
+            <rect x="2" y="2" width="28" height="28" rx="8" fill="#24201a"/>
+            <path d="M9 10.5h14M9 15.5h10M9 20.5h12" stroke="#f8f4ec" stroke-width="1.9" stroke-linecap="round"/>
+            <circle cx="23.5" cy="21" r="2.4" fill="#c9784f"/>
+          </svg>
+          <div>
+            <div class="brand-name">ScribeMD</div>
+            <span class="brand-sub">Écrire, simplement</span>
+          </div>
+        </div>
+        <nav class="side-nav" aria-label="Navigation bibliothèque">
+          <div class="side-label">Espace de travail</div>
+          <a class="side-link is-active" id="nav-all-docs" href="#">
+            <svg class="side-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 5.5c2.5 0 4.5.6 6.5 2 2-1.4 4-2 6.5-2v9c-2.5 0-4.5.6-6.5 2-2-1.4-4-2-6.5-2v-9Z"/><path d="M10 7.5v9"/></svg>
+            Bibliothèque
+            <span class="count" id="side-doc-count">0</span>
+          </a>
+          <a class="side-link" id="nav-trash" href="#">
+            <svg class="side-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 5.5h11M5.5 5.5l.7 10.5h7.6l.7-10.5M8 5.5V4h4v1.5M8.5 8.5v5M11.5 8.5v5"/></svg>
+            Corbeille
+            <span class="count" id="side-trash-count">0</span>
+          </a>
+        </nav>
+        <div class="sidebar-foot">
+          <div class="local-chip">
+            <span class="pulse"></span>
+            <div>
+              <strong id="storage-chip-title">Local · aucune connexion requise</strong>
+              <span id="storage-chip-text">Vos écrits restent sur cet appareil.</span>
+            </div>
+          </div>
+          <div class="sidebar-links">
+            <a href="#" id="library-back-editor">← Retour à l’écriture</a>
+            <a href="#" id="library-settings-link">Réglages</a>
+            <a href="#" id="library-help-link">Aide</a>
+          </div>
+        </div>
+      </aside>
+
+      <main class="home-main">
+        <div class="home-head">
+          <div>
+            <p class="eyebrow">Bibliothèque locale · écran secondaire</p>
+            <h1>Vos écrits, <em>à portée de main.</em></h1>
+            <p class="home-sub">Le lancement ouvre directement votre dernier document. Ici, rangez, retrouvez et ouvrez vos textes — tout reste sur cet appareil.</p>
+          </div>
+          <div class="head-actions">
+            <button class="btn btn-ghost" id="import-md-btn" type="button">
+              <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 6.5h5l1.5 1.5h6.5v7.5h-13v-9Z"/></svg>
+              Ouvrir un fichier .md
+            </button>
+            <button class="btn btn-accent" id="library-new-doc-btn" type="button">
+              <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M10 4v12M4 10h12"/></svg>
+              Nouveau document
+            </button>
+          </div>
+        </div>
+
+        <div class="library-toolbar">
+          <div class="section-title">
+            <h2 id="library-title">Documents</h2>
+            <span id="library-count">0 document</span>
+          </div>
+          <label class="search-box">
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="9" cy="9" r="5.2"/><path d="m13 13 3.5 3.5"/></svg>
+            <input type="search" id="library-search" placeholder="Rechercher dans les documents…" aria-label="Rechercher un document">
+          </label>
+        </div>
+
+        <div class="doc-list" id="library-list"></div>
+        <footer class="app-foot">
+          <span id="library-foot-left">ScribeMD 8 · prototype bureau · stockage local</span>
+          <span>v8.0.0 — prototype</span>
+        </footer>
+      </main>
+    </section>
+
+    <!-- ============================================================
+         VUE RÉGLAGES
+         ============================================================ -->
+    <section class="settings-layout hidden" id="settings-view" aria-label="Réglages">
+      <aside class="settings-side">
+        <a class="back" href="#" id="settings-back-btn">
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11.5 4.5 6 10l5.5 5.5"/></svg>
+          Retour à l’écriture
+        </a>
+        <div class="side-label">Réglages</div>
+        <a class="settings-nav-item is-active" href="#settings-view">Écriture &amp; apparence</a>
+        <a class="settings-nav-item" href="#storage-card">Stockage local</a>
+      </aside>
+      <main class="settings-main">
+        <div class="settings-head">
+          <p class="eyebrow">Réglages</p>
+          <h1>Écriture et apparence</h1>
+          <p>Les changements s’appliquent immédiatement et restent sur cet appareil.</p>
+        </div>
+        <div class="settings-grid">
+          <div>
+            <section class="setting-card">
+              <h2>Écriture</h2>
+              <div class="setting-row">
+                <div class="label">
+                  <strong>Sauvegarde automatique</strong>
+                  <span>Silencieuse, après chaque modification.</span>
+                </div>
+                <input type="checkbox" id="set-autosave" class="app-switch">
+              </div>
+              <div class="setting-row">
+                <div class="label">
+                  <strong>Markdown vivant</strong>
+                  <span>Reconnaît la syntaxe pendant la frappe (#, &gt;, -, **, etc.).</span>
+                </div>
+                <input type="checkbox" id="set-live-md" class="app-switch" checked disabled>
+              </div>
+              <div class="setting-row">
+                <div class="label">
+                  <strong>Afficher les panneaux</strong>
+                  <span>Documents à gauche, sommaire à droite.</span>
+                </div>
+                <input type="checkbox" id="set-panels" class="app-switch" checked>
+              </div>
+            </section>
+
+            <section class="setting-card" style="margin-top:18px">
+              <h2>Apparence</h2>
+              <div class="setting-row">
+                <div class="label"><strong>Police</strong><span>Police du texte.</span></div>
+                <select id="set-font" class="app-select">
+                  <option value="serif">Serif (Literata)</option>
+                  <option value="sans">Sans</option>
+                  <option value="mono">Mono</option>
+                  <option value="dys">Dyslexie (OpenDyslexic)</option>
+                </select>
+              </div>
+              <div class="setting-row">
+                <div class="label"><strong>Taille du texte</strong><span>Confort de lecture.</span></div>
+                <div class="app-range"><input type="range" id="set-size" min="15" max="24" step="1"><span id="set-size-val"></span></div>
+              </div>
+              <div class="setting-row">
+                <div class="label"><strong>Interligne</strong><span>Respiration entre les lignes.</span></div>
+                <div class="app-range"><input type="range" id="set-lh" min="150" max="220" step="5"><span id="set-lh-val"></span></div>
+              </div>
+              <div class="setting-row">
+                <div class="label"><strong>Largeur de colonne</strong><span>Longueur de ligne.</span></div>
+                <div class="app-range"><input type="range" id="set-width" min="32" max="56" step="1"><span id="set-width-val"></span></div>
+              </div>
+              <div class="setting-row">
+                <div class="label"><strong>Thème</strong><span>Clair (papier chaud) ou sombre.</span></div>
+                <select id="set-theme" class="app-select">
+                  <option value="light">Clair</option>
+                  <option value="dark">Sombre</option>
+                </select>
+              </div>
+            </section>
+          </div>
+
+          <div>
+            <section class="setting-card" id="storage-card">
+              <h2>Stockage local</h2>
+              <p class="hint" id="storage-mode-hint">Source de vérité : base SQLite dans le dossier de l’application.</p>
+              <div class="path-box"><span id="storage-info">…</span></div>
+              <div class="card-actions">
+                <button class="btn btn-ghost" id="export-all-btn" type="button">Exporter toutes les données (JSON)</button>
+                <button class="btn btn-quiet" id="import-data-btn" type="button">Restaurer un export…</button>
+              </div>
+            </section>
+
+            <section class="setting-card" style="margin-top:18px">
+              <h2>Exporter le document en cours</h2>
+              <p class="hint">Le Markdown reste la source ; les autres formats viendront avec le prototype.</p>
+              <div class="card-actions">
+                <button class="btn btn-accent" id="export-md-settings-btn" type="button">Exporter en .md</button>
+                <button class="btn btn-ghost" id="open-reading-btn" type="button">Mode lecture</button>
+              </div>
+            </section>
+          </div>
+        </div>
+      </main>
+    </section>
+
+    <!-- ============================================================
+         VUE LECTURE
+         ============================================================ -->
+    <div class="reading-shell hidden" id="reading-view">
+      <header class="reading-top">
+        <div class="rt-left">
+          <button class="rt-btn app-link-btn" id="reading-exit-btn" type="button">← Quitter la lecture</button>
+          <span class="rt-title" id="reading-top-title"></span>
+        </div>
+        <div class="rt-right">
+          <span class="rt-btn" id="reading-words"></span>
+          <span class="rt-btn">Échap</span>
+        </div>
+      </header>
+      <div class="reading-scroll" id="reading-scroll">
+        <article class="reading-page">
+          <p class="reading-chapter">Lecture</p>
+          <h1 id="reading-title"></h1>
+          <div class="reading-prose" id="reading-content"></div>
+        </article>
+      </div>
+      <footer class="reading-progress">
+        <span id="reading-percent">0 %</span>
+        <span class="rp-bar"><i id="reading-progress-bar"></i></span>
+        <span id="reading-progress-label">lecture seule</span>
+      </footer>
+    </div>
+
+    <!-- ============================================================
+         MENU PRINCIPAL (accordéons courts)
+         ============================================================ -->
+    <aside class="main-menu-pop hidden" id="main-menu" aria-label="Menu principal">
+      <div class="mm-acc-hint">Vous écrivez en <strong>local</strong> sur cet appareil. La synchronisation viendra plus tard.</div>
+      <div class="mm-acc">
+        <div class="mm-acc-head is-open" data-acc="file">Fichier
+          <svg class="acc-chev" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 4.5 13 10l-5 5.5"/></svg>
+        </div>
+        <div class="mm-acc-panel" data-acc-panel="file">
+          <button class="mm-item app-menu-item" data-cmd="new-doc" type="button">Nouveau document <span class="key">Ctrl N</span></button>
+          <button class="mm-item app-menu-item" data-cmd="open-library" type="button">Bibliothèque <span class="key">Ctrl P</span></button>
+          <button class="mm-item app-menu-item" data-cmd="import-md" type="button">Ouvrir un fichier .md…</button>
+          <button class="mm-item app-menu-item" data-cmd="save" type="button">Enregistrer <span class="key">Ctrl S</span></button>
+          <button class="mm-item app-menu-item" data-cmd="export-md" type="button">Exporter en .md <span class="key">Ctrl E</span></button>
+        </div>
+      </div>
+      <div class="mm-acc">
+        <div class="mm-acc-head" data-acc="view">Affichage
+          <span class="mm-acc-count">4</span>
+          <svg class="acc-chev" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 4.5 13 10l-5 5.5"/></svg>
+        </div>
+        <div class="mm-acc-panel hidden" data-acc-panel="view">
+          <button class="mm-item app-menu-item" data-cmd="reading" type="button">Mode lecture <span class="key">Ctrl L</span></button>
+          <button class="mm-item app-menu-item" data-cmd="toggle-panels" type="button">Afficher / masquer les panneaux</button>
+          <button class="mm-item app-menu-item" data-cmd="theme" type="button">Basculer clair / sombre</button>
+        </div>
+      </div>
+      <div class="mm-acc">
+        <div class="mm-acc-head" data-acc="writing">Écriture
+          <span class="mm-acc-count">2</span>
+          <svg class="acc-chev" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 4.5 13 10l-5 5.5"/></svg>
+        </div>
+        <div class="mm-acc-panel hidden" data-acc-panel="writing">
+          <button class="mm-item app-menu-item" data-cmd="settings" type="button">Écriture et apparence…</button>
+          <button class="mm-item app-menu-item" data-cmd="palette" type="button">Palette de commandes <span class="key">Ctrl K</span></button>
+        </div>
+      </div>
+      <div class="mm-acc">
+        <div class="mm-acc-head" data-acc="help">Aide
+          <span class="mm-acc-count">2</span>
+          <svg class="acc-chev" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 4.5 13 10l-5 5.5"/></svg>
+        </div>
+        <div class="mm-acc-panel hidden" data-acc-panel="help">
+          <button class="mm-item app-menu-item" data-cmd="help" type="button">Aide et raccourcis <span class="key">F1</span></button>
+          <button class="mm-item app-menu-item" data-cmd="about" type="button">À propos</button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- ============================================================
+         PALETTE DE COMMANDES (Ctrl+K) / BASCULE DE DOCUMENTS (Ctrl+P)
+         ============================================================ -->
+    <div class="overlay-scene menu-scene hidden" id="palette-overlay" role="dialog" aria-label="Palette de commandes">
+      <section class="palette" id="palette">
+        <div class="palette-input">
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="9" cy="9" r="5.2"/><path d="m13 13 3.5 3.5"/></svg>
+          <input id="palette-input" type="text" autocomplete="off" spellcheck="false" placeholder="Que voulez-vous faire ?" aria-label="Rechercher une commande">
+          <span class="palette-kbd">Échap</span>
+        </div>
+        <div class="palette-body" id="palette-results"></div>
+        <div class="palette-foot">
+          <span><kbd>↑</kbd><kbd>↓</kbd> choisir</span>
+          <span><kbd>Entrée</kbd> ouvrir</span>
+          <span><kbd>Échap</kbd> fermer</span>
+        </div>
+      </section>
+    </div>
+
+    <!-- Modale générique -->
+    <div class="modal-overlay hidden" id="modal-overlay" role="dialog" aria-modal="true">
+      <div class="modal-card" id="modal-card"></div>
+    </div>
+
+    <!-- Entrées fichiers cachées -->
+    <input type="file" id="import-md-input" accept=".md,.markdown,.txt,text/markdown,text/plain" class="hidden">
+    <input type="file" id="import-data-input" accept=".json,application/json" class="hidden">
+  </div>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

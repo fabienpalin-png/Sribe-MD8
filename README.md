@@ -1,0 +1,77 @@
+# ScribeMD 8 — prototype bureau
+
+Version 8, construite **du bureau vers le cloud** : application locale-first (SQLite), utilisable
+sans compte et sans réseau, avec un socle d'interface réutilisable pour la future version cloud.
+La version 7 reste intacte dans `MD7/` ; la maquette validée est dans `maquette/`.
+
+## Ce qui fonctionne dans ce prototype (étape 2 → 3)
+
+- **Démarrage direct** sur le dernier document ouvert (premier lancement : page blanche prête à écrire).
+- **Éditeur Markdown vivant** : `# `, `## `, `### `, `> `, `- ` puis espace transforment le bloc
+  en direct ; `---` + Entrée crée un séparateur ; `**gras**`, `*italique*`, `` `code` ``,
+  `[lien](https://…)` se forment pendant la frappe ; collage en texte brut.
+- **Sommaire cliquable** à droite (généré depuis les titres), panneaux repliables.
+- **Bascule de documents** à gauche, sauvegarde automatique silencieuse, compteur de mots.
+- **Bibliothèque locale** : créer, ouvrir, rechercher, renommer, dupliquer, épingler, exporter
+  `.md`, mettre à la corbeille, restaurer, supprimer définitivement ; import de fichier `.md`.
+- **Palette de commandes** `Ctrl+K`, bascule de documents `Ctrl+P`, menu en accordéons courts.
+- **Réglages** : sauvegarde auto, panneaux, police (dont OpenDyslexic), taille, interligne,
+  largeur, thème clair/sombre ; export/restauration de toutes les données (JSON).
+- **Mode lecture** plein écran (`Ctrl+L`, `Échap` pour quitter).
+- **Stockage local** : SQLite via Rust (`scribemd8.sqlite` dans le dossier de données de
+  l'application) en mode Tauri ; repli `localStorage` dans le navigateur (aperçu).
+
+## Lancer l'aperçu navigateur
+
+```powershell
+cd "C:\Users\USER\Documents\Default Project\MD8\v1"
+node tools/serve.mjs
+# http://127.0.0.1:8108/
+```
+
+L'aperçu navigateur utilise le repli `localStorage` (mêmes fonctions que SQLite).
+
+## Lancer l'application Tauri
+
+Prérequis : Rust, Node (ou `cargo tauri`), WebView2 (Windows) / WebKitGTK (Linux).
+
+```powershell
+cd "C:\Users\USER\Documents\Default Project\MD8\v1"
+npm install
+npm run tauri dev
+```
+
+Sous WSL/Linux : `cargo tauri dev` depuis `src-tauri/` (ou `cd src-tauri && cargo check` pour
+valider le socle Rust). Le build Windows peut être bloqué par Smart App Control sur ce PC
+(voir `MD7/ETUDE-FAISABILITE-RUST.md`).
+
+## Tests
+
+```powershell
+node tests/prototype.test.mjs
+node --check src/js/markdown.js
+node --check src/js/storage.js
+node --check src/js/app.js
+```
+
+## Structure
+
+```
+MD8/v1/
+  maquette/         maquette HTML/CSS validée (13 écrans)
+  src/              interface de l'application (HTML/CSS/JS ES modules)
+    js/markdown.js  fonctions Markdown pures (parse, sérialisation, TOC, transformations)
+    js/storage.js   couche stockage (SQLite Tauri ou repli localStorage)
+    js/app.js       application (éditeur, bibliothèque, palette, réglages, lecture)
+  src-tauri/        coque Tauri 2 + commandes SQLite (rusqlite)
+  tests/            auto-checks Node
+```
+
+## Prochaines étapes (voir CADRAGE.md)
+
+1. Brancher le cœur d'édition 7.17 complet (barre contextuelle, annuler/rétablir robuste, IME).
+2. Images locales (copie dans le stockage, taille S/M/L, alignement, légende).
+3. Relecteur local Grammalecte, citations/sources, recherche/remplacement, historique/corbeille.
+4. Fichiers système natifs (ouvrir/enregistrer `.md`, association), sauvegarde/export.
+5. Projet livre/chapitres et compilation PDF/DOCX/EPUB.
+6. Profils d'hébergement (auto-hébergé FTP+MySQL, Drive Nextcloud, etc.) puis version cloud.

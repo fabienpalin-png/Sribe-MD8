@@ -1,0 +1,1401 @@
+// ScribeMD 8 - application bureau prototype (vanilla ES modules).
+// Demarrage direct sur le dernier document, Markdown vivant, stockage local.
+
+import {
+  parseMarkdown, blocksToMarkdown, blocksToHtml, renderInline,
+  detectPrefixTransform, tocFromBlocks, countWords, escapeHtml
+} from './markdown.js';
+import { storage, newId } from './storage.js';
+
+const $ = function (id) { return document.getElementById(id); };
+
+const state = {
+  docs: [],
+  trash: [],
+  current: null,
+  view: 'editor',
+  trashView: false,
+  settings: {
+    autosave: true,
+    font: 'serif',
+    size: 18,
+    lh: 182,
+    width: 41,
+    theme: 'light',
+    panels: true
+  },
+  panelSide: true,
+  panelToc: true,
+  saveTimer: null,
+  dirty: false,
+  saving: false,
+  paletteMode: 'commands',
+  paletteItems: [],
+  paletteIndex: 0,
+  storageMode: 'localStorage',
+  readingReturn: 'editor'
+};
+
+// ------------------------------------------------------------
+// Utilitaires
+// ------------------------------------------------------------
+
+function normalizeText(value) {
+  return String(value || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+}
+
+function formatRelative(ts) {
+  if (!ts) return '';
+  const diff = Date.now() - ts;
+  if (diff < 60000) return 'à l’instant';
+  if (diff < 3600000) return 'il y a ' + Math.round(diff / 60000) + ' min';
+  if (diff < 86400000) return 'il y a ' + Math.round(diff / 3600000) + ' h';
+  const d = new Date(ts);
+  return d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
+}
+
+function formatDateLong(ts) {
+  if (!ts) return '';
+  return new Date(ts).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
+}
+
+function formatTime(ts) {
+  if (!ts) return '';
+  return new Date(ts).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+}
+
+function wordCountOfMarkdown(markdown) {
+  const words = String(markdown || '').replace(/[#>*`_\-\[\]()!]/g, ' ').trim().match(/\S+/g);
+  return words ? words.length : 0;
+}
+
+function wordCountOfDoc(doc) {
+  if (!doc) return 0;
+  return wordCountOfMarkdown(doc.markdown || '');
+}
+
+// ------------------------------------------------------------
+// Reglages
+// ------------------------------------------------------------
+
+async function loadSettings() {
+  const s = state.settings;
+  s.autosave = (await storage.getSetting('ui_autosave', 'true')) !== 'false';
+  s.font = await storage.getSetting('ui_font', 'serif');
+  s.size = parseInt(await storage.getSetting('ui_size', '18'), 10) || 18;
+  s.lh = parseInt(await storage.getSetting('ui_lh', '182'), 10) || 182;
+  s.width = parseInt(await storage.getSetting('ui_width', '41'), 10) || 41;
+  s.theme = await storage.getSetting('ui_theme', 'light');
+  s.panels = (await storage.getSetting('ui_panels', 'true')) !== 'false';
+  state.panelSide = s.panels;
+  state.panelToc = s.panels;
+}
+
+async function saveSetting(key, value) {
+  state.settings[key] = value;
+  await storage.setSetting('ui_' + key, String(value));
+}
+
+function applySettings() {
+  const s = state.settings;
+  document.documentElement.classList.toggle('dark', s.theme === 'dark');
+  const root = document.documentElement.style;
+  const fonts = {
+    serif: "var(--serif)",
+    sans: "var(--sans)",
+    mono: "var(--mono)",
+    dys: "'OpenDyslexic', var(--sans)"
+  };
+  root.setProperty('--app-font', fonts[s.font] || fonts.serif);
+  root.setProperty('--app-size', s.size + 'px');
+  root.setProperty('--app-lh', String(s.lh / 100));
+  const page = $('editor-page');
+  if (page) page.style.width = 'min(' + s.width + 'rem, 100%)';
+
+  const set = function (id, value) { const el = $(id); if (el) el.value = value; };
+  set('set-font', s.font);
+  set('set-size', s.size);
+  set('set-lh', s.lh);
+  set('set-width', s.width);
+  set('set-theme', s.theme);
+  const autosave = $('set-autosave'); if (autosave) autosave.checked = s.autosave;
+  const panels = $('set-panels'); if (panels) panels.checked = state.panelSide || state.panelToc;
+  const sizeVal = $('set-size-val'); if (sizeVal) sizeVal.textContent = s.size + ' px';
+  const lhVal = $('set-lh-val'); if (lhVal) lhVal.textContent = (s.lh / 100).toFixed(1).replace('.', ',');
+  const widthVal = $('set-width-val'); if (widthVal) widthVal.textContent = s.width + ' rem';
+  applyPanels();
+}
+
+function applyPanels() {
+  const layout = $('editor-layout');
+  if (!layout) return;
+  layout.classList.toggle('no-side', !state.panelSide);
+  layout.classList.toggle('no-toc', !state.panelToc);
+}
+
+// ------------------------------------------------------------
+// Liste des documents / stockage
+// ------------------------------------------------------------
+
+async function refreshDocs() {
+  state.docs = await storage.listDocs(false);
+  state.trash = await storage.listDocs(true).then(function (all) {
+    return all.filter(function (d) { return d.deletedAt != null; });
+  });
+  renderDocSwitcher();
+  updateLibraryCounts();
+}
+
+function updateLibraryCounts() {
+  const docCount = $('side-doc-count'); if (docCount) docCount.textContent = String(state.docs.length);
+  const trashCount = $('side-trash-count'); if (trashCount) trashCount.textContent = String(state.trash.length);
+  const count = $('library-count');
+  if (count) {
+    const n = state.trashView ? state.trash.length : state.docs.length;
+    count.textContent = n + (n > 1 ? ' documents' : ' document');
+  }
+  const title = $('library-title');
+  if (title) title.textContent = state.trashView ? 'Corbeille' : 'Documents';
+}
+
+function renderDocSwitcher() {
+  const host = $('doc-switch-list');
+  if (!host) return;
+  const items = state.docs.slice(0, 12);
+  host.innerHTML = items.map(function (doc) {
+    const active = state.current && doc.id === state.current.id;
+    const words = wordCountOfDoc(doc);
+    return '<button type="button" class="switch-item' + (active ? ' is-active' : '') + '" data-doc-id="' + escapeHtml(doc.id) + '">' +
+      '<span class="switch-glyph" aria-hidden="true"><i></i><i></i><i></i></span>' +
+      '<span style="min-width:0"><span class="switch-title">' + escapeHtml(doc.title || 'Sans titre') + '</span>' +
+      '<span class="switch-meta">' + escapeHtml(formatRelative(doc.updatedAt)) + ' · ' + words + ' mot' + (words > 1 ? 's' : '') + '</span></span>' +
+      '</button>';
+  }).join('');
+}
+
+async function createDocRecord(title, markdown) {
+  const now = Date.now();
+  const doc = {
+    id: newId('doc'),
+    title: title || 'Brouillon sans titre',
+    markdown: markdown || '',
+    createdAt: now,
+    updatedAt: now
+  };
+  const saved = await storage.saveDoc(doc);
+  await refreshDocs();
+  return saved;
+}
+
+// ------------------------------------------------------------
+// Editeur : rendu, Markdown vivant, sauvegarde
+// ------------------------------------------------------------
+
+function setCaret(node, edge) {
+  if (!node) return;
+  const range = document.createRange();
+  const sel = window.getSelection();
+  if (edge === 'start') {
+    range.setStart(node, 0);
+    range.collapse(true);
+  } else {
+    range.selectNodeContents(node);
+    range.collapse(false);
+  }
+  sel.removeAllRanges();
+  sel.addRange(range);
+}
+
+function focusBlock(block, edge) {
+  if (!block) return;
+  block.focus();
+  setCaret(block, edge || 'end');
+}
+
+function firstEditableBlock() {
+  return $('editor-surface').querySelector('.blk[data-type]');
+}
+
+function currentBlock() {
+  const sel = window.getSelection();
+  if (!sel || !sel.rangeCount) return null;
+  let node = sel.anchorNode;
+  const surface = $('editor-surface');
+  if (!node || !surface) return null;
+  if (node === surface) {
+    return surface.children[Math.max(0, sel.anchorOffset - 1)] || surface.lastElementChild || null;
+  }
+  if (node.nodeType === 3) node = node.parentNode;
+  const block = node && node.closest ? node.closest('.blk') : null;
+  if (block && surface.contains(block)) return block;
+  return null;
+}
+
+function caretAtEnd(block) {
+  const sel = window.getSelection();
+  if (!sel || !sel.rangeCount || !sel.isCollapsed) return false;
+  const range = sel.getRangeAt(0).cloneRange();
+  range.selectNodeContents(block);
+  range.setEnd(sel.focusNode, sel.focusOffset);
+  return range.toString().length >= block.textContent.length;
+}
+
+function nodeInlineToMarkdown(node) {
+  let out = '';
+  node.childNodes.forEach(function (child) {
+    if (child.nodeType === 3) {
+      out += child.nodeValue.replace(/\u00a0/g, ' ');
+      return;
+    }
+    if (child.nodeType !== 1) return;
+    const tag = child.tagName.toLowerCase();
+    if (tag === 'br') { out += '\n'; return; }
+    if (tag === 'strong' || tag === 'b') { out += '**' + nodeInlineToMarkdown(child) + '**'; return; }
+    if (tag === 'em' || tag === 'i') { out += '*' + nodeInlineToMarkdown(child) + '*'; return; }
+    if (tag === 'code') { out += '`' + child.textContent + '`'; return; }
+    if (tag === 'a') { out += '[' + nodeInlineToMarkdown(child) + '](' + (child.getAttribute('href') || '') + ')'; return; }
+    out += nodeInlineToMarkdown(child);
+  });
+  return out;
+}
+
+function readBlocksFromDom() {
+  const surface = $('editor-surface');
+  const blocks = [];
+  if (!surface) return [{ type: 'p', text: '' }];
+  Array.from(surface.children).forEach(function (el) {
+    const type = el.getAttribute('data-type') || 'p';
+    if (type === 'hr') {
+      blocks.push({ type: 'hr', text: '' });
+      return;
+    }
+    let text = nodeInlineToMarkdown(el).replace(/\r/g, '').replace(/\n+$/g, '').replace(/^\n+/g, '');
+    if (type === 'p' || type === 'h1' || type === 'h2' || type === 'h3' || type === 'quote' || type === 'li') {
+      text = text.replace(/[ \t]+$/g, '');
+    }
+    blocks.push({ type: type, text: text });
+  });
+  if (blocks.length === 0) blocks.push({ type: 'p', text: '' });
+  return blocks;
+}
+
+function renderBlocksIntoEditor(blocks) {
+  const surface = $('editor-surface');
+  const list = Array.isArray(blocks) && blocks.length ? blocks : [{ type: 'p', text: '' }];
+  surface.innerHTML = blocksToHtml(list);
+  updateToc();
+}
+
+function renderDoc(current) {
+  state.current = current;
+  const doc = state.current;
+  $('doc-title').textContent = doc.title || 'Sans titre';
+  $('top-doc-title').textContent = doc.title || 'Sans titre';
+  document.title = (doc.title || 'Sans titre') + ' — ScribeMD 8';
+  renderBlocksIntoEditor(parseMarkdown(doc.markdown || ''));
+  updateSubline();
+  updateToc();
+  renderDocSwitcher();
+  updateEditorProgress();
+  setSaveLabel('Prêt', 'idle');
+}
+
+function updateSubline() {
+  const el = $('doc-subline');
+  if (!el || !state.current) return;
+  const words = wordCountOfDoc(state.current);
+  const date = formatDateLong(state.current.updatedAt || Date.now());
+  el.innerHTML = '<span>Local</span><span class="sep"></span><span>' + escapeHtml(date) + '</span>' +
+    '<span class="sep"></span><span>' + words + ' mot' + (words > 1 ? 's' : '') + '</span>' +
+    '<span class="sep"></span><span>Markdown natif</span>';
+}
+
+function updateToc() {
+  const host = $('toc-list');
+  if (!host) return;
+  const blocks = readBlocksFromDom();
+  const toc = tocFromBlocks(blocks);
+  if (!toc.length) {
+    host.innerHTML = '<div class="toc-empty">Aucun titre pour l’instant.<br>Tapez <code># </code> puis espace pour créer un titre.</div>';
+  } else {
+    host.innerHTML = toc.map(function (item, i) {
+      return '<button type="button" class="toc-item lvl-' + item.level + (i === 0 ? ' is-active' : '') + '" data-goto="' + item.index + '">' + escapeHtml(item.text) + '</button>';
+    }).join('');
+  }
+  const words = countWords(blocks);
+  const wordsEl = $('toc-progress-text');
+  if (wordsEl) wordsEl.textContent = words + ' mot' + (words > 1 ? 's' : '') + ' · ' + currentScrollPercent() + ' %';
+}
+
+function currentScrollPercent() {
+  const scroller = state.view === 'reading' ? $('reading-scroll') : $('editor-scroll');
+  if (!scroller) return 0;
+  const max = scroller.scrollHeight - scroller.clientHeight;
+  if (max <= 0) return 100;
+  return Math.max(0, Math.min(100, Math.round(scroller.scrollTop / max * 100)));
+}
+
+function updateEditorProgress() {
+  const bar = $('toc-progress-bar');
+  const wordsEl = $('toc-progress-text');
+  if (!bar) return;
+  const pct = currentScrollPercent();
+  bar.style.width = pct + '%';
+  if (wordsEl) {
+    const words = state.current ? wordCountOfDoc(state.current) : 0;
+    wordsEl.textContent = words + ' mot' + (words > 1 ? 's' : '') + ' · ' + pct + ' %';
+  }
+}
+
+function setSaveLabel(text, mode) {
+  const el = $('save-state');
+  if (!el) return;
+  el.classList.remove('is-dirty', 'is-saving');
+  if (mode === 'dirty') el.classList.add('is-dirty');
+  if (mode === 'saving') el.classList.add('is-saving');
+  const label = el.querySelector('.label');
+  if (label) label.textContent = text;
+}
+
+function markDirty() {
+  state.dirty = true;
+  setSaveLabel('Modifié…', 'dirty');
+  if (state.settings.autosave) scheduleSave();
+}
+
+function scheduleSave() {
+  clearTimeout(state.saveTimer);
+  state.saveTimer = setTimeout(function () { saveCurrent(); }, 420);
+}
+
+async function saveCurrent() {
+  if (!state.current || state.saving) return;
+  clearTimeout(state.saveTimer);
+  state.saveTimer = null;
+  const titleEl = $('doc-title');
+  const title = (titleEl.textContent || '').replace(/\s+/g, ' ').trim() || 'Sans titre';
+  const markdown = blocksToMarkdown(readBlocksFromDom());
+  const doc = state.current;
+  if (!state.dirty && doc.title === title && doc.markdown === markdown) {
+    setSaveLabel('Enregistré · ' + formatTime(doc.updatedAt), 'idle');
+    return;
+  }
+  state.saving = true;
+  setSaveLabel('Enregistrement…', 'saving');
+  try {
+    doc.title = title;
+    doc.markdown = markdown;
+    doc.updatedAt = Date.now();
+    const saved = await storage.saveDoc(doc);
+    if (state.current && state.current.id === doc.id) {
+      state.current.updatedAt = saved.updatedAt;
+      state.current.createdAt = saved.createdAt;
+    }
+    state.dirty = false;
+    $('top-doc-title').textContent = title;
+    document.title = title + ' — ScribeMD 8';
+    await storage.setSetting('last_doc_id', doc.id);
+    await refreshDocs();
+    updateSubline();
+    updateToc();
+    setSaveLabel('Enregistré · ' + formatTime(saved.updatedAt), 'idle');
+  } catch (error) {
+    console.error('Sauvegarde impossible', error);
+    setSaveLabel('Erreur de sauvegarde', 'dirty');
+  } finally {
+    state.saving = false;
+  }
+}
+
+async function flushSave() {
+  if (state.saveTimer) {
+    clearTimeout(state.saveTimer);
+    state.saveTimer = null;
+  }
+  if (state.dirty) await saveCurrent();
+}
+
+async function openDoc(id, options) {
+  const opts = options || {};
+  if (!opts.skipSave) await flushSave();
+  const doc = await storage.loadDoc(id);
+  if (!doc) return;
+  state.current = doc;
+  state.dirty = false;
+  state.trashView = false;
+  showView('editor');
+  renderDoc(doc);
+  await storage.setSetting('last_doc_id', doc.id);
+  if (opts.focus) {
+    const target = firstEditableBlock();
+    if (target) focusBlock(target, 'start');
+  }
+}
+
+async function newDocument() {
+  await flushSave();
+  const doc = await createDocRecord('Brouillon sans titre', '');
+  await openDoc(doc.id, { skipSave: true, focus: true });
+  closeMenu();
+}
+
+// ------------------------------------------------------------
+// Markdown vivant dans l'editeur
+// ------------------------------------------------------------
+
+function autoFormatInline(block) {
+  if (!block || block.dataset.type === 'hr') return;
+  if (!caretAtEnd(block)) return;
+  const text = block.textContent;
+  if (!/\*\*[^*]+\*\*|\*[^*\s][^*]*\*|`[^`]+`|\[[^\]]+\]\(https?:\/\/[^\s)]+\)/.test(text)) return;
+  const html = renderInline(text);
+  if (html !== escapeHtml(text)) {
+    block.innerHTML = html;
+    setCaret(block, 'end');
+  }
+}
+
+function createBlockAfter(block, type) {
+  const el = document.createElement('div');
+  el.className = 'blk' + (type === 'li' ? ' md-li' : '');
+  el.setAttribute('data-type', type || 'p');
+  el.setAttribute('contenteditable', 'true');
+  el.innerHTML = '';
+  block.insertAdjacentElement('afterend', el);
+  focusBlock(el, 'start');
+  updateToc();
+  markDirty();
+  return el;
+}
+
+function handleEditorKeydown(event) {
+  const surface = $('editor-surface');
+  if (!surface) return;
+  const block = currentBlock();
+  if (!block) return;
+
+  if (event.key === ' ' && !event.shiftKey && !event.ctrlKey && !event.metaKey) {
+    const match = block.textContent.match(/^(#{1,3}|>|-)$/);
+    if (match && caretAtEnd(block)) {
+      event.preventDefault();
+      const transformed = detectPrefixTransform(match[1] + ' ');
+      if (transformed) {
+        block.dataset.type = transformed.type;
+        block.classList.toggle('md-li', transformed.type === 'li');
+        block.textContent = transformed.rest || '';
+        focusBlock(block, 'start');
+        updateToc();
+        markDirty();
+        return;
+      }
+    }
+    setTimeout(function () { autoFormatInline(block); }, 0);
+    return;
+  }
+
+  if (event.key === 'Enter' && !event.shiftKey) {
+    const type = block.dataset.type || 'p';
+    const text = block.textContent.trim();
+    if (type === 'p' && text === '---') {
+      event.preventDefault();
+      block.dataset.type = 'hr';
+      block.classList.add('md-hr');
+      block.setAttribute('contenteditable', 'false');
+      block.innerHTML = '<hr>';
+      const next = document.createElement('div');
+      next.className = 'blk';
+      next.setAttribute('data-type', 'p');
+      next.setAttribute('contenteditable', 'true');
+      block.insertAdjacentElement('afterend', next);
+      focusBlock(next, 'start');
+      updateToc();
+      markDirty();
+      return;
+    }
+    if (type === 'hr') { event.preventDefault(); return; }
+    if (type !== 'p' && text === '') {
+      event.preventDefault();
+      block.dataset.type = 'p';
+      block.classList.remove('md-li');
+      markDirty();
+      return;
+    }
+    autoFormatInline(block);
+    event.preventDefault();
+    const nextType = type === 'li' ? 'li' : 'p';
+    createBlockAfter(block, nextType);
+    return;
+  }
+
+  if (event.key === 'Backspace' && block.textContent === '' && surface.children.length > 1) {
+    event.preventDefault();
+    const prev = block.previousElementSibling;
+    const next = block.nextElementSibling;
+    block.remove();
+    const target = prev && prev.getAttribute('data-type') !== 'hr' ? prev : next;
+    if (target && target.getAttribute('data-type') !== 'hr') focusBlock(target, 'end');
+    updateToc();
+    markDirty();
+  }
+}
+
+function ensureSurfaceBlocks() {
+  const surface = $('editor-surface');
+  const blocks = Array.from(surface.children).filter(function (el) { return el.classList.contains('blk'); });
+  if (blocks.length > 0) return null;
+  const text = surface.textContent || '';
+  surface.innerHTML = '';
+  const p = document.createElement('div');
+  p.className = 'blk';
+  p.setAttribute('data-type', 'p');
+  p.setAttribute('contenteditable', 'true');
+  p.textContent = text;
+  surface.appendChild(p);
+  return p;
+}
+
+function handleSurfaceInput() {
+  const created = ensureSurfaceBlocks();
+  if (created) focusBlock(created, 'end');
+  updateToc();
+  const doc = state.current;
+  if (doc) {
+    doc.title = ($('doc-title').textContent || '').trim() || 'Sans titre';
+  }
+  markDirty();
+  updateSubline();
+}
+
+function handleSurfaceClick(event) {
+  const surface = $('editor-surface');
+  if (event.target !== surface) return;
+  event.preventDefault();
+  const created = ensureSurfaceBlocks();
+  const blocks = Array.from(surface.querySelectorAll('.blk')).filter(function (el) { return el.getAttribute('data-type') !== 'hr'; });
+  const target = created || blocks[blocks.length - 1];
+  if (target) focusBlock(target, 'end');
+}
+
+function insertPlainText(text) {
+  const value = String(text == null ? '' : text).replace(/\r\n?/g, '\n');
+  try {
+    document.execCommand('insertText', false, value);
+  } catch (e) {
+    const sel = window.getSelection();
+    if (sel && sel.rangeCount) {
+      const range = sel.getRangeAt(0);
+      range.deleteContents();
+      range.insertNode(document.createTextNode(value));
+      range.collapse(false);
+    }
+  }
+}
+
+function handlePaste(event) {
+  event.preventDefault();
+  const text = (event.clipboardData || window.clipboardData).getData('text/plain');
+  insertPlainText(text);
+}
+
+// ------------------------------------------------------------
+// Bibliotheque
+// ------------------------------------------------------------
+
+function libraryDocs() {
+  const source = state.trashView ? state.trash : state.docs;
+  const query = normalizeText($('library-search').value || '');
+  if (!query) return source.slice();
+  return source.filter(function (doc) {
+    return normalizeText(doc.title + ' ' + (doc.preview || '')).indexOf(query) !== -1;
+  });
+}
+
+function renderLibrary() {
+  const host = $('library-list');
+  if (!host) return;
+  updateLibraryCounts();
+  const docs = libraryDocs();
+  if (!docs.length) {
+    host.innerHTML = '<div class="library-empty">' +
+      (state.trashView ? 'La corbeille est vide.' : ($('library-search').value ? 'Aucun document ne correspond à cette recherche.' : 'Aucun document. Créez-en un pour commencer à écrire.')) +
+      '</div>';
+    return;
+  }
+  host.innerHTML = docs.map(function (doc) {
+    const words = wordCountOfDoc(doc);
+    const actions = state.trashView
+      ? '<button class="lib-btn" data-action="restore" data-id="' + escapeHtml(doc.id) + '">Restaurer</button>' +
+        '<button class="lib-btn danger" data-action="delete" data-id="' + escapeHtml(doc.id) + '">Supprimer définitivement</button>'
+      : '<button class="lib-btn" data-action="rename" data-id="' + escapeHtml(doc.id) + '">Renommer</button>' +
+        '<button class="lib-btn" data-action="duplicate" data-id="' + escapeHtml(doc.id) + '">Dupliquer</button>' +
+        '<button class="lib-btn" data-action="pin" data-id="' + escapeHtml(doc.id) + '">' + (doc.pinned ? 'Désépingler' : 'Épingler') + '</button>' +
+        '<button class="lib-btn" data-action="export" data-id="' + escapeHtml(doc.id) + '">Exporter .md</button>' +
+        '<button class="lib-btn danger" data-action="trash" data-id="' + escapeHtml(doc.id) + '">Corbeille</button>';
+    return '<div class="doc-row" data-doc-row="' + escapeHtml(doc.id) + '">' +
+      '<span class="doc-glyph" aria-hidden="true"><i></i><i></i><i></i><i></i></span>' +
+      '<div style="min-width:0">' +
+      '<p class="doc-title">' + escapeHtml(doc.title || 'Sans titre') + '</p>' +
+      '<p class="doc-excerpt">' + escapeHtml(doc.preview || 'Document vide') + '</p>' +
+      '</div>' +
+      '<div class="doc-meta"><div class="doc-meta-text">' + escapeHtml(formatRelative(doc.updatedAt)) + '<br>' +
+      words + ' mot' + (words > 1 ? 's' : '') + (doc.pinned ? ' <span class="folder-pill">Épinglé</span>' : '') +
+      '</div><div class="lib-actions">' + actions + '</div></div>' +
+      '</div>';
+  }).join('');
+}
+
+async function handleLibraryClick(event) {
+  const actionBtn = event.target.closest('[data-action]');
+  if (actionBtn) {
+    event.stopPropagation();
+    const id = actionBtn.getAttribute('data-id');
+    const action = actionBtn.getAttribute('data-action');
+    if (action === 'rename') await renameDoc(id);
+    if (action === 'duplicate') await duplicateDoc(id);
+    if (action === 'pin') await togglePin(id);
+    if (action === 'export') await exportDocById(id);
+    if (action === 'trash') await trashDoc(id);
+    if (action === 'restore') await restoreDoc(id);
+    if (action === 'delete') await deleteDocPermanently(id);
+    return;
+  }
+  const row = event.target.closest('[data-doc-row]');
+  if (row) {
+    await openDoc(row.getAttribute('data-doc-row'), { focus: true });
+  }
+}
+
+async function renameDoc(id) {
+  const doc = await storage.loadDoc(id);
+  if (!doc) return;
+  const title = await promptDialog('Renommer le document', 'Nouveau titre', doc.title || 'Sans titre', 'Renommer');
+  if (title === null) return;
+  doc.title = title.trim() || 'Sans titre';
+  doc.updatedAt = Date.now();
+  await storage.saveDoc(doc);
+  if (state.current && state.current.id === id) {
+    state.current.title = doc.title;
+    $('doc-title').textContent = doc.title;
+    $('top-doc-title').textContent = doc.title;
+  }
+  await refreshDocs();
+  refreshCurrentView();
+}
+
+async function duplicateDoc(id) {
+  const doc = await storage.loadDoc(id);
+  if (!doc) return;
+  await createDocRecord((doc.title || 'Sans titre') + ' (copie)', doc.markdown || '');
+  refreshCurrentView();
+}
+
+async function togglePin(id) {
+  const doc = state.docs.find(function (d) { return d.id === id; }) || state.trash.find(function (d) { return d.id === id; });
+  if (!doc) return;
+  await storage.setPinned(id, !doc.pinned);
+  await refreshDocs();
+  refreshCurrentView();
+}
+
+async function trashDoc(id) {
+  const doc = state.docs.find(function (d) { return d.id === id; });
+  if (!doc) return;
+  const ok = await confirmDialog('Mettre à la corbeille', '« ' + doc.title + ' » sera conservé dans la corbeille. Vous pourrez le restaurer.', 'Mettre à la corbeille', true);
+  if (!ok) return;
+  await storage.trashDoc(id);
+  await refreshDocs();
+  if (state.current && state.current.id === id) {
+    if (state.docs.length) await openDoc(state.docs[0].id, { skipSave: true });
+    else { const fresh = await createDocRecord('Brouillon sans titre', ''); await openDoc(fresh.id, { skipSave: true, focus: true }); }
+  }
+  refreshCurrentView();
+}
+
+async function restoreDoc(id) {
+  await storage.restoreDoc(id);
+  await refreshDocs();
+  refreshCurrentView();
+}
+
+async function deleteDocPermanently(id) {
+  const doc = state.trash.find(function (d) { return d.id === id; });
+  if (!doc) return;
+  const ok = await confirmDialog('Supprimer définitivement', '« ' + doc.title + ' » sera supprimé sans possibilité de restauration.', 'Supprimer définitivement', true);
+  if (!ok) return;
+  await storage.deleteDoc(id);
+  await refreshDocs();
+  if (state.current && state.current.id === id) state.current = null;
+  refreshCurrentView();
+}
+
+function refreshCurrentView() {
+  if (state.view === 'library') renderLibrary();
+  if (state.view === 'editor') { renderDocSwitcher(); updateSubline(); updateToc(); }
+}
+
+function showLibrary(trash) {
+  state.trashView = Boolean(trash);
+  showView('library');
+  renderLibrary();
+}
+
+// ------------------------------------------------------------
+// Vues
+// ------------------------------------------------------------
+
+function showView(view) {
+  state.view = view;
+  const views = {
+    editor: $('editor-shell'),
+    library: $('library-view'),
+    settings: $('settings-view'),
+    reading: $('reading-view')
+  };
+  Object.keys(views).forEach(function (key) {
+    const el = views[key];
+    if (el) el.classList.toggle('hidden', key !== view);
+  });
+  closeMenu();
+  if (view === 'library') renderLibrary();
+  if (view === 'settings') applySettings();
+  if (view === 'editor') {
+    const scroller = $('editor-scroll');
+    if (scroller) scroller.scrollTop = scroller.scrollTop;
+  }
+}
+
+// ------------------------------------------------------------
+// Lecture
+// ------------------------------------------------------------
+
+function openReading() {
+  if (!state.current) return;
+  saveCurrent();
+  const doc = state.current;
+  const title = ($('doc-title').textContent || '').trim() || doc.title || 'Sans titre';
+  const blocks = readBlocksFromDom();
+  $('reading-title').textContent = title;
+  $('reading-top-title').textContent = title;
+  $('reading-content').innerHTML = blocksToHtml(blocks);
+  $('reading-words').textContent = countWords(blocks) + ' mots';
+  state.readingReturn = state.view === 'library' ? 'library' : 'editor';
+  showView('reading');
+  const scroller = $('reading-scroll');
+  scroller.scrollTop = 0;
+  updateReadingProgress();
+}
+
+function exitReading() {
+  showView(state.readingReturn || 'editor');
+}
+
+function updateReadingProgress() {
+  const scroller = $('reading-scroll');
+  if (!scroller) return;
+  const max = scroller.scrollHeight - scroller.clientHeight;
+  const pct = max > 0 ? Math.max(0, Math.min(100, Math.round(scroller.scrollTop / max * 100))) : 100;
+  const bar = $('reading-progress-bar');
+  if (bar) bar.style.width = pct + '%';
+  const percent = $('reading-percent');
+  if (percent) percent.textContent = pct + ' %';
+  const label = $('reading-progress-label');
+  if (label) {
+    const total = Math.max(1, Math.ceil(scroller.scrollHeight / Math.max(1, scroller.clientHeight)));
+    const page = Math.min(total, 1 + Math.floor(scroller.scrollTop / Math.max(1, scroller.clientHeight)));
+    label.textContent = 'page ' + page + ' / ' + total;
+  }
+}
+
+// ------------------------------------------------------------
+// Export / import
+// ------------------------------------------------------------
+
+function downloadText(filename, text, mime) {
+  const blob = new Blob([text], { type: mime || 'text/plain;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(function () { URL.revokeObjectURL(url); }, 1500);
+}
+
+function safeFileName(value) {
+  return String(value || 'document').replace(/[\\/:*?"<>|]+/g, '-').replace(/\s+/g, ' ').trim().slice(0, 80) || 'document';
+}
+
+async function exportMarkdown() {
+  await flushSave();
+  if (!state.current) return;
+  const title = ($('doc-title').textContent || '').trim() || state.current.title || 'Sans titre';
+  const md = blocksToMarkdown(readBlocksFromDom());
+  const content = '# ' + title + '\n\n' + md + '\n';
+  downloadText(safeFileName(title) + '.md', content, 'text/markdown;charset=utf-8');
+}
+
+async function exportDocById(id) {
+  const doc = await storage.loadDoc(id);
+  if (!doc) return;
+  const content = '# ' + (doc.title || 'Sans titre') + '\n\n' + (doc.markdown || '') + '\n';
+  downloadText(safeFileName(doc.title) + '.md', content, 'text/markdown;charset=utf-8');
+}
+
+async function exportAllData() {
+  await flushSave();
+  const all = await storage.listDocs(true);
+  const docs = [];
+  for (const meta of all) {
+    const doc = await storage.loadDoc(meta.id);
+    if (doc) docs.push(doc);
+  }
+  const payload = {
+    app: 'ScribeMD 8',
+    version: 1,
+    exportedAt: new Date().toISOString(),
+    settings: state.settings,
+    documents: docs
+  };
+  downloadText('scribemd8-export-' + new Date().toISOString().slice(0, 10) + '.json', JSON.stringify(payload, null, 2), 'application/json');
+}
+
+async function importAllData(file) {
+  const text = await file.text();
+  let payload;
+  try { payload = JSON.parse(text); } catch (e) { await infoDialog('Import impossible', 'Le fichier ne contient pas un JSON valide.'); return; }
+  const docs = Array.isArray(payload.documents) ? payload.documents : [];
+  if (!docs.length) { await infoDialog('Import terminé', 'Aucun document dans ce fichier.'); return; }
+  const ok = await confirmDialog('Restaurer un export', 'Importer ' + docs.length + ' document(s) depuis ce fichier ? Les documents de même identifiant seront remplacés.', 'Importer', false);
+  if (!ok) return;
+  await flushSave();
+  for (const doc of docs) {
+    if (!doc || !doc.id) continue;
+    const saved = await storage.saveDoc({
+      id: doc.id,
+      title: doc.title || 'Sans titre',
+      markdown: doc.markdown || '',
+      createdAt: doc.createdAt || doc.created_at || Date.now(),
+      updatedAt: doc.updatedAt || doc.updated_at || Date.now()
+    });
+    if (doc.pinned) await storage.setPinned(saved.id, true);
+    if (doc.deletedAt != null) await storage.trashDoc(saved.id);
+  }
+  await refreshDocs();
+  if (state.current && state.docs.some(function (d) { return d.id === state.current.id; })) {
+    await openDoc(state.current.id, { skipSave: true });
+  } else if (state.docs.length) {
+    await openDoc(state.docs[0].id, { skipSave: true });
+  }
+  await infoDialog('Import terminé', docs.length + ' document(s) importé(s).');
+}
+
+async function importMarkdownFile(file) {
+  const text = await file.text();
+  let title = file.name.replace(/\.(md|markdown|txt)$/i, '') || 'Document importé';
+  const heading = text.match(/^#\s+(.+)$/m);
+  if (heading && heading[1].trim()) title = heading[1].trim();
+  const body = text.replace(/^#\s+.+\r?\n+/, '');
+  await flushSave();
+  const doc = await createDocRecord(title, body);
+  await openDoc(doc.id, { skipSave: true, focus: true });
+}
+
+// ------------------------------------------------------------
+// Menu, palette, modales
+// ------------------------------------------------------------
+
+function closeMenu() {
+  const menu = $('main-menu');
+  if (menu) menu.classList.add('hidden');
+}
+
+function toggleMenu() {
+  const menu = $('main-menu');
+  if (!menu) return;
+  const hidden = menu.classList.toggle('hidden');
+  if (!hidden) {
+    // Un seul accordeon ouvert a la fois.
+    menu.querySelectorAll('.mm-acc').forEach(function (acc, index) {
+      const head = acc.querySelector('.mm-acc-head');
+      const panel = acc.querySelector('.mm-acc-panel');
+      if (!head || !panel) return;
+      const open = index === 0;
+      head.classList.toggle('is-open', open);
+      panel.classList.toggle('hidden', !open);
+    });
+  }
+}
+
+function bindMenuAccordions() {
+  const menu = $('main-menu');
+  if (!menu) return;
+  menu.addEventListener('click', function (event) {
+    const head = event.target.closest('.mm-acc-head');
+    if (head) {
+      const acc = head.closest('.mm-acc');
+      const panel = acc ? acc.querySelector('.mm-acc-panel') : null;
+      if (!panel) return;
+      const willOpen = panel.classList.contains('hidden');
+      menu.querySelectorAll('.mm-acc').forEach(function (item) {
+        const h = item.querySelector('.mm-acc-head');
+        const p = item.querySelector('.mm-acc-panel');
+        if (!h || !p) return;
+        if (item === acc) {
+          h.classList.toggle('is-open', willOpen);
+          p.classList.toggle('hidden', !willOpen);
+        } else {
+          h.classList.remove('is-open');
+          p.classList.add('hidden');
+        }
+      });
+      return;
+    }
+    const item = event.target.closest('[data-cmd]');
+    if (item) {
+      const cmd = item.getAttribute('data-cmd');
+      closeMenu();
+      runCommand(cmd);
+    }
+  });
+}
+
+const COMMANDS = [
+  { id: 'new-doc', label: 'Nouveau document', group: 'Actions', hint: 'Ctrl N' },
+  { id: 'open-library', label: 'Ouvrir la bibliothèque', group: 'Actions', hint: 'Ctrl P' },
+  { id: 'import-md', label: 'Ouvrir un fichier .md…', group: 'Actions', hint: '' },
+  { id: 'save', label: 'Enregistrer', group: 'Actions', hint: 'Ctrl S' },
+  { id: 'export-md', label: 'Exporter en Markdown (.md)', group: 'Actions', hint: 'Ctrl E' },
+  { id: 'export-all', label: 'Exporter toutes les données', group: 'Actions', hint: '' },
+  { id: 'reading', label: 'Mode lecture', group: 'Affichage', hint: 'Ctrl L' },
+  { id: 'toggle-panels', label: 'Afficher / masquer les panneaux', group: 'Affichage', hint: '' },
+  { id: 'theme', label: 'Basculer clair / sombre', group: 'Affichage', hint: '' },
+  { id: 'settings', label: 'Écriture et apparence…', group: 'Réglages', hint: '' },
+  { id: 'help', label: 'Aide et raccourcis', group: 'Aide', hint: 'F1' },
+  { id: 'about', label: 'À propos', group: 'Aide', hint: '' }
+];
+
+function paletteItemsFor(mode, query) {
+  const q = normalizeText(query || '');
+  if (mode === 'docs') {
+    return state.docs
+      .filter(function (doc) { return !q || normalizeText(doc.title + ' ' + (doc.preview || '')).indexOf(q) !== -1; })
+      .map(function (doc) {
+        return { label: doc.title || 'Sans titre', group: 'Documents', hint: wordCountOfDoc(doc) + ' mots', run: function () { openDoc(doc.id, { focus: true }); } };
+      });
+  }
+  return COMMANDS
+    .filter(function (cmd) { return !q || normalizeText(cmd.label + ' ' + cmd.group).indexOf(q) !== -1; })
+    .map(function (cmd) { return { label: cmd.label, group: cmd.group, hint: cmd.hint, run: function () { runCommand(cmd.id); } }; });
+}
+
+function renderPalette(query) {
+  state.paletteItems = paletteItemsFor(state.paletteMode, query);
+  if (state.paletteIndex >= state.paletteItems.length) state.paletteIndex = Math.max(0, state.paletteItems.length - 1);
+  const host = $('palette-results');
+  if (!host) return;
+  if (!state.paletteItems.length) {
+    host.innerHTML = '<div class="palette-empty">Aucun résultat.</div>';
+    return;
+  }
+  let html = '';
+  let lastGroup = '';
+  state.paletteItems.forEach(function (item, index) {
+    if (item.group !== lastGroup) {
+      if (lastGroup) html += '</div>';
+      html += '<div class="palette-group"><p class="palette-group-title">' + escapeHtml(item.group) + '</p>';
+      lastGroup = item.group;
+    }
+    html += '<button type="button" class="palette-item' + (index === state.paletteIndex ? ' is-selected' : '') + '" data-palette-index="' + index + '">' +
+      '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 3.5h8l4 4v9H4v-13Z"/><path d="M12 3.5v4h4"/></svg>' +
+      '<span>' + escapeHtml(item.label) + '</span>' +
+      (item.hint ? '<span class="hint">' + escapeHtml(item.hint) + '</span>' : '') + '</button>';
+  });
+  html += '</div>';
+  host.innerHTML = html;
+}
+
+function openPalette(mode) {
+  state.paletteMode = mode || 'commands';
+  state.paletteIndex = 0;
+  const overlay = $('palette-overlay');
+  const input = $('palette-input');
+  if (!overlay || !input) return;
+  overlay.classList.remove('hidden');
+  input.value = '';
+  input.placeholder = state.paletteMode === 'docs' ? 'Basculer vers un document…' : 'Que voulez-vous faire ?';
+  renderPalette('');
+  input.focus();
+}
+
+function closePalette() {
+  const overlay = $('palette-overlay');
+  if (overlay) overlay.classList.add('hidden');
+}
+
+function executePaletteIndex(index) {
+  const item = state.paletteItems[index];
+  if (!item) return;
+  closePalette();
+  item.run();
+}
+
+function runCommand(id) {
+  switch (id) {
+    case 'new-doc': newDocument(); break;
+    case 'open-library': showLibrary(false); break;
+    case 'import-md': $('import-md-input').click(); break;
+    case 'save': state.dirty = true; saveCurrent(); break;
+    case 'export-md': exportMarkdown(); break;
+    case 'export-all': exportAllData(); break;
+    case 'reading': openReading(); break;
+    case 'toggle-panels': togglePanels(); break;
+    case 'theme': toggleTheme(); break;
+    case 'settings': showView('settings'); break;
+    case 'help': showHelp(); break;
+    case 'about': showAbout(); break;
+    case 'palette': openPalette('commands'); break;
+  }
+}
+
+async function toggleTheme() {
+  const next = state.settings.theme === 'dark' ? 'light' : 'dark';
+  await saveSetting('theme', next);
+  applySettings();
+}
+
+function togglePanels() {
+  state.settings.panels = !state.settings.panels;
+  state.panelSide = state.settings.panels;
+  state.panelToc = state.settings.panels;
+  saveSetting('panels', state.settings.panels);
+  applySettings();
+}
+
+function showModal(html) {
+  const overlay = $('modal-overlay');
+  const card = $('modal-card');
+  card.innerHTML = html;
+  overlay.classList.remove('hidden');
+  return card;
+}
+
+function hideModal() {
+  $('modal-overlay').classList.add('hidden');
+  $('modal-card').innerHTML = '';
+}
+
+function promptDialog(title, label, defaultValue, confirmLabel) {
+  return new Promise(function (resolve) {
+    const card = showModal(
+      '<h2>' + escapeHtml(title) + '</h2>' +
+      '<p>' + escapeHtml(label) + '</p>' +
+      '<input class="modal-input" id="modal-text-input" type="text" value="' + escapeHtml(defaultValue || '') + '">' +
+      '<div class="modal-actions">' +
+      '<button class="btn btn-ghost" id="modal-cancel-btn" type="button">Annuler</button>' +
+      '<button class="btn btn-accent" id="modal-ok-btn" type="button">' + escapeHtml(confirmLabel || 'Valider') + '</button></div>'
+    );
+    const input = card.querySelector('#modal-text-input');
+    let done = false;
+    function finish(value) {
+      if (done) return;
+      done = true;
+      hideModal();
+      resolve(value);
+    }
+    card.querySelector('#modal-ok-btn').addEventListener('click', function () { finish(input.value); });
+    card.querySelector('#modal-cancel-btn').addEventListener('click', function () { finish(null); });
+    input.addEventListener('keydown', function (event) {
+      if (event.key === 'Enter') { event.preventDefault(); finish(input.value); }
+      if (event.key === 'Escape') { event.preventDefault(); finish(null); }
+    });
+    $('modal-overlay').onclick = function (event) { if (event.target === $('modal-overlay')) finish(null); };
+    setTimeout(function () { input.focus(); input.select(); }, 20);
+  });
+}
+
+function confirmDialog(title, message, confirmLabel, danger) {
+  return new Promise(function (resolve) {
+    const card = showModal(
+      '<h2>' + escapeHtml(title) + '</h2>' +
+      '<p>' + escapeHtml(message) + '</p>' +
+      '<div class="modal-actions">' +
+      '<button class="btn btn-ghost" id="modal-cancel-btn" type="button">Annuler</button>' +
+      '<button class="btn ' + (danger ? 'btn-accent' : 'btn-primary') + '" id="modal-ok-btn" type="button">' + escapeHtml(confirmLabel || 'Valider') + '</button></div>'
+    );
+    let done = false;
+    function finish(value) {
+      if (done) return;
+      done = true;
+      hideModal();
+      resolve(value);
+    }
+    card.querySelector('#modal-ok-btn').addEventListener('click', function () { finish(true); });
+    card.querySelector('#modal-cancel-btn').addEventListener('click', function () { finish(false); });
+    $('modal-overlay').onclick = function (event) { if (event.target === $('modal-overlay')) finish(false); };
+  });
+}
+
+function infoDialog(title, message) {
+  return new Promise(function (resolve) {
+    const card = showModal(
+      '<h2>' + escapeHtml(title) + '</h2>' +
+      '<p>' + escapeHtml(message) + '</p>' +
+      '<div class="modal-actions"><button class="btn btn-primary" id="modal-ok-btn" type="button">OK</button></div>'
+    );
+    card.querySelector('#modal-ok-btn').addEventListener('click', function () { hideModal(); resolve(true); });
+    $('modal-overlay').onclick = function (event) { if (event.target === $('modal-overlay')) { hideModal(); resolve(true); } };
+  });
+}
+
+function showHelp() {
+  const card = showModal(
+    '<h2>Aide et raccourcis</h2>' +
+    '<div class="modal-help">' +
+    '<p><strong>Markdown vivant :</strong> tapez <code># </code>, <code>## </code>, <code>&gt; </code>, <code>- </code> puis espace pour transformer le bloc ; <code>---</code> puis Entrée pour un séparateur ; <code>**gras**</code>, <code>*italique*</code>, <code>`code`</code> se forment pendant la frappe.</p>' +
+    '<p><strong>Raccourcis :</strong><br>' +
+    '<kbd>Ctrl</kbd>+<kbd>K</kbd> palette de commandes · <kbd>Ctrl</kbd>+<kbd>P</kbd> basculer de document · <kbd>Ctrl</kbd>+<kbd>S</kbd> enregistrer · <kbd>Ctrl</kbd>+<kbd>E</kbd> exporter en .md · <kbd>Ctrl</kbd>+<kbd>L</kbd> mode lecture · <kbd>Ctrl</kbd>+<kbd>N</kbd> nouveau document · <kbd>F1</kbd> aide · <kbd>Échap</kbd> fermer.</p>' +
+    '<p><strong>Stockage :</strong> vos documents restent sur cet appareil (SQLite dans l’application, repli localStorage dans le navigateur).</p>' +
+    '</div>' +
+    '<div class="modal-actions"><button class="btn btn-primary" id="modal-ok-btn" type="button">Fermer</button></div>'
+  );
+  card.querySelector('#modal-ok-btn').addEventListener('click', hideModal);
+  $('modal-overlay').onclick = function (event) { if (event.target === $('modal-overlay')) hideModal(); };
+}
+
+function showAbout() {
+  const card = showModal(
+    '<h2>ScribeMD 8</h2>' +
+    '<p>Version 8.0.0 — prototype bureau local-first.<br>Écrire sans être perturbé, outils à un geste.<br>Markdown natif, stockage local, aucune connexion requise.</p>' +
+    '<div class="modal-actions"><button class="btn btn-primary" id="modal-ok-btn" type="button">Fermer</button></div>'
+  );
+  card.querySelector('#modal-ok-btn').addEventListener('click', hideModal);
+  $('modal-overlay').onclick = function (event) { if (event.target === $('modal-overlay')) hideModal(); };
+}
+
+// ------------------------------------------------------------
+// Liaisons d'evenements
+// ------------------------------------------------------------
+
+function bindEvents() {
+  // Editeur
+  const titleEl = $('doc-title');
+  titleEl.addEventListener('input', function () {
+    const title = (titleEl.textContent || '').replace(/\s+/g, ' ') || 'Sans titre';
+    $('top-doc-title').textContent = title;
+    document.title = title + ' — ScribeMD 8';
+    markDirty();
+    updateSubline();
+  });
+  titleEl.addEventListener('keydown', function (event) {
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      titleEl.blur();
+      const target = firstEditableBlock();
+      if (target) focusBlock(target, 'start');
+    }
+  });
+  titleEl.addEventListener('paste', handlePaste);
+
+  const surface = $('editor-surface');
+  surface.addEventListener('keydown', handleEditorKeydown);
+  surface.addEventListener('input', handleSurfaceInput);
+  surface.addEventListener('mousedown', handleSurfaceClick);
+  surface.addEventListener('paste', handlePaste);
+  surface.addEventListener('scroll', updateEditorProgress, true);
+  $('editor-scroll').addEventListener('scroll', updateEditorProgress, { passive: true });
+
+  // Panneaux
+  $('open-library-btn').addEventListener('click', function () { showLibrary(false); });
+  $('library-link-side').addEventListener('click', function (event) { event.preventDefault(); showLibrary(false); });
+  $('new-doc-btn').addEventListener('click', newDocument);
+  $('doc-switch-list').addEventListener('click', function (event) {
+    const item = event.target.closest('[data-doc-id]');
+    if (item) openDoc(item.getAttribute('data-doc-id'), { focus: true });
+  });
+  $('fold-side-btn').addEventListener('click', function () {
+    state.panelSide = !state.panelSide;
+    applyPanels();
+  });
+  $('fold-toc-btn').addEventListener('click', function () {
+    state.panelToc = !state.panelToc;
+    applyPanels();
+  });
+  $('toc-list').addEventListener('click', function (event) {
+    const item = event.target.closest('[data-goto]');
+    if (!item) return;
+    const index = parseInt(item.getAttribute('data-goto'), 10);
+    const blocks = $('editor-surface').children;
+    const target = blocks[index];
+    if (target) {
+      target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      $('toc-list').querySelectorAll('.toc-item').forEach(function (btn) { btn.classList.remove('is-active'); });
+      item.classList.add('is-active');
+    }
+  });
+
+  // Menu / palette
+  $('menu-btn').addEventListener('click', function (event) { event.stopPropagation(); toggleMenu(); });
+  $('palette-open-btn').addEventListener('click', function () { openPalette('commands'); });
+  bindMenuAccordions();
+  document.addEventListener('click', function (event) {
+    const menu = $('main-menu');
+    if (!menu || menu.classList.contains('hidden')) return;
+    if (!menu.contains(event.target) && event.target !== $('menu-btn') && !$('menu-btn').contains(event.target)) closeMenu();
+  });
+
+  const paletteInput = $('palette-input');
+  paletteInput.addEventListener('input', function () { state.paletteIndex = 0; renderPalette(paletteInput.value); });
+  paletteInput.addEventListener('keydown', function (event) {
+    if (event.key === 'ArrowDown') {
+      event.preventDefault();
+      state.paletteIndex = Math.min(state.paletteItems.length - 1, state.paletteIndex + 1);
+      renderPalette(paletteInput.value);
+    } else if (event.key === 'ArrowUp') {
+      event.preventDefault();
+      state.paletteIndex = Math.max(0, state.paletteIndex - 1);
+      renderPalette(paletteInput.value);
+    } else if (event.key === 'Enter') {
+      event.preventDefault();
+      executePaletteIndex(state.paletteIndex);
+    } else if (event.key === 'Escape') {
+      event.preventDefault();
+      closePalette();
+    }
+  });
+  $('palette-results').addEventListener('click', function (event) {
+    const item = event.target.closest('[data-palette-index]');
+    if (item) executePaletteIndex(parseInt(item.getAttribute('data-palette-index'), 10));
+  });
+  $('palette-overlay').addEventListener('click', function (event) {
+    if (event.target === $('palette-overlay')) closePalette();
+  });
+
+  // Bibliotheque
+  $('library-list').addEventListener('click', handleLibraryClick);
+  $('library-search').addEventListener('input', renderLibrary);
+  $('nav-all-docs').addEventListener('click', function (event) { event.preventDefault(); state.trashView = false; renderLibrary(); });
+  $('nav-trash').addEventListener('click', function (event) { event.preventDefault(); state.trashView = true; renderLibrary(); });
+  $('library-new-doc-btn').addEventListener('click', newDocument);
+  $('import-md-btn').addEventListener('click', function () { $('import-md-input').click(); });
+  $('library-back-editor').addEventListener('click', function (event) { event.preventDefault(); showView('editor'); });
+  $('library-settings-link').addEventListener('click', function (event) { event.preventDefault(); showView('settings'); });
+  $('library-help-link').addEventListener('click', function (event) { event.preventDefault(); showHelp(); });
+
+  // Import / export fichiers
+  $('import-md-input').addEventListener('change', async function (event) {
+    const file = event.target.files && event.target.files[0];
+    event.target.value = '';
+    if (file) await importMarkdownFile(file);
+  });
+  $('export-all-btn').addEventListener('click', exportAllData);
+  $('import-data-btn').addEventListener('click', function () { $('import-data-input').click(); });
+  $('import-data-input').addEventListener('change', async function (event) {
+    const file = event.target.files && event.target.files[0];
+    event.target.value = '';
+    if (file) await importAllData(file);
+  });
+  $('export-md-settings-btn').addEventListener('click', exportMarkdown);
+  $('open-reading-btn').addEventListener('click', function () { showView('editor'); openReading(); });
+  $('settings-back-btn').addEventListener('click', function (event) { event.preventDefault(); showView('editor'); });
+
+  // Reglages
+  $('set-autosave').addEventListener('change', function (event) { saveSetting('autosave', event.target.checked); });
+  $('set-panels').addEventListener('change', function (event) {
+    state.panelSide = event.target.checked;
+    state.panelToc = event.target.checked;
+    saveSetting('panels', event.target.checked);
+    applyPanels();
+  });
+  $('set-font').addEventListener('change', function (event) { saveSetting('font', event.target.value).then(applySettings); });
+  $('set-size').addEventListener('input', function (event) { saveSetting('size', parseInt(event.target.value, 10)); applySettings(); });
+  $('set-lh').addEventListener('input', function (event) { saveSetting('lh', parseInt(event.target.value, 10)); applySettings(); });
+  $('set-width').addEventListener('input', function (event) { saveSetting('width', parseInt(event.target.value, 10)); applySettings(); });
+  $('set-theme').addEventListener('change', function (event) { saveSetting('theme', event.target.value).then(applySettings); });
+
+  // Lecture
+  $('reading-exit-btn').addEventListener('click', exitReading);
+  $('reading-scroll').addEventListener('scroll', updateReadingProgress, { passive: true });
+
+  // Clavier global
+  document.addEventListener('keydown', function (event) {
+    const key = String(event.key || '').toLowerCase();
+    const mod = event.ctrlKey || event.metaKey;
+    if (mod && key === 'k') { event.preventDefault(); openPalette('commands'); return; }
+    if (mod && key === 'p') { event.preventDefault(); openPalette('docs'); return; }
+    if (mod && key === 's') { event.preventDefault(); state.dirty = true; saveCurrent(); return; }
+    if (mod && key === 'e') { event.preventDefault(); exportMarkdown(); return; }
+    if (mod && key === 'n') { event.preventDefault(); newDocument(); return; }
+    if (mod && key === 'l') { event.preventDefault(); if (state.view === 'reading') exitReading(); else openReading(); return; }
+    if (event.key === 'F1') { event.preventDefault(); showHelp(); return; }
+    if (event.key === 'Escape') {
+      if (!$('modal-overlay').classList.contains('hidden')) { hideModal(); return; }
+      if (!$('palette-overlay').classList.contains('hidden')) { closePalette(); return; }
+      if (!$('main-menu').classList.contains('hidden')) { closeMenu(); return; }
+      if (state.view === 'reading') { exitReading(); return; }
+      if (state.view === 'settings' || state.view === 'library') { showView('editor'); return; }
+    }
+  });
+
+  // Persistance de securite
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden && state.dirty) saveCurrent();
+  });
+  window.addEventListener('beforeunload', function () {
+    if (state.dirty) {
+      const doc = state.current;
+      if (!doc) return;
+      doc.title = ($('doc-title').textContent || '').trim() || 'Sans titre';
+      doc.markdown = blocksToMarkdown(readBlocksFromDom());
+      doc.updatedAt = Date.now();
+      try { storage.saveDoc(doc); } catch (e) { /* tentative */ }
+    }
+  });
+}
+
+// ------------------------------------------------------------
+// Demarrage
+// ------------------------------------------------------------
+
+async function init() {
+  state.storageMode = await storage.init();
+  await loadSettings();
+  applySettings();
+  bindEvents();
+  const chipTitle = $('storage-chip-title');
+  const chipText = $('storage-chip-text');
+  const hint = $('storage-mode-hint');
+  const info = $('storage-info');
+  if (state.storageMode === 'sqlite') {
+    if (chipText) chipText.textContent = 'Base SQLite locale · aucune connexion requise.';
+    if (hint) hint.textContent = 'Source de vérité : base SQLite dans le dossier de données de l’application.';
+    if (info) info.textContent = 'scribemd8.sqlite · dossier de données de l’application';
+  } else {
+    if (chipText) chipText.textContent = 'Aperçu navigateur · stockage localStorage (repli).';
+    if (hint) hint.textContent = 'Aperçu navigateur : repli localStorage. Dans l’application bureau, les données sont dans SQLite.';
+    if (info) info.textContent = 'localStorage (repli aperçu navigateur)';
+  }
+  await refreshDocs();
+  let lastId = await storage.getSetting('last_doc_id', '');
+  let doc = lastId ? await storage.loadDoc(lastId) : null;
+  if (!doc || (doc.deletedAt != null)) {
+    const first = state.docs.find(function (d) { return d.deletedAt == null; });
+    if (first) doc = await storage.loadDoc(first.id);
+  }
+  if (!doc) {
+    doc = await createDocRecord('Brouillon sans titre', '');
+  }
+  await openDoc(doc.id, { skipSave: true });
+  if (!doc.markdown) {
+    const target = firstEditableBlock();
+    if (target) focusBlock(target, 'start');
+  }
+  const infoEl = $('storage-info');
+  if (infoEl) infoEl.textContent = (state.storageMode === 'sqlite' ? 'scribemd8.sqlite' : 'localStorage') + ' · ' + state.docs.length + ' document(s) · ' + state.trash.length + ' dans la corbeille';
+}
+
+init().catch(function (error) {
+  console.error('Erreur au demarrage ScribeMD 8', error);
+  const label = document.querySelector('#save-state .label');
+  if (label) label.textContent = 'Erreur au démarrage';
+});

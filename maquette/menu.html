@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ScribeMD 8 — Maquette · Menu &amp; palette</title>
+  <link rel="stylesheet" href="mockup.css">
+</head>
+<body>
+
+  <header class="sheet-top">
+    <a class="sheet-brand" href="index.html">
+      <svg class="mark small" viewBox="0 0 32 32" aria-hidden="true">
+        <rect x="2" y="2" width="28" height="28" rx="8" fill="#24201a"/>
+        <path d="M9 10.5h14M9 15.5h10M9 20.5h12" stroke="#f8f4ec" stroke-width="1.9" stroke-linecap="round"/>
+        <circle cx="23.5" cy="21" r="2.4" fill="#c9784f"/>
+      </svg>
+      ScribeMD 8 · Maquette bureau
+    </a>
+    <nav class="sheet-links" aria-label="?crans de la maquette">
+      <a href="accueil.html">01 Accueil</a>
+      <a href="editeur.html">02 ?diteur</a>
+      <a href="relecteur.html">02b Relecteur</a>
+      <a href="citations.html">02c Citations</a>
+      <a href="recherche.html">02d Recherche</a>
+      <a href="historique.html">02e Historique</a>
+      <a href="lecture.html">02f Lecture</a>
+      <a href="livre.html">02h Livre</a>
+      <a class="is-active" href="menu.html">03 Menu</a>
+      <a href="reglages.html">04 R?glages</a>
+      <a href="sauvegarde.html">04b Sauvegarde</a>
+      <a href="aide.html">05 Aide</a>
+    </nav>
+  </header>
+
+  <div class="stage">
+    <div class="app-window" role="img" aria-label="Maquette du menu principal et de la palette de commandes de ScribeMD 8">
+
+      <div class="window-bar">
+        <div class="window-title">
+          <svg class="mark small" viewBox="0 0 32 32" aria-hidden="true">
+            <rect x="2" y="2" width="28" height="28" rx="8" fill="#24201a"/>
+            <path d="M9 10.5h14M9 15.5h10M9 20.5h12" stroke="#f8f4ec" stroke-width="1.9" stroke-linecap="round"/>
+            <circle cx="23.5" cy="21" r="2.4" fill="#c9784f"/>
+          </svg>
+          ScribeMD — Bureau
+        </div>
+        <div class="window-controls" aria-hidden="true">
+          <span>—</span><span>□</span><span>×</span>
+        </div>
+      </div>
+
+      <div class="editor-shell">
+
+        <header class="editor-top">
+          <a class="editor-back" href="editeur.html">
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M11.5 4.5 6 10l5.5 5.5"/>
+            </svg>
+            Bibliothèque
+          </a>
+          <div class="editor-top-title">L’art de l’attention</div>
+          <div class="editor-top-right">
+            <span class="save-state">
+              <span class="dot"></span>
+              <span class="label">Enregistré · 14:32</span>
+            </span>
+            <button class="icon-btn" type="button" aria-label="Menu">
+              <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true">
+                <path d="M4 6h12M4 10h12M4 14h8"/>
+              </svg>
+            </button>
+          </div>
+        </header>
+
+        <div class="overlay-scene menu-scene">
+
+          <!-- Document en arrière-plan, assombri -->
+          <div class="scene-doc-bg" aria-hidden="true">
+            <div class="page">
+              <h1>L’art de l’attention</h1>
+              <div class="prose">
+                <p>Écrire demande moins de temps qu’on ne le croit. Ce qu’il faut, c’est un endroit calme où les idées ne sont pas interrompues par le premier outil venu. Une page, une phrase, et le silence autour.</p>
+                <p>On croit souvent qu’il faut tout organiser avant de commencer : classer ses notes, choisir un modèle, préparer un plan parfait. En réalité, le geste d’écrire commence par un mouvement plus simple — poser les mots, l’un après l’autre, sans qu’une fenêtre ne vienne réclamer son dû.</p>
+              </div>
+            </div>
+          </div>
+          <div class="overlay-dim" aria-hidden="true"></div>
+
+          <!-- Palette de commandes (Ctrl+K) -->
+          <section class="palette" aria-label="Palette de commandes">
+            <div class="palette-input">
+              <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true">
+                <circle cx="9" cy="9" r="5.2"/><path d="m13 13 3.5 3.5"/>
+              </svg>
+              <div class="palette-query"><b>enr</b><span class="type-caret" aria-hidden="true"></span></div>
+              <span class="palette-kbd">Ctrl K</span>
+            </div>
+            <div class="palette-body">
+              <div class="palette-group">
+                <p class="palette-group-title">Actions</p>
+                <div class="palette-item is-selected">
+                  <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 3.5h8l4 4v9H4v-13Z"/><path d="M12 3.5v4h4M6.5 11h7M6.5 13.5h4"/></svg>
+                  Enregistrer
+                  <span class="hint">Ctrl S</span>
+                </div>
+                <div class="palette-item">
+                  <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 3.5h8l4 4v9H4v-13Z"/><path d="M12 3.5v4h4"/></svg>
+                  Enregistrer sous…
+                  <span class="hint">Ctrl Maj S</span>
+                </div>
+                <div class="palette-item">
+                  <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 6.5h5l1.5 1.5h6.5v7.5h-13v-9Z"/></svg>
+                  Enregistrer dans un fichier .md
+                  <span class="hint">Ctrl S</span>
+                </div>
+                <div class="palette-item">
+                  <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="12" height="12" rx="2"/><path d="M7 8h6M7 11h6M7 14h3"/></svg>
+                  Enregistrer le document complet (bundle .scribemd)…
+                  <span class="hint"></span>
+                </div>
+              </div>
+              <div class="palette-group">
+                <p class="palette-group-title">Aller à</p>
+                <div class="palette-item">
+                  <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 3.5h8l4 4v9H4v-13Z"/></svg>
+                  Carnet du matin — 14 décembre
+                  <span class="hint">Journal</span>
+                </div>
+                <div class="palette-item">
+                  <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 3.5h8l4 4v9H4v-13Z"/></svg>
+                  Mes documents
+                  <span class="hint">Ctrl P</span>
+                </div>
+              </div>
+            </div>
+            <div class="palette-foot">
+              <span><kbd>↑</kbd><kbd>↓</kbd> choisir</span>
+              <span><kbd>Entrée</kbd> ouvrir</span>
+              <span><kbd>Échap</kbd> fermer</span>
+            </div>
+          </section>
+
+          <!-- Menu principal compact : accordéons courts -->
+          <aside class="main-menu-pop" aria-label="Menu principal">
+            <div class="mm-acc-hint">
+              Vous écrivez en local sur cet appareil. <strong>Se connecter pour synchroniser…</strong>
+              <span class="key" style="font-family:var(--mono);font-size:9px;opacity:.7">V8.x</span>
+            </div>
+
+            <div class="mm-acc">
+              <div class="mm-acc-head is-open">
+                Fichier
+                <svg class="acc-chev" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 4.5 13 10l-5 5.5"/></svg>
+              </div>
+              <div class="mm-acc-panel">
+                <div class="mm-item">Nouveau document <span class="key">Ctrl N</span></div>
+                <div class="mm-item">Ouvrir un fichier .md… <span class="key">Ctrl O</span></div>
+                <div class="mm-item">Enregistrer <span class="key">Ctrl S</span></div>
+                <div class="mm-item">Enregistrer sous… <span class="key">Ctrl Maj S</span></div>
+                <div class="mm-item">Exporter… <span class="key">fenêtre ▸</span></div>
+              </div>
+            </div>
+
+            <div class="mm-acc">
+              <div class="mm-acc-head">
+                Édition
+                <span class="mm-acc-count">4</span>
+                <svg class="acc-chev" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 4.5 13 10l-5 5.5"/></svg>
+              </div>
+            </div>
+
+            <div class="mm-acc">
+              <div class="mm-acc-head">
+                Affichage
+                <span class="mm-acc-count">5</span>
+                <svg class="acc-chev" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 4.5 13 10l-5 5.5"/></svg>
+              </div>
+            </div>
+
+            <div class="mm-acc">
+              <div class="mm-acc-head">
+                Documents
+                <span class="mm-acc-count">3</span>
+                <svg class="acc-chev" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 4.5 13 10l-5 5.5"/></svg>
+              </div>
+            </div>
+
+            <div class="mm-acc">
+              <div class="mm-acc-head">
+                Écriture
+                <span class="mm-acc-count">2</span>
+                <svg class="acc-chev" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 4.5 13 10l-5 5.5"/></svg>
+              </div>
+            </div>
+
+            <div class="mm-acc">
+              <div class="mm-acc-head">
+                Aide
+                <span class="mm-acc-count">3</span>
+                <svg class="acc-chev" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 4.5 13 10l-5 5.5"/></svg>
+              </div>
+            </div>
+          </aside>
+
+          <!-- Fenêtre de choix « Exporter » -->
+          <section class="export-dialog" role="dialog" aria-label="Exporter le document">
+            <div class="export-dialog-head">
+              <div>
+                <h2>Exporter</h2>
+                <p>Choisissez un format. Le Markdown reste la source, lisible partout.</p>
+              </div>
+              <span class="export-close" aria-hidden="true">
+                <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M5 5l10 10M15 5 5 15"/></svg>
+              </span>
+            </div>
+
+            <div class="export-choices">
+              <div class="export-choice is-selected">
+                <span class="ec-icon">MD</span>
+                <div>
+                  <strong>Markdown (.md)</strong>
+                  <span class="ec-desc">Natif · source pure, lisible par n’importe quel outil</span>
+                </div>
+                <span class="ec-key">Entrée</span>
+              </div>
+              <div class="export-choice">
+                <span class="ec-icon">W</span>
+                <div>
+                  <strong>Word (.docx)</strong>
+                  <span class="ec-desc">Document éditable pour partage</span>
+                </div>
+              </div>
+              <div class="export-choice">
+                <span class="ec-icon">HTML</span>
+                <div>
+                  <strong>Belle copie (.html)</strong>
+                  <span class="ec-desc">Page lisible, mise en forme sobre</span>
+                </div>
+              </div>
+              <div class="export-choice">
+                <span class="ec-icon">PDF</span>
+                <div>
+                  <strong>PDF (impression sobre)</strong>
+                  <span class="ec-desc">Mise en page d’édition, sans PAO</span>
+                </div>
+              </div>
+              <div class="export-choice">
+                <span class="ec-icon">SMD</span>
+                <div>
+                  <strong>Document complet (.scribemd)</strong>
+                  <span class="ec-desc">Markdown + images + historique + commentaires</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="export-dialog-foot">
+              <span><kbd>↑</kbd><kbd>↓</kbd> choisir · <kbd>Échap</kbd> annuler</span>
+              <span class="primary-hint"><kbd>Entrée</kbd> valider</span>
+            </div>
+          </section>
+
+          <div class="menu-hint">
+            <kbd>Ctrl</kbd>+<kbd>K</kbd> palette universelle · <kbd>↑</kbd><kbd>↓</kbd> dans les accordéons · <kbd>Échap</kbd> fermer
+          </div>
+
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <section class="notes" aria-label="Notes de maquette">
+    <div class="note-card">
+      <h3>Fini le menu déroulant interminable</h3>
+      <p>Le menu est une pile d’<strong>accordéons courts</strong> : un seul volet est ouvert à la
+        fois, les autres se replient derrière leur titre et un compteur. Les actions à choix
+        multiples (ex. <em>Exporter</em>) ouvrent une <strong>petite fenêtre dédiée</strong>
+        au lieu d’un long sous-menu. Rien n’est caché au point d’être introuvable : la palette
+        <kbd>Ctrl</kbd>+<kbd>K</kbd> retrouve tout par son nom.</p>
+    </div>
+    <div class="note-card">
+      <h3>Clavier d’abord</h3>
+      <ul>
+        <li><kbd>Ctrl</kbd>+<kbd>K</kbd> : palette universelle (actions, documents, réglages).</li>
+        <li>Dans le menu : <kbd>↑</kbd><kbd>↓</kbd> parcourt les volets, <kbd>→</kbd> ouvre
+          l’accordéon, <kbd>←</kbd> le replie, <kbd>Entrée</kbd> exécute, <kbd>Échap</kbd> ferme.</li>
+        <li>Dans une fenêtre de choix : <kbd>↑</kbd><kbd>↓</kbd> choisit le format,
+          <kbd>Entrée</kbd> valide, <kbd>Échap</kbd> annule.</li>
+        <li>Chaque action affiche son raccourci et tous les raccourcis sont modifiables (écran 05).</li>
+      </ul>
+    </div>
+    <div class="note-card">
+      <h3>Menus &amp; états</h3>
+      <div class="state-pills">
+        <span class="state-pill">Menu fermé</span>
+        <span class="state-pill">Accordéon ouvert</span>
+        <span class="state-pill">Fenêtre de choix</span>
+        <span class="state-pill">Palette vide</span>
+        <span class="state-pill">Aucun résultat</span>
+        <span class="state-pill">Action indisponible grisée</span>
+      </div>
+      <p style="margin-top:10px">En mode local, « Se connecter pour synchroniser… » reste discret et
+        n’est jamais imposé. Les entrées futures (commentaires, médiathèque) n’apparaissent pas
+        tant que la fonction n’est pas disponible.</p>
+    </div>
+  </section>
+
+</body>
+</html>

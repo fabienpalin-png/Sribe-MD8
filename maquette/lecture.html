@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ScribeMD 8 — Maquette · Mode lecture</title>
+  <link rel="stylesheet" href="mockup.css">
+</head>
+<body>
+
+  <header class="sheet-top">
+    <a class="sheet-brand" href="index.html">
+      <svg class="mark small" viewBox="0 0 32 32" aria-hidden="true">
+        <rect x="2" y="2" width="28" height="28" rx="8" fill="#24201a"/>
+        <path d="M9 10.5h14M9 15.5h10M9 20.5h12" stroke="#f8f4ec" stroke-width="1.9" stroke-linecap="round"/>
+        <circle cx="23.5" cy="21" r="2.4" fill="#c9784f"/>
+      </svg>
+      ScribeMD 8 · Maquette bureau
+    </a>
+    <nav class="sheet-links" aria-label="?crans de la maquette">
+      <a href="accueil.html">01 Accueil</a>
+      <a href="editeur.html">02 ?diteur</a>
+      <a href="relecteur.html">02b Relecteur</a>
+      <a href="citations.html">02c Citations</a>
+      <a href="recherche.html">02d Recherche</a>
+      <a href="historique.html">02e Historique</a>
+      <a class="is-active" href="lecture.html">02f Lecture</a>
+      <a href="livre.html">02h Livre</a>
+      <a href="menu.html">03 Menu</a>
+      <a href="reglages.html">04 R?glages</a>
+      <a href="sauvegarde.html">04b Sauvegarde</a>
+      <a href="aide.html">05 Aide</a>
+    </nav>
+  </header>
+
+  <div class="stage">
+    <div class="app-window" role="img" aria-label="Maquette du mode lecture de ScribeMD 8">
+
+      <div class="window-bar">
+        <div class="window-title">
+          <svg class="mark small" viewBox="0 0 32 32" aria-hidden="true">
+            <rect x="2" y="2" width="28" height="28" rx="8" fill="#24201a"/>
+            <path d="M9 10.5h14M9 15.5h10M9 20.5h12" stroke="#f8f4ec" stroke-width="1.9" stroke-linecap="round"/>
+            <circle cx="23.5" cy="21" r="2.4" fill="#c9784f"/>
+          </svg>
+          ScribeMD — Bureau
+        </div>
+        <div class="window-controls" aria-hidden="true"><span>—</span><span>□</span><span>×</span></div>
+      </div>
+
+      <div class="reading-shell">
+        <header class="reading-top">
+          <div class="rt-left">
+            <a class="rt-btn" href="editeur.html">← Quitter la lecture</a>
+            <span class="rt-title">L’art de l’attention</span>
+          </div>
+          <div class="rt-right">
+            <span class="rt-btn">Aa</span>
+            <span class="rt-btn">☰ Sommaire</span>
+            <span class="rt-btn">◐</span>
+          </div>
+        </header>
+
+        <div class="reading-scroll">
+          <article class="reading-page">
+            <p class="reading-chapter">Chapitre II</p>
+            <h1>Le silence autour</h1>
+            <div class="reading-prose">
+              <p>Les outils ne devraient jamais se tenir au milieu du chemin. Ils attendent sur le côté, disponibles et discrets. On les appelle quand on en a besoin ; on les oublie aussitôt qu’ils ont servi.</p>
+              <p>Écrire demande moins de temps qu’on ne le croit. Ce qu’il faut, c’est un endroit calme où les idées ne sont pas interrompues par le premier outil venu. Une page, une phrase, et le silence autour.</p>
+              <blockquote>« Écrire, c’est tourner son attention vers ce qui compte, et laisser le reste attendre. »</blockquote>
+              <p>On croit souvent qu’il faut tout organiser avant de commencer : classer ses notes, choisir un modèle, préparer un plan parfait. En réalité, le geste d’écrire commence par un mouvement plus simple — poser les mots, l’un après l’autre.</p>
+              <p>Le lendemain, on rouvre l’application et l’on retrouve son texte là où on l’avait laissé. Pas de compte à confirmer, pas de synchronisation à attendre : le document est là, sur le disque, lisible par n’importe quel autre outil.</p>
+            </div>
+
+            <div class="reading-next">
+              <span>Chapitre III — Une bibliothèque, pas un tableau de bord</span>
+              <a class="rn-link" href="#">Chapitre suivant →</a>
+            </div>
+          </article>
+        </div>
+
+        <footer class="reading-progress">
+          <span>34 %</span>
+          <span class="rp-bar"><i></i></span>
+          <span>page 12 / 48</span>
+          <span>Échap pour quitter</span>
+        </footer>
+      </div>
+    </div>
+  </div>
+
+  <section class="notes" aria-label="Notes de maquette">
+    <div class="note-card">
+      <h3>Lecture seule, sans risque</h3>
+      <p>Le mode lecture masque toute l’édition : ni titre éditable, ni barre d’outils, ni sélection
+        de mise en forme. On lit, on tourne, on revient à l’écriture par <kbd>Échap</kbd> ou
+        « Quitter la lecture ». Idéal pour relire avant correction ou présenter un texte.</p>
+    </div>
+    <div class="note-card">
+      <h3>Confort de lecture</h3>
+      <ul>
+        <li>Même apparence que l’éditeur : Literata, papier chaud, largeur de colonne réglable.</li>
+        <li><strong>Aa</strong> ajuste la taille et la police (dont OpenDyslexic) ; <strong>◐</strong> bascule clair/sombre.</li>
+        <li><strong>☰ Sommaire</strong> ouvre le sommaire cliquable par-dessus la page ; un clic amène au passage.</li>
+        <li>Barre de progression discrète en pied (pourcentage, page), flèches ← → pour chapitre précédent/suivant.</li>
+      </ul>
+    </div>
+    <div class="note-card">
+      <h3>Accès &amp; états</h3>
+      <div class="state-pills">
+        <span class="state-pill">Lecture plein écran</span>
+        <span class="state-pill">Sommaire ouvert</span>
+        <span class="state-pill">Taille ajustée</span>
+        <span class="state-pill">Thème sombre</span>
+        <span class="state-pill">Fin du document</span>
+      </div>
+      <p style="margin-top:10px">Dans un projet livre, le mode lecture enchaîne les chapitres ; en
+        document seul, il s’arrête à la fin ou propose le document suivant de la bibliothèque.</p>
+    </div>
+  </section>
+
+</body>
+</html>

@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ScribeMD 8 — Maquette · Projet livre &amp; chapitres</title>
+  <link rel="stylesheet" href="mockup.css">
+</head>
+<body>
+
+  <header class="sheet-top">
+    <a class="sheet-brand" href="index.html">
+      <svg class="mark small" viewBox="0 0 32 32" aria-hidden="true">
+        <rect x="2" y="2" width="28" height="28" rx="8" fill="#24201a"/>
+        <path d="M9 10.5h14M9 15.5h10M9 20.5h12" stroke="#f8f4ec" stroke-width="1.9" stroke-linecap="round"/>
+        <circle cx="23.5" cy="21" r="2.4" fill="#c9784f"/>
+      </svg>
+      ScribeMD 8 · Maquette bureau
+    </a>
+    <nav class="sheet-links" aria-label="?crans de la maquette">
+      <a href="accueil.html">01 Accueil</a>
+      <a href="editeur.html">02 ?diteur</a>
+      <a href="relecteur.html">02b Relecteur</a>
+      <a href="citations.html">02c Citations</a>
+      <a href="recherche.html">02d Recherche</a>
+      <a href="historique.html">02e Historique</a>
+      <a href="lecture.html">02f Lecture</a>
+      <a class="is-active" href="livre.html">02h Livre</a>
+      <a href="menu.html">03 Menu</a>
+      <a href="reglages.html">04 R?glages</a>
+      <a href="sauvegarde.html">04b Sauvegarde</a>
+      <a href="aide.html">05 Aide</a>
+    </nav>
+  </header>
+
+  <div class="stage">
+    <div class="app-window" role="img" aria-label="Maquette du projet livre et des chapitres de ScribeMD 8">
+
+      <div class="window-bar">
+        <div class="window-title">
+          <svg class="mark small" viewBox="0 0 32 32" aria-hidden="true">
+            <rect x="2" y="2" width="28" height="28" rx="8" fill="#24201a"/>
+            <path d="M9 10.5h14M9 15.5h10M9 20.5h12" stroke="#f8f4ec" stroke-width="1.9" stroke-linecap="round"/>
+            <circle cx="23.5" cy="21" r="2.4" fill="#c9784f"/>
+          </svg>
+          ScribeMD — Bureau
+        </div>
+        <div class="window-controls" aria-hidden="true"><span>—</span><span>□</span><span>×</span></div>
+      </div>
+
+      <div class="editor-shell">
+        <header class="editor-top">
+          <a class="editor-back" href="accueil.html">
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11.5 4.5 6 10l5.5 5.5"/></svg>
+            Bibliothèque
+          </a>
+          <div class="editor-top-title">Projet livre — Les carnets de l’attention</div>
+          <div class="editor-top-right">
+            <span class="save-state"><span class="dot"></span><span class="label">Enregistré · 14:32</span></span>
+            <button class="icon-btn" type="button" aria-label="Menu">
+              <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M4 6h12M4 10h12M4 14h8"/></svg>
+            </button>
+          </div>
+        </header>
+
+        <div class="book-layout">
+
+          <!-- Gauche : structure du livre -->
+          <aside class="book-side" aria-label="Structure du livre">
+            <div class="panel-head">
+              <h2>Structure</h2>
+              <button class="panel-fold" type="button" aria-label="Replier" title="Replier">
+                <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4.5 7 10l5 5.5"/></svg>
+              </button>
+            </div>
+
+            <div class="book-part">Partie I — Veiller <span>2 ch.</span></div>
+            <a class="book-chapter is-active" href="editeur.html">
+              <span class="chapter-grip" aria-hidden="true">⋮⋮</span>
+              <span class="chapter-num">1</span>
+              <div style="min-width:0">
+                <p class="chapter-title">L’art de l’attention</p>
+                <p class="chapter-meta">1 248 mots · en cours</p>
+              </div>
+              <span class="chapter-status wip" title="En cours"></span>
+            </a>
+            <a class="book-chapter" href="editeur.html">
+              <span class="chapter-grip" aria-hidden="true">⋮⋮</span>
+              <span class="chapter-num">2</span>
+              <div style="min-width:0">
+                <p class="chapter-title">Le silence autour</p>
+                <p class="chapter-meta">840 mots · terminé</p>
+              </div>
+              <span class="chapter-status done" title="Terminé"></span>
+            </a>
+
+            <div class="book-part">Partie II — Écrire <span>2 ch.</span></div>
+            <a class="book-chapter" href="editeur.html">
+              <span class="chapter-grip" aria-hidden="true">⋮⋮</span>
+              <span class="chapter-num">3</span>
+              <div style="min-width:0">
+                <p class="chapter-title">Une bibliothèque, pas un tableau de bord</p>
+                <p class="chapter-meta">982 mots · brouillon</p>
+              </div>
+              <span class="chapter-status"></span>
+            </a>
+            <a class="book-chapter" href="editeur.html">
+              <span class="chapter-grip" aria-hidden="true">⋮⋮</span>
+              <span class="chapter-num">4</span>
+              <div style="min-width:0">
+                <p class="chapter-title">Les outils sur le côté</p>
+                <p class="chapter-meta">350 mots · brouillon</p>
+              </div>
+              <span class="chapter-status"></span>
+            </a>
+
+            <a class="book-add" href="#">
+              <svg width="13" height="13" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M10 4v12M4 10h12"/></svg>
+              Ajouter un chapitre
+            </a>
+            <a class="book-add" href="#" style="border-style:solid;border-color:var(--line);background:transparent">
+              + Nouvelle partie
+            </a>
+
+            <div class="book-side-foot">
+              2 parties · 4 chapitres · 3 420 mots<br>
+              Glisser-déposer un chapitre pour le réordonner. Les chapitres restent des documents éditables séparément.
+            </div>
+          </aside>
+
+          <!-- Centre : aperçu du livre -->
+          <main class="book-center">
+            <div class="book-center-head">
+              <div>
+                <p class="eyebrow">Projet livre</p>
+                <h1>Les carnets de l’attention</h1>
+                <p>Compilation et aperçu — chaque chapitre est un document Markdown de la bibliothèque.</p>
+              </div>
+              <div class="book-view-tabs">
+                <span class="is-active">Aperçu du livre</span>
+                <span>Métadonnées</span>
+                <span>Ordre</span>
+              </div>
+            </div>
+
+            <div class="book-sheet">
+              <p class="bs-kicker">ScribeMD · Aperçu d’édition</p>
+              <h2>Les carnets de l’attention</h2>
+              <p class="bs-sub">Essai sur l’écriture sans distraction</p>
+              <p class="bs-author">Fabien P.</p>
+
+              <h3>Table des matières</h3>
+              <ul class="toc-sheet">
+                <li class="part">Partie I — Veiller</li>
+                <li><span>1. L’art de l’attention</span><span class="dots"></span><span class="pg">3</span></li>
+                <li><span>2. Le silence autour</span><span class="dots"></span><span class="pg">11</span></li>
+                <li class="part">Partie II — Écrire</li>
+                <li><span>3. Une bibliothèque, pas un tableau de bord</span><span class="dots"></span><span class="pg">21</span></li>
+                <li><span>4. Les outils sur le côté</span><span class="dots"></span><span class="pg">31</span></li>
+              </ul>
+              <p style="margin:26px 0 0;text-align:center;font-family:var(--serif);font-size:10px;color:var(--faint);font-style:italic">Aperçu indicatif — la pagination sera calculée à la compilation.</p>
+            </div>
+          </main>
+
+          <!-- Droite : options de compilation -->
+          <aside class="book-options" aria-label="Options de compilation">
+            <div class="panel-head">
+              <h2>Compiler</h2>
+              <button class="panel-fold" type="button" aria-label="Fermer" title="Fermer">
+                <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M5 5l10 10M15 5 5 15"/></svg>
+              </button>
+            </div>
+
+            <section class="book-option-card">
+              <h3>Métadonnées</h3>
+              <div class="book-meta-row"><span>Titre</span><span>Les carnets de l’attention</span></div>
+              <div class="book-meta-row"><span>Sous-titre</span><span>Essai sur l’écriture…</span></div>
+              <div class="book-meta-row"><span>Auteur</span><span>Fabien P.</span></div>
+              <div class="book-meta-row"><span>Langue</span><span>Français</span></div>
+            </section>
+
+            <section class="book-option-card">
+              <h3>Mise en page livre</h3>
+              <div class="book-format-btns">
+                <span class="is-active">A5</span>
+                <span>A4</span>
+                <span>6 × 9</span>
+              </div>
+              <div class="book-opt-row">
+                <span>Table des matières auto<small>Générée depuis les chapitres</small></span>
+                <span class="toggle on" role="img" aria-label="Activé"></span>
+              </div>
+              <div class="book-opt-row">
+                <span>Pagination<small>Numéros de page en pied</small></span>
+                <span class="toggle on" role="img" aria-label="Activé"></span>
+              </div>
+              <div class="book-opt-row">
+                <span>Page de titre<small>Titre, sous-titre, auteur</small></span>
+                <span class="toggle on" role="img" aria-label="Activé"></span>
+              </div>
+              <div class="book-opt-row">
+                <span>En-tête courant<small>Titre du chapitre</small></span>
+                <span class="toggle" role="img" aria-label="Désactivé"></span>
+              </div>
+            </section>
+
+            <section class="book-option-card">
+              <h3>Exporter le livre</h3>
+              <div class="book-compile-btn">
+                <svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 14V6M6.5 9.5 10 6l3.5 3.5M5 15.5h10"/></svg>
+                Compiler le livre (PDF)
+              </div>
+              <div class="book-export-row">
+                <span>DOCX</span>
+                <span>EPUB</span>
+                <span>Aperçu</span>
+              </div>
+              <div class="book-status-line" style="margin-top:9px">
+                <span class="dot"></span>
+                <span>Dernière compilation il y a 3 j · 48 pages · vérifiée</span>
+              </div>
+            </section>
+
+            <div class="panel-fold" style="display:none"></div>
+            <p class="side-hint" style="margin-top:auto;padding:10px 2px 0;border-top:1px solid var(--line-soft);font-size:10px;line-height:1.45;color:var(--faint)">
+              Un seul document compilé, sans mise en page complexe : texte, chapitres, images
+              simples, citations et table des matières. Les chapitres restent dans la bibliothèque.
+            </p>
+          </aside>
+
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <section class="notes" aria-label="Notes de maquette">
+    <div class="note-card">
+      <h3>Projet livre</h3>
+      <ul>
+        <li>Un projet livre regroupe des <strong>chapitres = documents</strong> existants de la bibliothèque (on peut aussi en créer un à la volée).</li>
+        <li>Structure en parties et chapitres, réordonnable par glisser-déposer ou clavier (<kbd>Alt</kbd>+<kbd>↑</kbd>/<kbd>↓</kbd>).</li>
+        <li>Statut par chapitre (brouillon · en cours · terminé) et compteur de mots.</li>
+        <li>Un chapitre s’ouvre dans l’éditeur d’un clic ; le projet n’enferme pas les textes, il les référence.</li>
+      </ul>
+    </div>
+    <div class="note-card">
+      <h3>Compilation &amp; export</h3>
+      <ul>
+        <li><strong>PDF livre</strong> sobre : format A5 / A4 / 6×9, pagination, page de titre, table des matières auto, en-tête courant optionnel.</li>
+        <li>Exports <strong>DOCX</strong>, <strong>EPUB</strong> et aperçu avant export ; l’ordre et le titre des chapitres viennent de la structure.</li>
+        <li>Le projet se sauvegarde avec la bibliothèque (SQLite) et part dans le bundle <code>.scribemd</code> ou l’export complet.</li>
+        <li>Pas de PAO : pas de colonnes, de flottants ni de positionnement libre — édition de livre.</li>
+      </ul>
+    </div>
+    <div class="note-card">
+      <h3>États &amp; clavier</h3>
+      <div class="state-pills">
+        <span class="state-pill">Projet vide</span>
+        <span class="state-pill">Chapitre non lié</span>
+        <span class="state-pill">Chapitre supprimé</span>
+        <span class="state-pill">Compilation en cours</span>
+        <span class="state-pill">Aperçu prêt</span>
+        <span class="state-pill">Erreur d’export</span>
+      </div>
+      <p style="margin-top:10px">Tout se pilote au clavier : parcours de la structure avec les flèches,
+        réordonnancement, ouverture d’un chapitre par <kbd>Entrée</kbd>, palette <kbd>Ctrl</kbd>+<kbd>K</kbd>
+        (« Compiler le livre », « Nouveau chapitre », « Ajouter une partie »).</p>
+    </div>
+  </section>
+
+</body>
+</html>

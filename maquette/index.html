@@ -1,0 +1,402 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ScribeMD 8 — Maquette bureau</title>
+  <link rel="stylesheet" href="mockup.css">
+</head>
+<body>
+
+  <header class="sheet-top">
+    <a class="sheet-brand" href="index.html">
+      <svg class="mark small" viewBox="0 0 32 32" aria-hidden="true">
+        <rect x="2" y="2" width="28" height="28" rx="8" fill="#24201a"/>
+        <path d="M9 10.5h14M9 15.5h10M9 20.5h12" stroke="#f8f4ec" stroke-width="1.9" stroke-linecap="round"/>
+        <circle cx="23.5" cy="21" r="2.4" fill="#c9784f"/>
+      </svg>
+      ScribeMD 8 · Maquette bureau
+    </a>
+    <nav class="sheet-links" aria-label="?crans de la maquette">
+      <a href="accueil.html">01 Accueil</a>
+      <a href="editeur.html">02 ?diteur</a>
+      <a href="relecteur.html">02b Relecteur</a>
+      <a href="citations.html">02c Citations</a>
+      <a href="recherche.html">02d Recherche</a>
+      <a href="historique.html">02e Historique</a>
+      <a href="lecture.html">02f Lecture</a>
+      <a href="livre.html">02h Livre</a>
+      <a href="menu.html">03 Menu</a>
+      <a href="reglages.html">04 R?glages</a>
+      <a href="sauvegarde.html">04b Sauvegarde</a>
+      <a href="aide.html">05 Aide</a>
+    </nav>
+  </header>
+
+  <main class="index-wrap">
+
+    <section class="index-hero">
+      <div>
+        <p class="eyebrow">Maquette bureau · v0.1 · 26 décembre 2026</p>
+        <h1>Écrire d’abord.<br><em>Le reste s’efface.</em></h1>
+      </div>
+      <div>
+        <p>ScribeMD 8 part du bureau : une application locale, utilisable sans compte et sans réseau.
+          Elle s’ouvre directement sur le <strong>dernier document</strong>, prêt à écrire. Le
+          Markdown est reconnu <strong>automatiquement pendant la frappe</strong> ; l’interface reste
+          nue et les outils se tiennent à un geste — menu, clic droit, <code>/</code>, palette
+          <kbd>Ctrl</kbd>+<kbd>K</kbd>. Simplicité apparente, profondeur illimitée : édition de livre,
+          pas mise en page.</p>
+        <div class="tokens">
+          <span class="token"><span class="swatch" style="background:#f8f4ec"></span>Papier #F8F4EC</span>
+          <span class="token"><span class="swatch" style="background:#24201a"></span>Encre #24201A</span>
+          <span class="token"><span class="swatch" style="background:#9c4a2c"></span>Terre cuite #9C4A2C</span>
+          <span class="token"><span class="swatch" style="background:#5c6a4f"></span>Sauge #5C6A4F</span>
+          <span class="token"><span class="swatch" style="background:#e8e0d0"></span>Papier profond #E8E0D0</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="index-grid" aria-label="Écrans de la maquette">
+
+      <a class="screen-card" href="accueil.html">
+        <div class="screen-preview">
+          <div class="mini-window" aria-hidden="true">
+            <div class="mini-bar"><i></i><i></i><i></i></div>
+            <div class="mini-body">
+              <div class="mini-side">
+                <div class="mini-line dark" style="width:80%"></div>
+                <div class="mini-line"></div>
+                <div class="mini-line" style="width:70%"></div>
+                <div class="mini-line" style="width:85%"></div>
+                <div style="flex:1"></div>
+                <div class="mini-line" style="width:75%"></div>
+              </div>
+              <div class="mini-main">
+                <div class="mini-title"></div>
+                <div class="mini-card"></div>
+                <div class="mini-row"><i></i><div class="mini-line"></div></div>
+                <div class="mini-row"><i></i><div class="mini-line"></div></div>
+                <div class="mini-row"><i></i><div class="mini-line"></div></div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="screen-info">
+          <span class="num">Écran 01 · secondaire</span>
+          <h2>Bibliothèque locale</h2>
+          <p>Rangement et reprise : bibliothèque des documents locaux, fichiers <code>.md</code> récents
+            et dossiers. <strong>Actions complètes</strong> : menu ⋯ (renommer, déplacer, dupliquer,
+            épingler, exporter, corbeille), sélection multiple et barre groupée, nouveaux dossiers.
+            Pas l’écran de démarrage — on y vient depuis l’éditeur ou <kbd>Ctrl</kbd>+<kbd>P</kbd>.</p>
+          <span class="open-link">Ouvrir l’écran
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10h11M10.5 5.5 15 10l-4.5 4.5"/></svg>
+          </span>
+        </div>
+      </a>
+
+      <a class="screen-card" href="editeur.html">
+        <div class="screen-preview">
+          <div class="mini-window" aria-hidden="true">
+            <div class="mini-bar"><i></i><i></i><i></i></div>
+            <div class="mini-body">
+              <div class="mini-side" style="width:44px;padding:8px 5px">
+                <div class="mini-line dark" style="width:90%"></div>
+                <div class="mini-line" style="width:100%"></div>
+                <div class="mini-line" style="width:75%"></div>
+                <div class="mini-line" style="width:85%"></div>
+              </div>
+              <div class="mini-editor" style="padding:10px 12px">
+                <div class="mini-doc-title"></div>
+                <div class="mini-p"></div>
+                <div class="mini-p sel"></div>
+                <div class="mini-float"><i></i><i></i><i></i><i></i></div>
+                <div class="mini-p short"></div>
+              </div>
+              <div class="mini-side" style="width:38px;border-right:0;border-left:1px solid var(--line);padding:8px 5px">
+                <div class="mini-line dark" style="width:85%"></div>
+                <div class="mini-line" style="width:70%"></div>
+                <div class="mini-line" style="width:90%"></div>
+                <div class="mini-line" style="width:60%"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="screen-info">
+          <span class="num">Écran 02 · démarrage</span>
+          <h2>Éditeur</h2>
+          <p>Écran d’ouverture : dernier document rouvert, prêt à écrire. Markdown reconnu en direct
+            pendant la frappe, page nue, titre discret. À gauche la bascule de documents, à droite le
+            sommaire cliquable ; panneaux repliables. Outils à la sélection, au menu, via <code>/</code>
+            ou <kbd>Ctrl</kbd>+<kbd>K</kbd>.</p>
+          <span class="open-link">Ouvrir l’écran
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10h11M10.5 5.5 15 10l-4.5 4.5"/></svg>
+          </span>
+        </div>
+      </a>
+
+      <a class="screen-card" href="relecteur.html">
+        <div class="screen-preview">
+          <div class="mini-window" aria-hidden="true">
+            <div class="mini-bar"><i></i><i></i><i></i></div>
+            <div class="mini-body">
+              <div class="mini-editor" style="padding:10px 14px">
+                <div class="mini-doc-title"></div>
+                <div class="mini-p"></div>
+                <div class="mini-p sel"></div>
+                <div class="mini-p"></div>
+                <div class="mini-p sel"></div>
+                <div class="mini-p short"></div>
+              </div>
+              <div class="mini-main" style="flex:0 0 88px;border-left:1px solid var(--line);background:#f4eee3;padding:8px 6px;gap:4px">
+                <div class="mini-line dark" style="width:55%"></div>
+                <div class="mini-card" style="height:20px"></div>
+                <div class="mini-card" style="height:20px"></div>
+                <div class="mini-card" style="height:20px"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="screen-info">
+          <span class="num">Écran 02b</span>
+          <h2>Relecteur</h2>
+          <p>Mode relecture dans l’éditeur : passages surlignés, bulle de suggestion sur le passage
+            actif et panneau latéral des corrections locales (Grammalecte hors ligne), avec
+            l’onglet Commentaires pour la relecture partagée à venir.</p>
+          <span class="open-link">Ouvrir l’écran
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10h11M10.5 5.5 15 10l-4.5 4.5"/></svg>
+          </span>
+        </div>
+      </a>
+
+      <a class="screen-card" href="citations.html">
+        <div class="screen-preview">
+          <div class="mini-window" aria-hidden="true">
+            <div class="mini-bar"><i></i><i></i><i></i></div>
+            <div class="mini-body">
+              <div class="mini-editor" style="padding:10px 14px">
+                <div class="mini-doc-title"></div>
+                <div class="mini-p"></div>
+                <div class="mini-p sel" style="height:8px"></div>
+                <div class="mini-p sel" style="height:8px;width:80%"></div>
+                <div class="mini-p"></div>
+                <div class="mini-p short"></div>
+              </div>
+              <div class="mini-main" style="flex:0 0 86px;border-left:1px solid var(--line);background:#f4eee3;padding:8px 6px;gap:4px">
+                <div class="mini-line dark" style="width:55%"></div>
+                <div class="mini-card" style="height:20px"></div>
+                <div class="mini-card" style="height:20px"></div>
+                <div class="mini-card" style="height:20px"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="screen-info">
+          <span class="num">Écran 02c</span>
+          <h2>Citations &amp; sources</h2>
+          <p>Blocs de citation style livre (retrait, centrée, épigraphe), source modifiable, notes
+            de bas de page Markdown <code>[^1]</code>, panneau de liste et bibliographie simple
+            générée à l’export.</p>
+          <span class="open-link">Ouvrir l’écran
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10h11M10.5 5.5 15 10l-4.5 4.5"/></svg>
+          </span>
+        </div>
+      </a>
+
+      <a class="screen-card" href="menu.html">
+        <div class="screen-preview">
+          <div class="mini-window" aria-hidden="true">
+            <div class="mini-bar"><i></i><i></i><i></i></div>
+            <div class="mini-main" style="flex-direction:row; gap:10px; justify-content:center; align-items:center">
+              <div style="width:80px;height:70px;border-radius:6px;background:#fffdf8;border:1px solid var(--line);padding:8px;display:flex;flex-direction:column;gap:5px">
+                <div class="mini-line ink" style="width:60%"></div>
+                <div class="mini-line" style="width:90%"></div>
+                <div class="mini-line" style="width:75%"></div>
+                <div class="mini-line" style="width:85%"></div>
+                <div class="mini-line" style="width:50%"></div>
+              </div>
+              <div style="width:64px;height:54px;border-radius:6px;background:#26211b;padding:7px;display:flex;flex-direction:column;gap:4px">
+                <div class="mini-line" style="background:#746a5b;width:85%"></div>
+                <div class="mini-line" style="background:#746a5b;width:65%"></div>
+                <div class="mini-line" style="background:#c9784f;width:75%"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="screen-info">
+          <span class="num">Écran 03</span>
+          <h2>Menu &amp; palette</h2>
+          <p>Menu en accordéons courts (un seul volet ouvert), fenêtre de choix pour les actions
+            comme Exporter, et palette <kbd>Ctrl</kbd>+<kbd>K</kbd>. Tout se pilote au clavier :
+            flèches, Entrée, Échap.</p>
+          <span class="open-link">Ouvrir l’écran
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10h11M10.5 5.5 15 10l-4.5 4.5"/></svg>
+          </span>
+        </div>
+      </a>
+
+      <a class="screen-card" href="reglages.html">
+        <div class="screen-preview">
+          <div class="mini-window" aria-hidden="true">
+            <div class="mini-bar"><i></i><i></i><i></i></div>
+            <div class="mini-main">
+              <div class="mini-line dark" style="width:32%"></div>
+              <div class="mini-card" style="height:20px"></div>
+              <div class="mini-row"><i style="border-radius:50%"></i><div class="mini-line" style="width:55%"></div></div>
+              <div class="mini-row"><i style="border-radius:50%"></i><div class="mini-line" style="width:70%"></div></div>
+              <div class="mini-row"><i style="border-radius:50%"></i><div class="mini-line" style="width:45%"></div></div>
+            </div>
+          </div>
+        </div>
+        <div class="screen-info">
+          <span class="num">Écran 04</span>
+          <h2>Écriture, apparence &amp; stockage</h2>
+          <p>Police (dont dyslexie), taille, interligne, largeur, sauvegarde automatique, Markdown
+            vivant, stockage SQLite local, export complet et correcteur local.</p>
+          <span class="open-link">Ouvrir l’écran
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10h11M10.5 5.5 15 10l-4.5 4.5"/></svg>
+          </span>
+        </div>
+      </a>
+
+      <a class="screen-card" href="aide.html">
+        <div class="screen-preview">
+          <div class="mini-window" aria-hidden="true">
+            <div class="mini-bar"><i></i><i></i><i></i></div>
+            <div class="mini-body">
+              <div class="mini-side" style="width:56px">
+                <div class="mini-line dark" style="width:85%"></div>
+                <div class="mini-line"></div>
+                <div class="mini-line" style="width:70%"></div>
+                <div class="mini-line"></div>
+              </div>
+              <div class="mini-main">
+                <div class="mini-title" style="width:45%"></div>
+                <div class="mini-p"></div>
+                <div class="mini-p"></div>
+                <div class="mini-p short"></div>
+                <div class="mini-card" style="height:18px"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="screen-info">
+          <span class="num">Écran 05</span>
+          <h2>Aide, raccourcis &amp; états système</h2>
+          <p>Aide à sommaire (Markdown vivant, exemples réels), raccourcis clavier modifiables avec
+            détection de conflits, et dialogues système sobres.</p>
+          <span class="open-link">Ouvrir l’écran
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10h11M10.5 5.5 15 10l-4.5 4.5"/></svg>
+          </span>
+        </div>
+      </a>
+
+      <a class="screen-card" href="recherche.html">
+        <div class="screen-preview">
+          <div class="mini-window" aria-hidden="true">
+            <div class="mini-bar"><i></i><i></i><i></i></div>
+            <div class="mini-body">
+              <div class="mini-main" style="padding:10px 12px"><div class="mini-p"></div><div class="mini-p sel" style="width:70%"></div><div class="mini-p"></div><div class="mini-p short"></div></div>
+              <div class="mini-main" style="flex:0 0 96px;border-left:1px solid var(--line);background:#f4eee3;padding:8px 6px;gap:5px"><div class="mini-card" style="height:16px"></div><div class="mini-card" style="height:16px"></div><div class="mini-card" style="height:16px"></div><div class="mini-card" style="height:22px"></div></div>
+            </div>
+          </div>
+        </div>
+        <div class="screen-info">
+          <span class="num">Écran 02d</span>
+          <h2>Rechercher &amp; remplacer</h2>
+          <p>Panneau simple : chercher, remplacer, options repliées (casse, mot entier, regex),
+            résultats avec extraits cliquables, navigation clavier. Recherche globale dans la bibliothèque.</p>
+          <span class="open-link">Ouvrir l’écran
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10h11M10.5 5.5 15 10l-4.5 4.5"/></svg>
+          </span>
+        </div>
+      </a>
+
+      <a class="screen-card" href="historique.html">
+        <div class="screen-preview">
+          <div class="mini-window" aria-hidden="true">
+            <div class="mini-bar"><i></i><i></i><i></i></div>
+            <div class="mini-body">
+              <div class="mini-side" style="width:62px;padding:8px 6px"><div class="mini-line dark" style="width:60%"></div><div class="mini-line" style="width:85%"></div><div class="mini-line" style="width:70%"></div><div class="mini-line" style="width:80%"></div></div>
+              <div class="mini-main"><div class="mini-title" style="width:50%"></div><div class="mini-card" style="height:50px"></div><div class="mini-card" style="height:18px"></div><div class="mini-card" style="height:18px"></div></div>
+            </div>
+          </div>
+        </div>
+        <div class="screen-info">
+          <span class="num">Écran 02e</span>
+          <h2>Historique &amp; corbeille</h2>
+          <p>Timeline des versions (sauvegardes auto, versions nommées), aperçu des différences,
+            restauration sans perte, corbeille avec restauration. Reprise après crash.</p>
+          <span class="open-link">Ouvrir l’écran
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10h11M10.5 5.5 15 10l-4.5 4.5"/></svg>
+          </span>
+        </div>
+      </a>
+
+      <a class="screen-card" href="lecture.html">
+        <div class="screen-preview">
+          <div class="mini-window" aria-hidden="true">
+            <div class="mini-bar"><i></i><i></i><i></i></div>
+            <div class="mini-editor" style="padding:14px 34px"><div class="mini-line dark" style="width:24%;margin:0 auto 2px"></div><div class="mini-doc-title" style="width:56%"></div><div class="mini-p"></div><div class="mini-p"></div><div class="mini-p sel"></div><div class="mini-p short"></div></div>
+          </div>
+        </div>
+        <div class="screen-info">
+          <span class="num">Écran 02f</span>
+          <h2>Mode lecture</h2>
+          <p>Lecture seule, plein écran, sans outils : Literata, papier chaud, sommaire par-dessus,
+            taille/thème, progression et chapitre suivant. Échap pour revenir à l’écriture.</p>
+          <span class="open-link">Ouvrir l’écran
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10h11M10.5 5.5 15 10l-4.5 4.5"/></svg>
+          </span>
+        </div>
+      </a>
+
+      <a class="screen-card" href="livre.html">
+        <div class="screen-preview">
+          <div class="mini-window" aria-hidden="true">
+            <div class="mini-bar"><i></i><i></i><i></i></div>
+            <div class="mini-body">
+              <div class="mini-side" style="width:52px;padding:8px 5px"><div class="mini-line dark" style="width:80%"></div><div class="mini-line" style="width:95%"></div><div class="mini-line" style="width:75%"></div><div class="mini-line" style="width:90%"></div><div class="mini-line" style="width:70%"></div></div>
+              <div class="mini-main" style="align-items:center"><div class="mini-title" style="width:55%"></div><div class="mini-p" style="width:70%"></div><div class="mini-p short"></div><div class="mini-p" style="width:80%"></div><div class="mini-card" style="height:22px;width:85%"></div></div>
+              <div class="mini-main" style="flex:0 0 58px;border-left:1px solid var(--line);background:#f4eee3;padding:8px 5px;gap:4px"><div class="mini-card" style="height:22px"></div><div class="mini-card" style="height:22px"></div><div class="mini-card" style="height:22px"></div></div>
+            </div>
+          </div>
+        </div>
+        <div class="screen-info">
+          <span class="num">Écran 02h</span>
+          <h2>Projet livre &amp; chapitres</h2>
+          <p>Un livre regroupe des chapitres (documents), parties réordonnables, statuts et compteurs.
+            Aperçu avec table des matières, compilation PDF/DOCX/EPUB sobre (A5/A4/6×9).</p>
+          <span class="open-link">Ouvrir l’écran
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10h11M10.5 5.5 15 10l-4.5 4.5"/></svg>
+          </span>
+        </div>
+      </a>
+
+      <a class="screen-card" href="sauvegarde.html">
+        <div class="screen-preview">
+          <div class="mini-window" aria-hidden="true">
+            <div class="mini-bar"><i></i><i></i><i></i></div>
+            <div class="mini-body">
+              <div class="mini-side" style="width:46px;padding:8px 5px"><div class="mini-line dark" style="width:85%"></div><div class="mini-line"></div><div class="mini-line" style="width:75%"></div></div>
+              <div class="mini-main"><div class="mini-title" style="width:45%"></div><div class="mini-card" style="height:34px"></div><div class="mini-card" style="height:26px"></div><div class="mini-card" style="height:26px"></div><div class="mini-p short"></div></div>
+            </div>
+          </div>
+        </div>
+        <div class="screen-info">
+          <span class="num">Écran 04b</span>
+          <h2>Sauvegarde &amp; export</h2>
+          <p>Sauvegarde automatique dans un dossier choisi, rétention, contrôle d’intégrité,
+            restauration avec copie de sécurité, export complet .zip et par document.</p>
+          <span class="open-link">Ouvrir l’écran
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10h11M10.5 5.5 15 10l-4.5 4.5"/></svg>
+          </span>
+        </div>
+      </a>
+
+    </section>
+
+  </main>
+
+</body>
+</html>

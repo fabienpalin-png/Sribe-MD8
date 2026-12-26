@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ScribeMD 8 — Maquette · Écriture et apparence</title>
+  <link rel="stylesheet" href="mockup.css">
+</head>
+<body>
+
+  <header class="sheet-top">
+    <a class="sheet-brand" href="index.html">
+      <svg class="mark small" viewBox="0 0 32 32" aria-hidden="true">
+        <rect x="2" y="2" width="28" height="28" rx="8" fill="#24201a"/>
+        <path d="M9 10.5h14M9 15.5h10M9 20.5h12" stroke="#f8f4ec" stroke-width="1.9" stroke-linecap="round"/>
+        <circle cx="23.5" cy="21" r="2.4" fill="#c9784f"/>
+      </svg>
+      ScribeMD 8 · Maquette bureau
+    </a>
+    <nav class="sheet-links" aria-label="?crans de la maquette">
+      <a href="accueil.html">01 Accueil</a>
+      <a href="editeur.html">02 ?diteur</a>
+      <a href="relecteur.html">02b Relecteur</a>
+      <a href="citations.html">02c Citations</a>
+      <a href="recherche.html">02d Recherche</a>
+      <a href="historique.html">02e Historique</a>
+      <a href="lecture.html">02f Lecture</a>
+      <a href="livre.html">02h Livre</a>
+      <a href="menu.html">03 Menu</a>
+      <a class="is-active" href="reglages.html">04 R?glages</a>
+      <a href="sauvegarde.html">04b Sauvegarde</a>
+      <a href="aide.html">05 Aide</a>
+    </nav>
+  </header>
+
+  <div class="stage">
+    <div class="app-window" role="img" aria-label="Maquette de l'écran Écriture et apparence de ScribeMD 8">
+
+      <div class="window-bar">
+        <div class="window-title">
+          <svg class="mark small" viewBox="0 0 32 32" aria-hidden="true">
+            <rect x="2" y="2" width="28" height="28" rx="8" fill="#24201a"/>
+            <path d="M9 10.5h14M9 15.5h10M9 20.5h12" stroke="#f8f4ec" stroke-width="1.9" stroke-linecap="round"/>
+            <circle cx="23.5" cy="21" r="2.4" fill="#c9784f"/>
+          </svg>
+          ScribeMD — Bureau
+        </div>
+        <div class="window-controls" aria-hidden="true">
+          <span>—</span><span>□</span><span>×</span>
+        </div>
+      </div>
+
+      <div class="settings-layout">
+
+        <aside class="settings-side" aria-label="Sections des réglages">
+          <a class="back" href="editeur.html">
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11.5 4.5 6 10l5.5 5.5"/></svg>
+            Retour à l’écriture
+          </a>
+          <div class="side-label">Réglages</div>
+          <a class="settings-nav-item is-active" href="reglages.html">
+            <svg class="settings-nav-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 15.5h12M5.5 4.5h9v11h-9z"/><path d="M7.5 8h5M7.5 11h4"/></svg>
+            Écriture &amp; apparence
+          </a>
+          <a class="settings-nav-item" href="#stockage">
+            <svg class="settings-nav-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5h5l1.5 1.5h5.5v8h-12v-9.5Z"/></svg>
+            Stockage local
+          </a>
+          <a class="settings-nav-item" href="#correction">
+            <svg class="settings-nav-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10.5 8 14.5 16 5.5"/></svg>
+            Correction
+          </a>
+          <a class="settings-nav-item" href="#images">
+            <svg class="settings-nav-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="4.5" width="13" height="11" rx="2"/><circle cx="7.5" cy="8.5" r="1.3"/><path d="m5 14 3.5-3 2.5 2 2-1.5 2 2.5"/></svg>
+            Images
+          </a>
+          <a class="settings-nav-item" href="aide.html">
+            <svg class="settings-nav-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10" cy="10" r="6"/><path d="M8 8.2c0-1.1.9-1.9 2-1.9s2 .7 2 1.8c0 1.3-2 1.4-2 2.7M10 13.4v.2"/></svg>
+            Aide &amp; raccourcis
+          </a>
+          <a class="settings-nav-item is-soon" href="#" title="Disponible après la connexion serveur (V8.x)">
+            <svg class="settings-nav-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.5 14.5a4 4 0 0 1 .5-8 5.5 5.5 0 0 1 10.5 1.6 3.2 3.2 0 0 1-.3 6.4h-10.7Z"/></svg>
+            Synchronisation
+            <span class="badge">V8.x</span>
+          </a>
+
+          <div style="margin-top:auto;padding:10px 6px 0;border-top:1px solid var(--line-soft);font-size:10px;line-height:1.45;color:var(--faint)">
+            Les réglages sont enregistrés sur cet appareil et s’appliquent immédiatement.
+          </div>
+        </aside>
+
+        <main class="settings-main">
+          <div class="settings-head">
+            <p class="eyebrow">Réglages</p>
+            <h1>Écriture et apparence</h1>
+            <p>Tout ce qui concerne le confort d’écriture, le rendu du texte et les données locales.
+              Réglages simples, appliqués en direct — rien ne bloque la frappe.</p>
+          </div>
+
+          <div class="settings-grid">
+
+            <!-- Colonne principale -->
+            <div>
+
+              <section class="setting-card">
+                <h2>Écriture</h2>
+                <p class="hint">Le mode par défaut est « Écriture » : écran nu, outils à la demande.</p>
+
+                <div class="setting-row">
+                  <div class="label">
+                    <strong>Mode d’écriture</strong>
+                    <span>Écriture (défaut), zen, machine à écrire, focus paragraphe.</span>
+                  </div>
+                  <div class="segmented">
+                    <span class="is-active">Écriture</span>
+                    <span>Zen</span>
+                    <span>Machine</span>
+                    <span>Focus</span>
+                  </div>
+                </div>
+
+                <div class="setting-row">
+                  <div class="label">
+                    <strong>Sauvegarde automatique</strong>
+                    <span>Silencieuse, sur cet appareil ; témoin discret dans l’en-tête.</span>
+                  </div>
+                  <div class="toggle on" role="img" aria-label="Activé"></div>
+                </div>
+
+                <div class="setting-row">
+                  <div class="label">
+                    <strong>Markdown vivant</strong>
+                    <span>Reconnaît et transforme la syntaxe pendant la frappe (#, **, &gt;, -, etc.).</span>
+                  </div>
+                  <div class="toggle on" role="img" aria-label="Activé"></div>
+                </div>
+
+                <div class="setting-row">
+                  <div class="label">
+                    <strong>Mode source brut</strong>
+                    <span>Afficher la syntaxe Markdown telle quelle, sans transformation.</span>
+                  </div>
+                  <div class="toggle" role="img" aria-label="Désactivé"></div>
+                </div>
+
+                <div class="setting-row">
+                  <div class="label">
+                    <strong>Compteur de mots discret</strong>
+                    <span>Masquable à tout moment ; statistiques dans un panneau séparé.</span>
+                  </div>
+                  <div class="toggle on" role="img" aria-label="Activé"></div>
+                </div>
+              </section>
+
+              <section class="setting-card" style="margin-top:18px">
+                <h2>Apparence</h2>
+                <p class="hint">Confort de lecture et d’écriture, jamais de mise en page complexe.</p>
+
+                <div class="setting-row">
+                  <div class="label">
+                    <strong>Police du texte</strong>
+                    <span>Serif (Literata) par défaut ; Sans, Mono, ou Dyslexie (OpenDyslexic).</span>
+                  </div>
+                  <div class="segmented">
+                    <span>Sans</span>
+                    <span class="is-active">Serif</span>
+                    <span>Mono</span>
+                    <span class="dys">Dyslexie</span>
+                  </div>
+                </div>
+
+                <div class="setting-row">
+                  <div class="label">
+                    <strong>Taille du texte</strong>
+                    <span>Taille de lecture de la page.</span>
+                  </div>
+                  <div class="range">
+                    <div class="range-track"><i style="width:52%"></i><span class="range-knob" style="left:52%"></span></div>
+                    <span class="range-val">17 px</span>
+                  </div>
+                </div>
+
+                <div class="setting-row">
+                  <div class="label">
+                    <strong>Interligne</strong>
+                    <span>Respiration entre les lignes.</span>
+                  </div>
+                  <div class="range">
+                    <div class="range-track"><i style="width:62%"></i><span class="range-knob" style="left:62%"></span></div>
+                    <span class="range-val">1,8</span>
+                  </div>
+                </div>
+
+                <div class="setting-row">
+                  <div class="label">
+                    <strong>Largeur de colonne</strong>
+                    <span>Longueur de ligne confortable pour la lecture.</span>
+                  </div>
+                  <div class="range">
+                    <div class="range-track"><i style="width:58%"></i><span class="range-knob" style="left:58%"></span></div>
+                    <span class="range-val">42 rem</span>
+                  </div>
+                </div>
+
+                <div class="setting-row">
+                  <div class="label">
+                    <strong>Thème</strong>
+                    <span>Clair (papier chaud) ou sombre.</span>
+                  </div>
+                  <div class="segmented">
+                    <span class="is-active">Clair</span>
+                    <span>Sombre</span>
+                    <span>Système</span>
+                  </div>
+                </div>
+              </section>
+
+            </div>
+
+            <!-- Colonne secondaire -->
+            <div>
+
+              <section class="preview-card">
+                <div class="p-kicker">Aperçu en direct</div>
+                <h2 class="p-title">L’art de l’attention</h2>
+                <p class="p-text">Écrire demande moins de temps qu’on ne le croit. Ce qu’il faut, c’est un endroit calme où les idées ne sont pas interrompues par le premier outil venu. <em>Une page, une phrase, et le silence autour.</em></p>
+              </section>
+
+              <section class="setting-card" id="stockage" style="margin-top:18px">
+                <h2>Stockage local</h2>
+                <p class="hint">Vos documents sont dans une base SQLite sur cet appareil ; aucun compte requis.</p>
+
+                <div class="path-box">
+                  <svg width="13" height="13" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex:0 0 auto;color:var(--faint)"><path d="M4 5.5h5l1.5 1.5h5.5v8h-12v-9.5Z"/></svg>
+                  <span>C:\Users\…\AppData\Local\fr.artsvivants.scribemd\donnees</span>
+                </div>
+
+                <div class="storage-line">
+                  <span>8 documents · 42 Ko</span>
+                  <span>Base <span class="pill-line"><i></i></span></span>
+                </div>
+
+                <div class="setting-row">
+                  <div class="label">
+                    <strong>Lier un fichier .md</strong>
+                    <span>Enregistrer aussi en Markdown pur sur le disque (l’historique reste local).</span>
+                  </div>
+                  <div class="toggle on" role="img" aria-label="Activé"></div>
+                </div>
+
+                <div class="setting-row">
+                  <div class="label">
+                    <strong>Compagnon d’historique et commentaires</strong>
+                    <span>Fichier .scribemd.json à côté du .md pour transférer le document complet.</span>
+                  </div>
+                  <div class="toggle" role="img" aria-label="Désactivé"></div>
+                </div>
+
+                <div class="card-actions">
+                  <span class="btn btn-ghost">Exporter toutes les données</span>
+                  <span class="btn btn-ghost">Sauvegarder maintenant</span>
+                  <span class="btn btn-quiet">Restaurer…</span>
+                </div>
+              </section>
+
+              <section class="setting-card" id="correction" style="margin-top:18px">
+                <h2>Correction</h2>
+                <div class="status-line" style="margin-bottom:8px">
+                  <span class="dot"></span>
+                  <span>Correcteur local Grammalecte · chargé (9,2 Mo) · fonctionne hors ligne, rien n’est envoyé.</span>
+                </div>
+
+                <div class="setting-row">
+                  <div class="label">
+                    <strong>Langue du document</strong>
+                    <span>Français.</span>
+                  </div>
+                  <div class="segmented"><span class="is-active">FR</span></div>
+                </div>
+
+                <div class="setting-row">
+                  <div class="label">
+                    <strong>Surligner après analyse</strong>
+                    <span>Les fautes restent cliquables dans le texte ; s’effacent à la frappe.</span>
+                  </div>
+                  <div class="toggle on" role="img" aria-label="Activé"></div>
+                </div>
+              </section>
+
+              <section class="setting-card" id="images" style="margin-top:18px">
+                <h2>Images</h2>
+                <p class="hint">Rendu d’édition simple, orienté livre : pas de recadrage, rotation ni position libre.</p>
+
+                <div class="setting-row">
+                  <div class="label">
+                    <strong>Copier les images dans le stockage local</strong>
+                    <span>Toujours disponibles hors ligne ; le fichier d’origine peut être déplacé.</span>
+                  </div>
+                  <div class="toggle on" role="img" aria-label="Activé"></div>
+                </div>
+
+                <div class="setting-row">
+                  <div class="label">
+                    <strong>Taille par défaut</strong>
+                    <span>Petite / moyenne / grande, relative à la largeur de colonne.</span>
+                  </div>
+                  <div class="segmented">
+                    <span>S</span><span class="is-active">M</span><span>L</span>
+                  </div>
+                </div>
+
+                <div class="setting-row">
+                  <div class="label">
+                    <strong>Alignement par défaut</strong>
+                    <span>Gauche, centré (défaut livre) ou droite.</span>
+                  </div>
+                  <div class="segmented">
+                    <span>Gauche</span><span class="is-active">Centre</span><span>Droite</span>
+                  </div>
+                </div>
+
+                <div class="setting-row">
+                  <div class="label">
+                    <strong>Légende sous l’image</strong>
+                    <span>Le texte alternatif Markdown sert de légende.</span>
+                  </div>
+                  <div class="toggle on" role="img" aria-label="Activé"></div>
+                </div>
+
+                <div class="status-line">
+                  <span class="dot"></span>
+                  <span>Formats acceptés : JPG, PNG, GIF, WebP, SVG (assaini) · 8 Mo max par image · 0 image orpheline.</span>
+                </div>
+              </section>
+
+            </div>
+          </div>
+        </main>
+      </div>
+    </div>
+  </div>
+
+  <section class="notes" aria-label="Notes de maquette">
+    <div class="note-card">
+      <h3>Réglages en direct</h3>
+      <p>Chaque changement (police, taille, interligne, largeur, thème, modes) s’applique immédiatement
+        à l’aperçu et à l’éditeur, et reste mémorisé pour le prochain lancement. Aucun bouton
+        « Appliquer » n’est nécessaire.</p>
+    </div>
+    <div class="note-card">
+      <h3>Simplicité &amp; profondeur</h3>
+      <ul>
+        <li>Une seule page pour l’écriture, l’apparence, le stockage et la correction.</li>
+        <li>Chaque ligne est une phrase claire + un contrôle simple (segmenté, curseur, interrupteur).</li>
+        <li>Les réglages avancés de synchronisation n’apparaissent qu’avec le serveur (V8.x).</li>
+        <li>Les raccourcis clavier modifiables vivent dans l’Aide (écran 05).</li>
+      </ul>
+    </div>
+    <div class="note-card">
+      <h3>Stockage local</h3>
+      <p>La base SQLite est la source de vérité du bureau. Le fichier <code>.md</code> lié reste du
+        Markdown pur ; le compagnon ou le bundle <code>.scribemd</code> permet de transférer
+        historique et commentaires. Tout est exportable en un clic.</p>
+      <div class="state-pills">
+        <span class="state-pill">Valeurs par défaut</span>
+        <span class="state-pill">Personnalisées</span>
+        <span class="state-pill">Réinitialiser</span>
+        <span class="state-pill">Correcteur en chargement</span>
+      </div>
+    </div>
+  </section>
+
+</body>
+</html>

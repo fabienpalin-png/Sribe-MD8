@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ScribeMD 8 — Maquette · Aide &amp; raccourcis</title>
+  <link rel="stylesheet" href="mockup.css">
+</head>
+<body>
+
+  <header class="sheet-top">
+    <a class="sheet-brand" href="index.html">
+      <svg class="mark small" viewBox="0 0 32 32" aria-hidden="true">
+        <rect x="2" y="2" width="28" height="28" rx="8" fill="#24201a"/>
+        <path d="M9 10.5h14M9 15.5h10M9 20.5h12" stroke="#f8f4ec" stroke-width="1.9" stroke-linecap="round"/>
+        <circle cx="23.5" cy="21" r="2.4" fill="#c9784f"/>
+      </svg>
+      ScribeMD 8 · Maquette bureau
+    </a>
+    <nav class="sheet-links" aria-label="?crans de la maquette">
+      <a href="accueil.html">01 Accueil</a>
+      <a href="editeur.html">02 ?diteur</a>
+      <a href="relecteur.html">02b Relecteur</a>
+      <a href="citations.html">02c Citations</a>
+      <a href="recherche.html">02d Recherche</a>
+      <a href="historique.html">02e Historique</a>
+      <a href="lecture.html">02f Lecture</a>
+      <a href="livre.html">02h Livre</a>
+      <a href="menu.html">03 Menu</a>
+      <a href="reglages.html">04 R?glages</a>
+      <a href="sauvegarde.html">04b Sauvegarde</a>
+      <a class="is-active" href="aide.html">05 Aide</a>
+    </nav>
+  </header>
+
+  <div class="stage">
+    <div class="app-window" role="img" aria-label="Maquette de l'aide et des raccourcis de ScribeMD 8">
+
+      <div class="window-bar">
+        <div class="window-title">
+          <svg class="mark small" viewBox="0 0 32 32" aria-hidden="true">
+            <rect x="2" y="2" width="28" height="28" rx="8" fill="#24201a"/>
+            <path d="M9 10.5h14M9 15.5h10M9 20.5h12" stroke="#f8f4ec" stroke-width="1.9" stroke-linecap="round"/>
+            <circle cx="23.5" cy="21" r="2.4" fill="#c9784f"/>
+          </svg>
+          ScribeMD — Bureau
+        </div>
+        <div class="window-controls" aria-hidden="true">
+          <span>—</span><span>□</span><span>×</span>
+        </div>
+      </div>
+
+      <div class="editor-shell">
+
+        <header class="editor-top">
+          <a class="editor-back" href="editeur.html">
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11.5 4.5 6 10l5.5 5.5"/></svg>
+            Bibliothèque
+          </a>
+          <div class="editor-top-title">L’art de l’attention</div>
+          <div class="editor-top-right">
+            <span class="save-state"><span class="dot"></span><span class="label">Enregistré · 14:32</span></span>
+            <button class="icon-btn" type="button" aria-label="Menu">
+              <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M4 6h12M4 10h12M4 14h8"/></svg>
+            </button>
+          </div>
+        </header>
+
+        <div class="help-scene">
+
+          <div class="help-bg" aria-hidden="true">
+            <div class="page">
+              <h1>L’art de l’attention</h1>
+              <div class="prose">
+                <p>Écrire demande moins de temps qu’on ne le croit. Ce qu’il faut, c’est un endroit calme où les idées ne sont pas interrompues par le premier outil venu.</p>
+              </div>
+            </div>
+          </div>
+
+          <section class="help-overlay" aria-label="Aide ScribeMD">
+            <button class="help-close" type="button" aria-label="Fermer l’aide">
+              <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M5 5l10 10M15 5 5 15"/></svg>
+            </button>
+
+            <nav class="help-toc" aria-label="Sommaire de l’aide">
+              <h2>Aide</h2>
+              <a href="#"><span class="toc-num">01</span> Commencer</a>
+              <a class="is-active" href="#markdown"><span class="toc-num">02</span> Markdown vivant</a>
+              <a href="#raccourcis"><span class="toc-num">03</span> Raccourcis clavier</a>
+              <a href="#"><span class="toc-num">04</span> Documents &amp; bibliothèque</a>
+              <a href="#"><span class="toc-num">05</span> Fichiers &amp; stockage</a>
+              <a href="#"><span class="toc-num">06</span> Images &amp; rendu livre</a>
+              <a href="#"><span class="toc-num">07</span> Relecteur</a>
+              <a href="#"><span class="toc-num">08</span> Apparence</a>
+              <a href="#"><span class="toc-num">09</span> Rechercher</a>
+              <a href="#"><span class="toc-num">10</span> Exporter</a>
+              <a href="#"><span class="toc-num">11</span> Synchronisation <span class="toc-num">V8.x</span></a>
+              <div class="toc-sep"></div>
+              <a href="#"><span class="toc-num">12</span> Vie privée</a>
+              <a href="#"><span class="toc-num">13</span> Raccourcis modifiables</a>
+              <a href="#"><span class="toc-num">14</span> À propos</a>
+            </nav>
+
+            <div class="help-content">
+              <p class="help-kicker" id="markdown">Aide · 02 Markdown vivant</p>
+              <h1>Écrire en Markdown, sans y penser</h1>
+              <p class="lead">Le Markdown est la langue native de ScribeMD. Vous n’avez pas de mode
+                « aperçu » à activer : pendant que vous tapez, la syntaxe est reconnue et le bloc
+                prend sa forme dans la page. Le fichier reste du Markdown pur, lisible par
+                n’importe quel outil.</p>
+
+              <h2>Ce qui se transforme tout seul</h2>
+              <table class="md-table">
+                <thead>
+                  <tr><th>Vous tapez</th><th>Devient</th><th>Exemple</th></tr>
+                </thead>
+                <tbody>
+                  <tr><td># + espace</td><td>Titre 1</td><td>Le titre du document</td></tr>
+                  <tr><td>## + espace</td><td>Titre 2</td><td>Une bibliothèque, pas un tableau de bord</td></tr>
+                  <tr><td>**texte**</td><td>Gras</td><td>Un endroit calme</td></tr>
+                  <tr><td>*texte*</td><td>Italique</td><td>Écrire, simplement</td></tr>
+                  <tr><td>&gt; + espace</td><td>Citation</td><td>Style, source et guillemets « »</td></tr>
+                  <tr><td>[^1]</td><td>Note de bas de page</td><td>Source numérotée, bibliographie à l’export</td></tr>
+                  <tr><td>- + espace</td><td>Liste</td><td>Un point, puis un autre</td></tr>
+                  <tr><td>---</td><td>Séparateur</td><td>Une ligne, respiration du texte</td></tr>
+                  <tr><td>`code`</td><td>Code en ligne</td><td>Ctrl+K</td></tr>
+                  <tr><td>[texte](adresse)</td><td>Lien</td><td>Une référence discrète</td></tr>
+                  <tr><td>![légende](image)</td><td>Image</td><td>Taille S/M/L, alignement, légende</td></tr>
+                </tbody>
+              </table>
+              <p>Le mode <strong>source brut</strong> reste disponible (menu Affichage ou
+                <kbd>Ctrl</kbd>+<kbd>/</kbd>) pour voir la syntaxe telle quelle. Un clic sur
+                <code>**gras**</code> dans la barre contextuelle fait la même chose que de taper
+                les étoiles : deux chemins, un seul résultat.</p>
+
+              <h2 id="raccourcis">Raccourcis clavier — modifiables</h2>
+              <p>Chaque action peut recevoir une autre combinaison. Les conflits sont signalés
+                immédiatement ; la réinitialisation restaure les raccourcis d’origine.</p>
+              <table class="kbd-table">
+                <tbody>
+                  <tr><td>Palette de commandes</td><td><kbd>Ctrl</kbd>+<kbd>K</kbd></td></tr>
+                  <tr><td>Basculer de document</td><td><kbd>Ctrl</kbd>+<kbd>P</kbd></td></tr>
+                  <tr><td>Enregistrer</td><td><kbd>Ctrl</kbd>+<kbd>S</kbd></td></tr>
+                  <tr><td>Relecteur</td><td><kbd>Ctrl</kbd>+<kbd>R</kbd> <span class="kbd-edit">Modifier</span></td></tr>
+                  <tr><td>Rechercher et remplacer</td><td><kbd>Ctrl</kbd>+<kbd>H</kbd></td></tr>
+                  <tr class="is-edit">
+                    <td>Mode zen</td>
+                    <td><kbd>Alt</kbd>+<kbd>Z</kbd> <span class="kbd-edit">Modifier</span></td>
+                  </tr>
+                </tbody>
+              </table>
+              <div class="conflict-note">
+                <span>⚠</span>
+                <span><strong>Conflit :</strong> <kbd>Alt</kbd>+<kbd>Z</kbd> est déjà utilisé par
+                  « Mode zen ». Choisissez une autre combinaison ou réinitialisez les raccourcis.</span>
+              </div>
+
+              <h2>Édition de livre, pas mise en page</h2>
+              <p>Pas de colonnes, de cadres ni de polices par bloc. Pour les images : taille
+                <strong>petite / moyenne / grande</strong>, alignement <strong>gauche / centre /
+                droite</strong> et légende, accessibles d’un clic sur l’image. Le reste appartient
+                au texte : titres, citations, séparateurs, respiration.</p>
+            </div>
+          </section>
+
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <section class="dialog-gallery" aria-label="États système">
+    <h2 class="dialog-gallery-title">États système — dialogues sobres, jamais pendant la frappe</h2>
+
+    <div class="sys-dialog">
+      <div class="sd-head">
+        <span class="sd-icon">
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 3.5h8l4 4v9H4v-13Z"/><path d="M12 3.5v4h4"/></svg>
+        </span>
+        Fermer sans enregistrer ?
+      </div>
+      <p>Les modifications de « L’art de l’attention » ne sont pas encore enregistrées sur le disque.</p>
+      <div class="sd-actions">
+        <span>Annuler</span>
+        <span>Ne pas enregistrer</span>
+        <span class="primary">Enregistrer</span>
+      </div>
+    </div>
+
+    <div class="sys-dialog">
+      <div class="sd-head">
+        <span class="sd-icon">
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 4v7M10 14v.2"/><circle cx="10" cy="10" r="7"/></svg>
+        </span>
+        Fichier modifié à l’extérieur
+      </div>
+      <div class="sd-meta">attention.md · modifié il y a 2 min hors de ScribeMD</div>
+      <p>Le fichier sur le disque a changé depuis votre dernière lecture. Aucune version ne sera écrasée sans votre choix.</p>
+      <div class="sd-actions">
+        <span>Conserver ma version</span>
+        <span>Charger le disque</span>
+        <span class="accent">Fusionner…</span>
+      </div>
+    </div>
+
+    <div class="sys-dialog">
+      <div class="sd-head">
+        <span class="sd-icon">
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 14V6M6.5 9.5 10 6l3.5 3.5M5 15.5h10"/></svg>
+        </span>
+        Mise à jour disponible
+      </div>
+      <p>ScribeMD 8.1 · corrections du relecteur et export. Téléchargement silencieux en arrière-plan, installation à la prochaine ouverture. Rien ne s’installe pendant que vous écrivez.</p>
+      <div class="sd-actions">
+        <span>Plus tard</span>
+        <span class="primary">Télécharger</span>
+      </div>
+    </div>
+  </section>
+
+  <section class="notes" aria-label="Notes de maquette">
+    <div class="note-card">
+      <h3>Aide intégrée</h3>
+      <p>Une fenêtre centrée à sommaire latéral, ouverte par <kbd>F1</kbd> ou le menu Aide.
+        Contenu rédigé et cherchable ; <kbd>Échap</kbd> ou clic sur le fond ferme la fenêtre.
+        Les exemples sont réels : ce qui est écrit dans le tableau est ce que fait le logiciel.</p>
+    </div>
+    <div class="note-card">
+      <h3>Raccourcis modifiables</h3>
+      <p>Chaque ligne du tableau des raccourcis a un bouton « Modifier » : on tape la nouvelle
+        combinaison, le conflit est détecté en direct, la réinitialisation restaure les défauts.
+        Les raccourcis sont mémorisés dans les réglages locaux.</p>
+    </div>
+    <div class="note-card">
+      <h3>Dialogues système</h3>
+      <p>Toujours rares, sobres, et jamais affichés pendant la frappe : fermeture avec modifications,
+        fichier modifié dehors (aucune perte silencieuse), mise à jour (jamais pendant l’écriture).
+        En cas de doute, la version locale est conservée.</p>
+    </div>
+  </section>
+
+</body>
+</html>
