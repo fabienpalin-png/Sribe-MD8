@@ -26,7 +26,9 @@ const state = {
     theme: 'light',
     panels: true,
     prediction: true,
-    readingPages: false
+    readingPages: false,
+    sideWidth: 218,
+    tocWidth: 232
   },
   panelSide: true,
   panelToc: true,
@@ -135,8 +137,10 @@ async function loadSettings() {
   s.readingPages = (await storage.getSetting('ui_readingPages', 'false')) === 'true';
   state.readingPagesEnabled = s.readingPages;
   state.excludeStopwords = (await storage.getSetting('ui_stats_stopwords', 'true')) !== 'false';
-  state.panelSide = s.panels;
-  state.panelToc = s.panels;
+  s.sideWidth = parseInt(await storage.getSetting('ui_sideWidth', '218'), 10) || 218;
+  s.tocWidth = parseInt(await storage.getSetting('ui_tocWidth', '232'), 10) || 232;
+  state.panelSide = (await storage.getSetting('ui_panelSide', s.panels ? 'true' : 'false')) === 'true';
+  state.panelToc = (await storage.getSetting('ui_panelToc', s.panels ? 'true' : 'false')) === 'true';
 }
 
 async function saveSetting(key, value) {
@@ -178,11 +182,186 @@ function applySettings() {
   if (state.view === 'reading' && state.readingPagesEnabled) scheduleReadingPagesRebuild();
 }
 
+const PANEL_SIDE_MIN = 160;
+const PANEL_SIDE_MAX = 380;
+const PANEL_TOC_MIN = 170;
+const PANEL_TOC_MAX = 520;
+const PANEL_CENTER_MIN = 260;
+
+function clampPanelWidth(value, min, max) {
+  return Math.max(min, Math.min(max, value));
+}
+
+function layoutMetrics() {
+  const layout = $('editor-layout');
+  if (!layout) return { side: 218, toc: 232 };
+  const shell = $('editor-shell');
+  const proofOpen = shell && shell.classList.contains('proof-open');
+  const settingsOpen = shell && shell.classList.contains('settings-open');
+  const drawer = $('settings-drawer');
+  const drawerWidth = settingsOpen ? ((drawer && drawer.offsetWidth) || 344) : 0;
+  const total = layout.clientWidth || 0;
+  let side = clampPanelWidth(state.settings.sideWidth || 218, PANEL_SIDE_MIN, PANEL_SIDE_MAX);
+  const tocBase = clampPanelWidth(state.settings.tocWidth || 232, PANEL_TOC_MIN, PANEL_TOC_MAX);
+  let toc = proofOpen ? Math.max(tocBase, 316) : tocBase;
+  if (total > 0) {
+    const sideVisible = state.panelSide;
+    const tocVisible = state.panelToc && !settingsOpen;
+    if (sideVisible && tocVisible) {
+      const maxCombined = total - PANEL_CENTER_MIN - drawerWidth;
+      if (side + toc > maxCombined) {
+        let excess = side + toc - maxCombined;
+        const cutToc = Math.min(excess, Math.max(0, toc - PANEL_TOC_MIN));
+        toc -= cutToc;
+        excess -= cutToc;
+        side = Math.max(PANEL_SIDE_MIN, side - excess);
+      }
+    } else if (sideVisible) {
+      const maxSide = total - PANEL_CENTER_MIN - drawerWidth;
+      if (side > maxSide) side = Math.max(PANEL_SIDE_MIN, maxSide);
+    } else if (tocVisible) {
+      const maxToc = total - PANEL_CENTER_MIN;
+      if (toc > maxToc) toc = Math.max(PANEL_TOC_MIN, maxToc);
+    }
+  }
+  return { side: Math.round(side), toc: Math.round(toc) };
+}
+
+function applyPanelWidths() {
+  const layout = $('editor-layout');
+  if (!layout) return;
+  const metrics = layoutMetrics();
+  layout.style.setProperty('--side-w', metrics.side + 'px');
+  layout.style.setProperty('--toc-w', metrics.toc + 'px');
+}
+
+function persistPanelVisibility() {
+  const panels = $('set-panels');
+  if (panels) panels.checked = state.panelSide || state.panelToc;
+  storage.setSetting('ui_panelSide', String(state.panelSide));
+  storage.setSetting('ui_panelToc', String(state.panelToc));
+}
+
 function applyPanels() {
   const layout = $('editor-layout');
   if (!layout) return;
   layout.classList.toggle('no-side', !state.panelSide);
   layout.classList.toggle('no-toc', !state.panelToc);
+  applyPanelWidths();
+}
+
+function startPanelResize(which, event) {
+  if (event.button != null && event.button !== 0) return;
+  const layout = $('editor-layout');
+  if (!layout) return;
+  event.preventDefault();
+  const handle = which === 'side' ? $('resize-side') : $('resize-toc');
+  const shell = $('editor-shell');
+  const drawer = $('settings-drawer');
+  const startX = event.clientX;
+  const pointerId = event.pointerId;
+  const metrics = layoutMetrics();
+  const startSide = metrics.side;
+  const startToc = metrics.toc;
+  const proofOpen = shell && shell.classList.contains('proof-open');
+  const settingsOpen = shell && shell.classList.contains('settings-open');
+  const drawerWidth = settingsOpen ? ((drawer && drawer.offsetWidth) || 344) : 0;
+  const total = layout.clientWidth || window.innerWidth;
+  if (handle) handle.classList.add('is-dragging');
+  document.body.classList.add('is-col-resizing');
+  try { if (handle && handle.setPointerCapture) handle.setPointerCapture(pointerId); } catch (e) { /* ignore */ }
+  function onMove(ev) {
+    ev.preventDefault();
+    const dx = ev.clientX - startX;
+    if (which === 'side') {
+      const maxByCenter = total - (state.panelToc ? startToc : 0) - drawerWidth - PANEL_CENTER_MIN;
+      const maxW = Math.min(PANEL_SIDE_MAX, Math.max(PANEL_SIDE_MIN, maxByCenter));
+      state.settings.sideWidth = Math.round(clampPanelWidth(startSide + dx, PANEL_SIDE_MIN, maxW));
+    } else {
+      const minW = proofOpen ? 316 : PANEL_TOC_MIN;
+      const maxByCenter = total - (state.panelSide ? startSide : 0) - PANEL_CENTER_MIN;
+      const maxW = Math.min(PANEL_TOC_MAX, Math.max(minW, maxByCenter));
+      state.settings.tocWidth = Math.round(clampPanelWidth(startToc - dx, minW, maxW));
+    }
+    applyPanelWidths();
+  }
+  function onUp() {
+    if (handle) {
+      handle.classList.remove('is-dragging');
+      try { if (handle.releasePointerCapture) handle.releasePointerCapture(pointerId); } catch (e) { /* ignore */ }
+      handle.removeEventListener('pointermove', onMove);
+      handle.removeEventListener('pointerup', onUp);
+      handle.removeEventListener('pointercancel', onUp);
+    }
+    document.body.classList.remove('is-col-resizing');
+    saveSetting('sideWidth', state.settings.sideWidth);
+    saveSetting('tocWidth', state.settings.tocWidth);
+  }
+  if (handle) {
+    handle.addEventListener('pointermove', onMove);
+    handle.addEventListener('pointerup', onUp);
+    handle.addEventListener('pointercancel', onUp);
+  }
+}
+
+function resetPanelWidth(which) {
+  if (which === 'side') state.settings.sideWidth = 218;
+  else state.settings.tocWidth = 232;
+  applyPanelWidths();
+  saveSetting(which === 'side' ? 'sideWidth' : 'tocWidth', which === 'side' ? state.settings.sideWidth : state.settings.tocWidth);
+}
+
+function nudgePanelWidth(which, event) {
+  if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight' && event.key !== 'Home') return;
+  event.preventDefault();
+  const layout = $('editor-layout');
+  if (!layout) return;
+  const shell = $('editor-shell');
+  const drawer = $('settings-drawer');
+  const proofOpen = shell && shell.classList.contains('proof-open');
+  const settingsOpen = shell && shell.classList.contains('settings-open');
+  const drawerWidth = settingsOpen ? ((drawer && drawer.offsetWidth) || 344) : 0;
+  const total = layout.clientWidth || 0;
+  const metrics = layoutMetrics();
+  if (which === 'side') {
+    if (event.key === 'Home') {
+      state.settings.sideWidth = 218;
+    } else {
+      const delta = event.key === 'ArrowLeft' ? -12 : 12;
+      const maxByCenter = total - (state.panelToc ? metrics.toc : 0) - drawerWidth - PANEL_CENTER_MIN;
+      const maxW = Math.min(PANEL_SIDE_MAX, Math.max(PANEL_SIDE_MIN, maxByCenter));
+      state.settings.sideWidth = Math.round(clampPanelWidth(metrics.side + delta, PANEL_SIDE_MIN, maxW));
+    }
+  } else {
+    const minW = proofOpen ? 316 : PANEL_TOC_MIN;
+    if (event.key === 'Home') {
+      state.settings.tocWidth = 232;
+    } else {
+      // Un glisser vers la gauche élargit le panneau de droite : flèche gauche = +12.
+      const step = event.key === 'ArrowLeft' ? 12 : -12;
+      const maxByCenter = total - (state.panelSide ? metrics.side : 0) - PANEL_CENTER_MIN;
+      const maxW = Math.min(PANEL_TOC_MAX, Math.max(minW, maxByCenter));
+      state.settings.tocWidth = Math.round(clampPanelWidth(metrics.toc + step, minW, maxW));
+    }
+  }
+  applyPanelWidths();
+  saveSetting(which === 'side' ? 'sideWidth' : 'tocWidth', which === 'side' ? state.settings.sideWidth : state.settings.tocWidth);
+}
+
+function bindPanelResize() {
+  const sideHandle = $('resize-side');
+  const tocHandle = $('resize-toc');
+  if (sideHandle) {
+    sideHandle.addEventListener('pointerdown', function (event) { startPanelResize('side', event); });
+    sideHandle.addEventListener('dblclick', function () { resetPanelWidth('side'); });
+    sideHandle.addEventListener('keydown', function (event) { nudgePanelWidth('side', event); });
+  }
+  if (tocHandle) {
+    tocHandle.addEventListener('pointerdown', function (event) { startPanelResize('toc', event); });
+    tocHandle.addEventListener('dblclick', function () { resetPanelWidth('toc'); });
+    tocHandle.addEventListener('keydown', function (event) { nudgePanelWidth('toc', event); });
+  }
+  window.addEventListener('resize', function () { applyPanelWidths(); });
 }
 
 // ------------------------------------------------------------
@@ -486,6 +665,7 @@ function setRightPanelTab(tab) {
   if (proofPanel) proofPanel.classList.toggle('hidden', state.rightPanelTab !== 'proof');
   const shell = $('editor-shell');
   if (shell) shell.classList.toggle('proof-open', state.rightPanelTab === 'proof');
+  applyPanelWidths();
   const proofBtn = $('proofread-btn');
   if (proofBtn) proofBtn.classList.toggle('is-active', state.rightPanelTab === 'proof');
   if (state.rightPanelTab === 'stats') renderStatsPanel();
@@ -1429,6 +1609,7 @@ function openProofreadPanel(tab) {
   closeSettingsDrawer();
   if (state.view !== 'editor') showView('editor');
   state.panelToc = true;
+  persistPanelVisibility();
   applyPanels();
   if (tab === 'comments' || tab === 'corrections') state.proofTab = tab;
   setRightPanelTab('proof');
@@ -3141,6 +3322,7 @@ function closeSettingsDrawer() {
   if (shell) shell.classList.remove('settings-open');
   const btn = $('settings-open-btn');
   if (btn) btn.classList.remove('is-active');
+  applyPanelWidths();
 }
 
 function toggleSettingsDrawer() {
@@ -3669,6 +3851,8 @@ const COMMANDS = [
   { id: 'reading', label: 'Mode lecture', group: 'Affichage', hint: 'Ctrl L' },
   { id: 'fullscreen', label: 'Plein écran', group: 'Affichage', hint: 'F11' },
   { id: 'toggle-panels', label: 'Afficher / masquer les panneaux', group: 'Affichage', hint: '' },
+  { id: 'toggle-side-panel', label: 'Panneau Documents (afficher / masquer)', group: 'Affichage', hint: 'redimensionnable' },
+  { id: 'toggle-toc-panel', label: 'Panneau Sommaire / Statistiques (afficher / masquer)', group: 'Affichage', hint: 'redimensionnable' },
   { id: 'theme', label: 'Basculer clair / sombre', group: 'Affichage', hint: '' },
   { id: 'open-trash', label: 'Corbeille', group: 'Documents', hint: '' },
   { id: 'history', label: 'Historique des versions', group: 'Documents', hint: 'local' },
@@ -3774,6 +3958,8 @@ function runCommand(id) {
     case 'reading': openReading(); break;
     case 'fullscreen': toggleFullscreen(); break;
     case 'toggle-panels': togglePanels(); break;
+    case 'toggle-side-panel': toggleSidePanel(); break;
+    case 'toggle-toc-panel': toggleTocPanel(); break;
     case 'theme': toggleTheme(); break;
     case 'settings': openSettingsDrawer(); break;
     case 'backup': showBackupSettings(); break;
@@ -3944,6 +4130,7 @@ function openStats() {
   card.querySelector('#stats-open-panel-btn').addEventListener('click', function () {
     hideModal();
     state.panelToc = true;
+    persistPanelVisibility();
     applyPanels();
     setRightPanelTab('stats');
   });
@@ -3957,11 +4144,27 @@ async function toggleTheme() {
 }
 
 function togglePanels() {
-  state.settings.panels = !state.settings.panels;
-  state.panelSide = state.settings.panels;
-  state.panelToc = state.settings.panels;
-  saveSetting('panels', state.settings.panels);
+  const show = !(state.panelSide || state.panelToc);
+  state.settings.panels = show;
+  state.panelSide = show;
+  state.panelToc = show;
+  saveSetting('panels', show);
+  persistPanelVisibility();
   applySettings();
+}
+
+function toggleSidePanel() {
+  state.panelSide = !state.panelSide;
+  state.settings.panels = state.panelSide || state.panelToc;
+  persistPanelVisibility();
+  applyPanels();
+}
+
+function toggleTocPanel() {
+  state.panelToc = !state.panelToc;
+  state.settings.panels = state.panelSide || state.panelToc;
+  persistPanelVisibility();
+  applyPanels();
 }
 
 function showModal(html) {
@@ -4159,6 +4362,7 @@ function showHelp() {
     '<p><strong>Code Markdown brut :</strong> bouton <code>MD</code> en haut à droite ou <kbd>Ctrl</kbd>+<kbd>Maj</kbd>+<kbd>M</kbd> pour afficher/éditer le Markdown source, puis revenir à l’aperçu (le document reste affiché en encre neutre, sans couleur).</p>' +
     '<p><strong>Relecteur :</strong> bouton ✓ en haut à droite, <kbd>Ctrl</kbd>+<kbd>R</kbd> ou onglet « Relecteur » du panneau de droite. Correcteur local Grammalecte hors ligne : fautes surlignées par couleur (orthographe rouge, grammaire ambre, répétitions bleu), suggestions cliquables, remplacer / ignorer / tout corriger. <strong>Clic droit sur un mot surligné</strong> : propositions à valider directement sur le mot.</p>' +
     '<p><strong>Dictionnaire :</strong> menu Édition → Dictionnaire, palette <kbd>Ctrl</kbd>+<kbd>K</kbd> (« dictionnaire »), clic droit sur un mot → Dictionnaire, ou <code>/dictionnaire</code> dans le texte. Hors ligne : définitions et étymologies (Littré), synonymes, famille de mots et mots proches ; taper un mot et cliquer sur une puce pour naviguer.</p>' +
+    '<p><strong>Panneaux :</strong> glissez la bordure verticale entre le document et un panneau pour modifier sa largeur (double-clic ou <kbd>Origine</kbd> pour la largeur par défaut, flèches au clavier). Les boutons de repli dans l’en-tête de chaque panneau, ou le menu Affichage, masquent un panneau ; un onglet sur le bord permet de le réafficher.</p>' +
     '<p><strong>Raccourcis :</strong><br>' +
     '<kbd>Ctrl</kbd>+<kbd>K</kbd> palette de commandes · <kbd>Ctrl</kbd>+<kbd>P</kbd> basculer de document · <kbd>Ctrl</kbd>+<kbd>S</kbd> enregistrer · <kbd>Ctrl</kbd>+<kbd>E</kbd> exporter en .md · <kbd>Ctrl</kbd>+<kbd>L</kbd> mode lecture · <kbd>Ctrl</kbd>+<kbd>N</kbd> nouveau document · <kbd>Ctrl</kbd>+<kbd>,</kbd> réglages (affichage, police, taille) · <kbd>Ctrl</kbd>+<kbd>Maj</kbd>+<kbd>M</kbd> code Markdown brut · <kbd>F1</kbd> aide · <kbd>Échap</kbd> fermer.</p>' +
     '<p><strong>Stockage :</strong> vos documents restent sur cet appareil (SQLite dans l’application, repli localStorage dans le navigateur).</p>' +
@@ -4251,13 +4455,26 @@ function bindEvents() {
     if (item) openDoc(item.getAttribute('data-doc-id'), { focus: true });
   });
   $('fold-side-btn').addEventListener('click', function () {
-    state.panelSide = !state.panelSide;
+    state.panelSide = false;
+    persistPanelVisibility();
     applyPanels();
   });
   $('fold-toc-btn').addEventListener('click', function () {
-    state.panelToc = !state.panelToc;
+    state.panelToc = false;
+    persistPanelVisibility();
     applyPanels();
   });
+  $('show-side-btn').addEventListener('click', function () {
+    state.panelSide = true;
+    persistPanelVisibility();
+    applyPanels();
+  });
+  $('show-toc-btn').addEventListener('click', function () {
+    state.panelToc = true;
+    persistPanelVisibility();
+    applyPanels();
+  });
+  bindPanelResize();
   // Panneau de droite : bascule Sommaire / Statistiques
   $('right-panel-tabs').addEventListener('click', function (event) {
     const btn = event.target.closest('[data-right-tab]');
@@ -4514,6 +4731,7 @@ function bindEvents() {
     state.panelSide = event.target.checked;
     state.panelToc = event.target.checked;
     saveSetting('panels', event.target.checked);
+    persistPanelVisibility();
     applyPanels();
   });
   $('set-font').addEventListener('change', function (event) { saveSetting('font', event.target.value).then(applySettings); });

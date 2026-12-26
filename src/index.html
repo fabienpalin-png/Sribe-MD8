@@ -63,7 +63,7 @@
         <aside class="editor-side" id="doc-side" aria-label="Documents">
           <div class="panel-head">
             <h2>Documents</h2>
-            <button class="panel-fold" id="fold-side-btn" type="button" aria-label="Replier le panneau Documents" title="Replier">
+            <button class="panel-fold" id="fold-side-btn" type="button" aria-label="Masquer le panneau Documents" title="Masquer le panneau (bordure à droite pour le rouvrir)">
               <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4.5 7 10l5 5.5"/></svg>
             </button>
           </div>
@@ -98,7 +98,7 @@
               <button type="button" class="side-tab" data-right-tab="stats" role="tab" aria-selected="false">Statistiques</button>
               <button type="button" class="side-tab" data-right-tab="proof" role="tab" aria-selected="false">Relecteur</button>
             </div>
-            <button class="panel-fold" id="fold-toc-btn" type="button" aria-label="Replier le panneau" title="Replier">
+            <button class="panel-fold" id="fold-toc-btn" type="button" aria-label="Masquer le panneau Sommaire" title="Masquer le panneau (bordure à gauche pour le rouvrir)">
               <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 4.5 13 10l-5 5.5"/></svg>
             </button>
           </div>
@@ -124,6 +124,16 @@
             <div id="comments-content" class="hidden"></div>
           </div>
         </aside>
+
+        <!-- Poignées de redimensionnement et boutons d'affichage des panneaux -->
+        <div class="col-resizer col-resizer-side" id="resize-side" role="separator" aria-orientation="vertical" aria-label="Redimensionner le panneau Documents" tabindex="0" title="Glisser pour redimensionner · double-clic pour réinitialiser"></div>
+        <div class="col-resizer col-resizer-toc" id="resize-toc" role="separator" aria-orientation="vertical" aria-label="Redimensionner le panneau Sommaire" tabindex="0" title="Glisser pour redimensionner · double-clic pour réinitialiser"></div>
+        <button class="panel-reveal panel-reveal-side" id="show-side-btn" type="button" aria-label="Afficher le panneau Documents" title="Afficher le panneau Documents">
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 4.5 13 10l-5 5.5"/></svg>
+        </button>
+        <button class="panel-reveal panel-reveal-toc" id="show-toc-btn" type="button" aria-label="Afficher le panneau Sommaire" title="Afficher le panneau Sommaire">
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4.5 7 10l5 5.5"/></svg>
+        </button>
       </div>
     </div>
 
@@ -415,7 +425,7 @@
 
       <div class="mm-acc">
         <div class="mm-acc-head" data-acc="view">Affichage
-          <span class="mm-acc-count">5</span>
+          <span class="mm-acc-count">7</span>
           <svg class="acc-chev" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 4.5 13 10l-5 5.5"/></svg>
         </div>
         <div class="mm-acc-panel hidden" data-acc-panel="view">
@@ -423,6 +433,8 @@
           <button class="mm-item app-menu-item" data-cmd="reading" type="button">Mode lecture <span class="key">Ctrl L</span></button>
           <button class="mm-item app-menu-item" data-cmd="fullscreen" type="button">Plein écran <span class="key">F11</span></button>
           <button class="mm-item app-menu-item" data-cmd="toggle-panels" type="button">Afficher / masquer les panneaux</button>
+          <button class="mm-item app-menu-item" data-cmd="toggle-side-panel" type="button">Panneau Documents (afficher / masquer)</button>
+          <button class="mm-item app-menu-item" data-cmd="toggle-toc-panel" type="button">Panneau Sommaire / Statistiques (afficher / masquer)</button>
           <button class="mm-item app-menu-item" data-cmd="theme" type="button">Basculer clair / sombre</button>
         </div>
       </div>

@@ -5709,3 +5709,130 @@ html.dark .prediction-bar { background: var(--paper-soft); }
   font-size: 8.5px;
   color: var(--faint);
 }
+
+/* ============================================================
+   Colonnes redimensionnables et panneaux masquables
+   ============================================================ */
+
+.editor-layout {
+  --side-w: 218px;
+  --toc-w: 232px;
+  position: relative;
+  grid-template-columns: var(--side-w) minmax(0, 1fr) var(--toc-w);
+}
+.editor-layout.no-side { grid-template-columns: minmax(0, 1fr) var(--toc-w); }
+.editor-layout.no-toc { grid-template-columns: var(--side-w) minmax(0, 1fr); }
+.editor-layout.no-side.no-toc { grid-template-columns: minmax(0, 1fr); }
+.editor-layout.no-side #doc-side { display: none; }
+.editor-layout.no-toc #doc-toc { display: none; }
+
+/* Les largeurs effectives (dont l'élargissement du relecteur) sont calculées en JS
+   dans --side-w / --toc-w ; ces règles neutralisent les anciennes grilles fixes. */
+.editor-shell.proof-open .editor-layout { grid-template-columns: var(--side-w) minmax(0, 1fr) var(--toc-w); }
+.editor-shell.proof-open .editor-layout.no-side { grid-template-columns: minmax(0, 1fr) var(--toc-w); }
+.editor-shell.proof-open .editor-layout.no-toc { grid-template-columns: var(--side-w) minmax(0, 1fr); }
+.editor-shell.proof-open .editor-layout.no-side.no-toc { grid-template-columns: minmax(0, 1fr); }
+
+.editor-shell.settings-open .editor-layout:not(.no-side) {
+  grid-template-columns: var(--side-w) minmax(0, 1fr) 344px;
+}
+.editor-shell.settings-open .editor-layout.no-side {
+  grid-template-columns: minmax(0, 1fr) 344px;
+}
+.editor-shell.settings-open #doc-toc { display: none; }
+
+/* Poignées de redimensionnement */
+.col-resizer {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 11px;
+  margin-left: -5px;
+  cursor: col-resize;
+  z-index: 40;
+  touch-action: none;
+  outline: none;
+}
+.col-resizer::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 5px;
+  width: 1px;
+  background: var(--line);
+  opacity: .75;
+  transition: background .15s ease, width .15s ease, opacity .15s ease;
+}
+.col-resizer:hover::after,
+.col-resizer.is-dragging::after,
+.col-resizer:focus-visible::after {
+  left: 4px;
+  width: 3px;
+  background: var(--accent);
+  opacity: 1;
+}
+.col-resizer-side { left: var(--side-w); }
+.col-resizer-toc { right: var(--toc-w); }
+.editor-layout.no-side .col-resizer-side,
+.editor-layout.no-toc .col-resizer-toc,
+.editor-shell.settings-open .col-resizer-toc { display: none; }
+
+body.is-col-resizing,
+body.is-col-resizing * { cursor: col-resize !important; user-select: none !important; }
+body.is-col-resizing .editor-center { pointer-events: none; }
+
+/* Boutons pour réafficher un panneau masqué */
+.panel-reveal {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 22px;
+  height: 58px;
+  padding: 0;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--line);
+  background: var(--paper);
+  color: var(--muted);
+  box-shadow: var(--shadow-pop);
+  cursor: pointer;
+  z-index: 35;
+}
+.panel-reveal:hover { color: var(--ink); background: var(--paper-soft); }
+.panel-reveal svg { width: 14px; height: 14px; }
+.editor-layout.no-side .panel-reveal-side {
+  display: flex;
+  left: 0;
+  border-left: 0;
+  border-radius: 0 9px 9px 0;
+}
+.editor-layout.no-toc .panel-reveal-toc {
+  display: flex;
+  right: 0;
+  border-right: 0;
+  border-radius: 9px 0 0 9px;
+}
+.editor-shell.settings-open .panel-reveal-toc { display: none; }
+
+@media (max-width: 1100px) {
+  .editor-shell.settings-open .editor-layout:not(.no-side) { grid-template-columns: var(--side-w) minmax(0, 1fr) 312px; }
+  .editor-shell.settings-open .editor-layout.no-side { grid-template-columns: minmax(0, 1fr) 312px; }
+}
+
+@media (max-width: 960px) {
+  .editor-layout,
+  .editor-layout.no-side,
+  .editor-layout.no-toc,
+  .editor-layout.no-side.no-toc,
+  .editor-shell.proof-open .editor-layout,
+  .editor-shell.proof-open .editor-layout.no-side,
+  .editor-shell.proof-open .editor-layout.no-toc,
+  .editor-shell.proof-open .editor-layout.no-side.no-toc,
+  .editor-shell.settings-open .editor-layout:not(.no-side),
+  .editor-shell.settings-open .editor-layout.no-side { grid-template-columns: minmax(0, 1fr); }
+  .editor-side, .editor-toc { display: none; }
+  .editor-layout .col-resizer,
+  .editor-layout .panel-reveal { display: none !important; }
+}
