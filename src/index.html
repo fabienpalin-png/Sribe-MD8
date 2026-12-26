@@ -29,6 +29,14 @@
             <span class="dot"></span>
             <span class="label">Prêt</span>
           </span>
+          <button class="icon-btn" id="settings-open-btn" type="button" aria-label="Affichage, police, taille — configuration" title="Affichage, police, taille — Réglages (Ctrl+,)">
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true">
+              <path d="M4 6h12M4 10h12M4 14h12"/>
+              <circle cx="7" cy="6" r="1.6" fill="currentColor"/>
+              <circle cx="13" cy="10" r="1.6" fill="currentColor"/>
+              <circle cx="9" cy="14" r="1.6" fill="currentColor"/>
+            </svg>
+          </button>
           <button class="source-toggle" id="source-toggle-btn" type="button" aria-label="Afficher le code Markdown brut" title="Code Markdown brut (Ctrl+Maj+M)">
             MD
           </button>
@@ -384,7 +392,7 @@
           <svg class="acc-chev" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 4.5 13 10l-5 5.5"/></svg>
         </div>
         <div class="mm-acc-panel hidden" data-acc-panel="writing">
-          <button class="mm-item app-menu-item" data-cmd="settings" type="button">Écriture et apparence…</button>
+          <button class="mm-item app-menu-item" data-cmd="settings" type="button">Configuration : affichage, police, taille… <span class="key">Ctrl ,</span></button>
           <button class="mm-item app-menu-item" data-cmd="backup" type="button">Sauvegarde &amp; export…</button>
           <button class="mm-item app-menu-item" data-cmd="citations" type="button">Citations &amp; sources <span class="key">à venir</span></button>
           <button class="mm-item app-menu-item" data-cmd="palette" type="button">Palette de commandes <span class="key">Ctrl K</span></button>

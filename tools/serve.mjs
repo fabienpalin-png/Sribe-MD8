@@ -23,7 +23,10 @@ http.createServer((req, res) => {
   if (!target.startsWith(root)) { res.writeHead(403); res.end('Interdit'); return; }
   fs.readFile(target, (error, data) => {
     if (error) { res.writeHead(404); res.end('Introuvable'); return; }
-    res.writeHead(200, { 'Content-Type': types[path.extname(target)] || 'application/octet-stream' });
+    res.writeHead(200, {
+      'Content-Type': types[path.extname(target)] || 'application/octet-stream',
+      'Cache-Control': 'no-store, no-cache, must-revalidate'
+    });
     res.end(data);
   });
 }).listen(port, '127.0.0.1', () => {

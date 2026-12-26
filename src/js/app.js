@@ -1551,7 +1551,7 @@ const COMMANDS = [
   { id: 'open-trash', label: 'Corbeille', group: 'Documents', hint: '' },
   { id: 'history', label: 'Historique des versions', group: 'Documents', hint: 'à venir' },
   { id: 'book', label: 'Projet livre', group: 'Documents', hint: 'à venir' },
-  { id: 'settings', label: 'Écriture et apparence…', group: 'Écriture', hint: '' },
+  { id: 'settings', label: 'Configuration : affichage, police, taille…', group: 'Réglages', hint: 'Ctrl ,' },
   { id: 'backup', label: 'Sauvegarde & export…', group: 'Écriture', hint: '' },
   { id: 'citations', label: 'Citations & sources', group: 'Écriture', hint: 'à venir' },
   { id: 'palette', label: 'Palette de commandes', group: 'Écriture', hint: 'Ctrl K' },
@@ -1919,7 +1919,7 @@ function showHelp() {
     '<p><strong>Menu slash :</strong> tapez <code>/</code> dans le texte pour ouvrir la liste des commandes au niveau du curseur (Titre 1/2/3/4, Citation, Liste à puces, Liste numérotée, Séparateur, actions). Continuez à taper pour filtrer, <kbd>↑</kbd><kbd>↓</kbd> pour choisir, <kbd>Entrée</kbd> pour valider, <kbd>Échap</kbd> pour fermer.</p>' +
     '<p><strong>Code Markdown brut :</strong> bouton <code>MD</code> en haut à droite ou <kbd>Ctrl</kbd>+<kbd>Maj</kbd>+<kbd>M</kbd> pour afficher/éditer le Markdown source, puis revenir à l’aperçu (le document reste affiché en encre neutre, sans couleur).</p>' +
     '<p><strong>Raccourcis :</strong><br>' +
-    '<kbd>Ctrl</kbd>+<kbd>K</kbd> palette de commandes · <kbd>Ctrl</kbd>+<kbd>P</kbd> basculer de document · <kbd>Ctrl</kbd>+<kbd>S</kbd> enregistrer · <kbd>Ctrl</kbd>+<kbd>E</kbd> exporter en .md · <kbd>Ctrl</kbd>+<kbd>L</kbd> mode lecture · <kbd>Ctrl</kbd>+<kbd>N</kbd> nouveau document · <kbd>F1</kbd> aide · <kbd>Échap</kbd> fermer.</p>' +
+    '<kbd>Ctrl</kbd>+<kbd>K</kbd> palette de commandes · <kbd>Ctrl</kbd>+<kbd>P</kbd> basculer de document · <kbd>Ctrl</kbd>+<kbd>S</kbd> enregistrer · <kbd>Ctrl</kbd>+<kbd>E</kbd> exporter en .md · <kbd>Ctrl</kbd>+<kbd>L</kbd> mode lecture · <kbd>Ctrl</kbd>+<kbd>N</kbd> nouveau document · <kbd>Ctrl</kbd>+<kbd>,</kbd> réglages (affichage, police, taille) · <kbd>Ctrl</kbd>+<kbd>Maj</kbd>+<kbd>M</kbd> code Markdown brut · <kbd>F1</kbd> aide · <kbd>Échap</kbd> fermer.</p>' +
     '<p><strong>Stockage :</strong> vos documents restent sur cet appareil (SQLite dans l’application, repli localStorage dans le navigateur).</p>' +
     '</div>' +
     '<div class="modal-actions"><button class="btn btn-primary" id="modal-ok-btn" type="button">Fermer</button></div>'
@@ -2072,6 +2072,7 @@ function bindEvents() {
 
   // Menu / palette
   $('menu-btn').addEventListener('click', function (event) { event.stopPropagation(); toggleMenu(); });
+  $('settings-open-btn').addEventListener('click', function () { closeMenu(); showView('settings'); });
   $('palette-open-btn').addEventListener('click', function () { openPalette('commands'); });
   bindMenuAccordions();
   document.addEventListener('click', function (event) {
@@ -2158,6 +2159,7 @@ function bindEvents() {
     const key = String(event.key || '').toLowerCase();
     const mod = event.ctrlKey || event.metaKey;
     if (mod && event.shiftKey && key === 'm') { event.preventDefault(); if (state.view !== 'editor') showView('editor'); setSourceMode(!state.sourceMode); return; }
+    if (mod && key === ',') { event.preventDefault(); if (state.view === 'settings') showView('editor'); else showView('settings'); return; }
     if (mod && key === 'k') { event.preventDefault(); openPalette('commands'); return; }
     if (mod && key === 'p') { event.preventDefault(); openPalette('docs'); return; }
     if (mod && key === 's') { event.preventDefault(); state.dirty = true; saveCurrent(); return; }
