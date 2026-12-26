@@ -1212,6 +1212,60 @@ function handleProofContextMenu(event) {
   else closeProofContextMenu();
 }
 
+function openGenericContextMenu(x, y, target) {
+  const menu = $('proof-context-menu');
+  if (!menu) return;
+  menu.innerHTML =
+    '<div class="pcm-head"><span class="proof-badge">Menu</span></div>' +
+    '<div class="pcm-generic-actions">' +
+      '<button type="button" data-pcm-action="cut">Couper <span>Ctrl X</span></button>' +
+      '<button type="button" data-pcm-action="copy">Copier <span>Ctrl C</span></button>' +
+      '<button type="button" data-pcm-action="paste">Coller <span>Ctrl V</span></button>' +
+      '<button type="button" data-pcm-action="select-all">Tout sélectionner <span>Ctrl A</span></button>' +
+    '</div>';
+  menu.classList.remove('hidden');
+  const margin = 8;
+  const w = menu.offsetWidth || 220;
+  const h = menu.offsetHeight || 160;
+  const left = Math.min(window.innerWidth - w - margin, Math.max(margin, x));
+  const top = Math.min(window.innerHeight - h - margin, Math.max(margin, y));
+  menu.style.left = Math.round(left) + 'px';
+  menu.style.top = Math.round(top) + 'px';
+}
+
+function runContextEditAction(action) {
+  const active = document.activeElement;
+  try {
+    if (action === 'cut') {
+      document.execCommand('cut');
+    } else if (action === 'copy') {
+      document.execCommand('copy');
+    } else if (action === 'paste') {
+      if (navigator.clipboard && typeof navigator.clipboard.readText === 'function') {
+        navigator.clipboard.readText().then(function (text) {
+          if (!text) return;
+          const el = document.activeElement;
+          if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA')) {
+            const start = typeof el.selectionStart === 'number' ? el.selectionStart : 0;
+            const end = typeof el.selectionEnd === 'number' ? el.selectionEnd : start;
+            el.setRangeText(text, start, end, 'end');
+            el.dispatchEvent(new Event('input', { bubbles: true }));
+          } else if (el && el.isContentEditable) {
+            el.focus();
+            document.execCommand('insertText', false, text);
+          }
+        }).catch(function () { /* presse-papiers refuse */ });
+      }
+    } else if (action === 'select-all') {
+      if (active && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA')) {
+        active.select();
+      } else {
+        document.execCommand('selectAll');
+      }
+    }
+  } catch (e) { /* ignore */ }
+}
+
 function scrollToProofMatch(index) {
   state.proofCurrentIndex = index;
   renderProofPanel();
@@ -3020,7 +3074,13 @@ function bindEvents() {
   $('settings-open-btn').addEventListener('click', function () { toggleSettingsDrawer(); });
   $('proofread-btn').addEventListener('click', function () { openProofreadPanel(); });
   $('palette-open-btn').addEventListener('click', function () { openPalette('commands'); });
-  $('editor-surface').addEventListener('contextmenu', handleProofContextMenu);
+  document.addEventListener('contextmenu', function (event) {
+    const menu = $('proof-context-menu');
+    if (menu && menu.contains(event.target)) return;
+    event.preventDefault();
+    if (state.view === 'editor' && !state.sourceMode && openHighlightContextMenuAt(event.clientX, event.clientY)) return;
+    openGenericContextMenu(event.clientX, event.clientY, event.target);
+  });
   const proofContextMenu = $('proof-context-menu');
   if (proofContextMenu) {
     proofContextMenu.addEventListener('mousedown', function (event) { event.preventDefault(); });
@@ -3049,6 +3109,8 @@ function bindEvents() {
       } else if (action === 'clear-stats') {
         clearRepeatHighlight(true);
         if (state.rightPanelTab === 'stats') renderStatsPanel();
+      } else if (action === 'cut' || action === 'copy' || action === 'paste' || action === 'select-all') {
+        runContextEditAction(action);
       }
     });
   }
