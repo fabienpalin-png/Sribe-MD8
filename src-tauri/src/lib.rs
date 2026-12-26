@@ -7,6 +7,8 @@ use std::path::PathBuf;
 use std::sync::Mutex;
 use tauri::{Manager, State};
 
+mod fs_commands;
+
 struct DbState(Mutex<Connection>);
 
 #[derive(Serialize, Deserialize, Clone)]
@@ -248,7 +250,11 @@ pub fn run() {
             md_doc_delete,
             md_doc_pin,
             md_setting_get,
-            md_setting_set
+            md_setting_set,
+            fs_commands::md_file_open_dialog,
+            fs_commands::md_file_save_dialog,
+            fs_commands::md_file_read,
+            fs_commands::md_file_write
         ])
         .run(tauri::generate_context!())
         .expect("erreur au demarrage de ScribeMD 8");

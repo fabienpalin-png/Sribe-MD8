@@ -67,6 +67,8 @@ const state = {
   proofGeneration: 0,
   docDictionary: [],
   docHistory: [],
+  linkedFiles: {},
+  pendingOpenLinked: false,
   contextWord: null,
   prediction: { items: [], index: 0, context: null, suppress: false },
   storageMode: 'localStorage',
@@ -433,10 +435,12 @@ function updateSubline() {
   const words = countWords(blocks);
   const reading = Math.max(1, Math.round(words / 200));
   const when = state.current.updatedAt ? formatRelative(state.current.updatedAt) : 'à l’instant';
+  const linked = state.linkedFiles[state.current.id];
   el.innerHTML = '<span>' + words + ' mot' + (words > 1 ? 's' : '') + '</span>' +
     '<span class="sep"></span><span>' + reading + ' min de lecture</span>' +
     '<span class="sep"></span><span>' + (state.sourceMode ? 'Code Markdown brut' : 'Markdown natif') + '</span>' +
-    '<span class="sep"></span><span>Modifié ' + escapeHtml(when) + '</span>';
+    '<span class="sep"></span><span>Modifié ' + escapeHtml(when) + '</span>' +
+    (linked ? '<span class="sep"></span><span class="linked-file" title="Document lié à un fichier sur le disque">Fichier : ' + escapeHtml(linked.name) + '</span>' : '');
 }
 
 function updateToc() {
@@ -2745,6 +2749,165 @@ function safeFileName(value) {
   return String(value || 'document').replace(/[\\/:*?"<>|]+/g, '-').replace(/\s+/g, ' ').trim().slice(0, 80) || 'document';
 }
 
+function isTauriApp() {
+  try {
+    return Boolean(window.__TAURI__ && window.__TAURI__.core && typeof window.__TAURI__.core.invoke === 'function');
+  } catch (e) {
+    return false;
+  }
+}
+
+function tauriInvoke(command, args) {
+  return window.__TAURI__.core.invoke(command, args || {});
+}
+
+function basenamePath(path) {
+  const clean = String(path || '').replace(/\\/g, '/');
+  const idx = clean.lastIndexOf('/');
+  return idx >= 0 ? clean.slice(idx + 1) : clean;
+}
+
+function splitTitleFromFile(text, fallbackTitle) {
+  const normalized = String(text || '').normalize('NFC').replace(/\r\n?/g, '\n');
+  const match = normalized.match(/^#\s+(.+)\n?/);
+  if (match && normalized.indexOf('# ') === 0) {
+    return {
+      title: match[1].trim() || fallbackTitle,
+      markdown: normalized.slice(match[0].length).replace(/^\n+/, '').replace(/\s+$/, '')
+    };
+  }
+  return { title: fallbackTitle, markdown: normalized.replace(/\s+$/, '') };
+}
+
+function composeFileContent(title, markdown) {
+  return '# ' + (title || 'Sans titre') + '\n\n' + String(markdown || '').replace(/\s+$/, '') + '\n';
+}
+
+function currentDocTitle() {
+  return ($('doc-title').textContent || '').replace(/\s+/g, ' ').trim() || (state.current && state.current.title) || 'Sans titre';
+}
+
+async function createDocFromOpenedFile(text, fileName, linked) {
+  const fallbackTitle = String(fileName || 'Document').replace(/\.(md|markdown|txt)$/i, '') || 'Document';
+  const parsed = splitTitleFromFile(text, fallbackTitle);
+  await flushSave();
+  const doc = await createDocRecord(parsed.title, parsed.markdown);
+  if (linked) state.linkedFiles[doc.id] = linked;
+  await openDoc(doc.id, { skipSave: true, focus: true });
+  updateSubline();
+}
+
+async function openLinkedFile() {
+  if (!state.current) return;
+  await flushSave();
+  try {
+    if (isTauriApp()) {
+      const path = await tauriInvoke('md_file_open_dialog');
+      if (!path) return;
+      const text = await tauriInvoke('md_file_read', { path: path });
+      if (String(text || '').length > 5 * 1024 * 1024) {
+        await infoDialog('Fichier trop volumineux', 'La taille maximale est de 5 Mo.');
+        return;
+      }
+      const name = basenamePath(path);
+      await createDocFromOpenedFile(text, name, { kind: 'native', path: path, name: name });
+      return;
+    }
+    if (typeof window.showOpenFilePicker === 'function') {
+      const handles = await window.showOpenFilePicker({
+        multiple: false,
+        types: [{ description: 'Markdown', accept: { 'text/markdown': ['.md', '.markdown'], 'text/plain': ['.txt'] } }]
+      });
+      if (!handles || !handles.length) return;
+      const handle = handles[0];
+      const file = await handle.getFile();
+      if (file.size > 5 * 1024 * 1024) {
+        await infoDialog('Fichier trop volumineux', 'La taille maximale est de 5 Mo.');
+        return;
+      }
+      const text = await file.text();
+      const name = handle.name || file.name || 'document.md';
+      await createDocFromOpenedFile(text, name, { kind: 'web', handle: handle, name: name });
+      return;
+    }
+    state.pendingOpenLinked = true;
+    $('import-md-input').click();
+  } catch (error) {
+    if (error && error.name === 'AbortError') return;
+    await infoDialog('Ouverture impossible', String(error && error.message ? error.message : error));
+  }
+}
+
+async function saveFileAs() {
+  if (!state.current) return;
+  await flushSave();
+  const title = currentDocTitle();
+  const content = composeFileContent(title, currentMarkdown());
+  const suggested = safeFileName(title) + '.md';
+  try {
+    if (isTauriApp()) {
+      const path = await tauriInvoke('md_file_save_dialog', { suggested: suggested });
+      if (!path) return;
+      await tauriInvoke('md_file_write', { path: path, content: content });
+      state.linkedFiles[state.current.id] = { kind: 'native', path: path, name: basenamePath(path) };
+      updateSubline();
+      setSaveLabel('Fichier enregistré · ' + formatTime(Date.now()), 'idle');
+      return;
+    }
+    if (typeof window.showSaveFilePicker === 'function') {
+      const handle = await window.showSaveFilePicker({
+        suggestedName: suggested,
+        types: [{ description: 'Markdown', accept: { 'text/markdown': ['.md'] } }]
+      });
+      const writable = await handle.createWritable();
+      await writable.write(content);
+      await writable.close();
+      state.linkedFiles[state.current.id] = { kind: 'web', handle: handle, name: handle.name || suggested };
+      updateSubline();
+      setSaveLabel('Fichier enregistré · ' + formatTime(Date.now()), 'idle');
+      return;
+    }
+    downloadText(suggested, content, 'text/markdown;charset=utf-8');
+    state.linkedFiles[state.current.id] = { kind: 'web', handle: null, name: suggested };
+    updateSubline();
+  } catch (error) {
+    if (error && error.name === 'AbortError') return;
+    await infoDialog('Enregistrement impossible', String(error && error.message ? error.message : error));
+  }
+}
+
+async function saveLinkedFile() {
+  if (!state.current) return;
+  await flushSave();
+  const linked = state.linkedFiles[state.current.id];
+  if (!linked) { await saveFileAs(); return; }
+  const title = currentDocTitle();
+  const content = composeFileContent(title, currentMarkdown());
+  try {
+    if (linked.kind === 'native' && linked.path) {
+      await tauriInvoke('md_file_write', { path: linked.path, content: content });
+    } else if (linked.kind === 'web' && linked.handle) {
+      const writable = await linked.handle.createWritable();
+      await writable.write(content);
+      await writable.close();
+    } else {
+      downloadText(linked.name || (safeFileName(title) + '.md'), content, 'text/markdown;charset=utf-8');
+    }
+    setSaveLabel('Fichier enregistré · ' + formatTime(Date.now()), 'idle');
+    updateSubline();
+  } catch (error) {
+    await infoDialog('Enregistrement impossible', String(error && error.message ? error.message : error));
+  }
+}
+
+function saveManual() {
+  state.dirty = true;
+  saveCurrent().then(function () {
+    const id = state.current && state.current.id;
+    if (id && state.linkedFiles[id]) saveLinkedFile();
+  });
+}
+
 async function exportMarkdown() {
   await flushSave();
   if (!state.current) return;
@@ -2884,7 +3047,10 @@ function bindMenuAccordions() {
 const COMMANDS = [
   { id: 'new-doc', label: 'Nouveau document', group: 'Fichier', hint: 'Ctrl N' },
   { id: 'open-library', label: 'Bibliothèque — mes documents', group: 'Fichier', hint: 'Ctrl P' },
-  { id: 'import-md', label: 'Ouvrir un fichier .md…', group: 'Fichier', hint: '' },
+  { id: 'open-file', label: 'Ouvrir un fichier .md…', group: 'Fichier', hint: '' },
+  { id: 'save-file', label: 'Enregistrer dans un fichier disque', group: 'Fichier', hint: '' },
+  { id: 'save-file-as', label: 'Enregistrer sous…', group: 'Fichier', hint: '' },
+  { id: 'import-md', label: 'Importer un fichier .md (copie)', group: 'Fichier', hint: '' },
   { id: 'save', label: 'Enregistrer', group: 'Fichier', hint: 'Ctrl S' },
   { id: 'export-md', label: 'Exporter en Markdown (.md)', group: 'Fichier', hint: 'Ctrl E' },
   { id: 'export-all', label: 'Exporter toutes les données', group: 'Fichier', hint: '' },
@@ -2982,8 +3148,11 @@ function runCommand(id) {
     case 'new-doc': newDocument(); break;
     case 'open-library': showLibrary(false); break;
     case 'open-trash': showLibrary(true); break;
+    case 'open-file': openLinkedFile(); break;
+    case 'save-file': saveLinkedFile(); break;
+    case 'save-file-as': saveFileAs(); break;
     case 'import-md': $('import-md-input').click(); break;
-    case 'save': state.dirty = true; saveCurrent(); break;
+    case 'save': saveManual(); break;
     case 'export-md': exportMarkdown(); break;
     case 'export-all': exportAllData(); break;
     case 'undo': execEditorCommand('undo'); break;
@@ -3666,7 +3835,7 @@ function bindEvents() {
   $('nav-all-docs').addEventListener('click', function (event) { event.preventDefault(); state.trashView = false; renderLibrary(); });
   $('nav-trash').addEventListener('click', function (event) { event.preventDefault(); state.trashView = true; renderLibrary(); });
   $('library-new-doc-btn').addEventListener('click', newDocument);
-  $('import-md-btn').addEventListener('click', function () { $('import-md-input').click(); });
+  $('import-md-btn').addEventListener('click', function () { openLinkedFile(); });
   $('library-back-editor').addEventListener('click', function (event) { event.preventDefault(); showView('editor'); });
   $('library-settings-link').addEventListener('click', function (event) { event.preventDefault(); openSettingsDrawer(); });
   $('library-help-link').addEventListener('click', function (event) { event.preventDefault(); showHelp(); });
@@ -3674,8 +3843,16 @@ function bindEvents() {
   // Import / export fichiers
   $('import-md-input').addEventListener('change', async function (event) {
     const file = event.target.files && event.target.files[0];
+    const openLinked = state.pendingOpenLinked;
+    state.pendingOpenLinked = false;
     event.target.value = '';
-    if (file) await importMarkdownFile(file);
+    if (!file) return;
+    if (openLinked) {
+      const text = await file.text();
+      await createDocFromOpenedFile(text, file.name, { kind: 'web', handle: null, name: file.name });
+    } else {
+      await importMarkdownFile(file);
+    }
   });
   $('export-all-btn').addEventListener('click', exportAllData);
   $('import-data-btn').addEventListener('click', function () { $('import-data-input').click(); });
@@ -3763,7 +3940,7 @@ function bindEvents() {
     }
     if (mod && key === 'k') { event.preventDefault(); openPalette('commands'); return; }
     if (mod && key === 'p') { event.preventDefault(); openPalette('docs'); return; }
-    if (mod && key === 's') { event.preventDefault(); state.dirty = true; saveCurrent(); return; }
+    if (mod && key === 's') { event.preventDefault(); saveManual(); return; }
     if (mod && key === 'e') { event.preventDefault(); exportMarkdown(); return; }
     if (mod && key === 'n') { event.preventDefault(); newDocument(); return; }
     if (mod && key === 'l') { event.preventDefault(); if (state.view === 'reading') exitReading(); else openReading(); return; }
