@@ -1587,6 +1587,10 @@ function openGenericContextMenu(x, y, target) {
   menu.innerHTML =
     '<div class="pcm-head"><span class="proof-badge">Menu</span></div>' +
     (wordInfo ? '<p class="pcm-word">' + escapeHtml(wordInfo.word) + '</p>' + wordStatsHtml(wordInfo.word) : '') +
+    (selectedText ? '<div class="pcm-format-row">' +
+      '<button type="button" data-pcm-action="fmt-bold"><strong>G</strong> Gras</button>' +
+      '<button type="button" data-pcm-action="fmt-italic"><em>I</em> Italique</button>' +
+    '</div>' : '') +
     (selectedText ? '<div class="pcm-comment-row"><button type="button" class="pcm-suggestion soft" data-pcm-action="add-comment">Commenter la sélection</button></div>' : '') +
     (wordInfo ? synonymsBlockFor(wordInfo.word) : '') +
     '<div class="pcm-generic-actions">' +
@@ -1604,6 +1608,23 @@ function openGenericContextMenu(x, y, target) {
   menu.style.left = Math.round(left) + 'px';
   menu.style.top = Math.round(top) + 'px';
   if (wordInfo) hydrateSynonymBlock();
+}
+
+function applySelectionFormat(command) {
+  const surface = $('editor-surface');
+  if (!surface) return;
+  let sel = null;
+  try { sel = window.getSelection(); } catch (e) { sel = null; }
+  if (!sel || !sel.rangeCount || sel.isCollapsed) return;
+  if (!surface.contains(sel.anchorNode) && !surface.contains(sel.focusNode)) return;
+  try {
+    surface.focus();
+    document.execCommand(command, false, null);
+  } catch (e) { return; }
+  updateToc();
+  updateSubline();
+  markDirty();
+  invalidateProof();
 }
 
 function runContextEditAction(action) {
@@ -2424,6 +2445,8 @@ const SLASH_ITEMS = [
   { id: 'li', label: 'Liste à puces', icon: '•', hint: '- * +', group: 'Bloc', blockType: 'li' },
   { id: 'oli', label: 'Liste numérotée', icon: '1.', hint: '1. ', group: 'Bloc', blockType: 'oli' },
   { id: 'hr', label: 'Séparateur', icon: '—', hint: '---', group: 'Bloc', blockType: 'hr' },
+  { id: 'bold', label: 'Gras', icon: 'G', hint: '**', group: 'Mise en forme', inlineType: 'bold' },
+  { id: 'italic', label: 'Italique', icon: 'I', hint: '*', group: 'Mise en forme', inlineType: 'italic' },
   { id: 'new-doc', label: 'Nouveau document', icon: '+', hint: 'Ctrl N', group: 'Action', command: 'new-doc' },
   { id: 'open-library', label: 'Bibliothèque', icon: '▤', hint: 'Ctrl P', group: 'Action', command: 'open-library' },
   { id: 'find-replace', label: 'Rechercher et remplacer', icon: '⌕', hint: 'Ctrl H', group: 'Action', command: 'find-replace' },
@@ -2435,8 +2458,18 @@ const SLASH_ITEMS = [
 function slashItemsFor(query) {
   const q = normalizeText(query || '');
   if (!q) return SLASH_ITEMS.slice();
-  return SLASH_ITEMS.filter(function (item) {
+  const matches = SLASH_ITEMS.filter(function (item) {
     return normalizeText(item.label + ' ' + item.group + ' ' + item.id).indexOf(q) !== -1;
+  });
+  // Priorite aux commandes dont le libelle commence par la saisie
+  // (ex. "/ita" -> Italique avant Citation).
+  return matches.slice().sort(function (a, b) {
+    const aLabel = normalizeText(a.label);
+    const bLabel = normalizeText(b.label);
+    const aStarts = aLabel.indexOf(q) === 0 ? 0 : 1;
+    const bStarts = bLabel.indexOf(q) === 0 ? 0 : 1;
+    if (aStarts !== bStarts) return aStarts - bStarts;
+    return 0;
   });
 }
 
@@ -2594,6 +2627,37 @@ function applySlashBlockType(block, type) {
   updateSubline();
 }
 
+function applySlashInlineFormat(block, kind) {
+  if (!block) return;
+  const tag = kind === 'italic' ? 'em' : 'strong';
+  const hasText = (block.textContent || '').trim().length > 0;
+  if (hasText) {
+    if (block.children.length === 1 && block.firstElementChild && block.firstElementChild.tagName.toLowerCase() === tag) {
+      // Deja formate : retirer la mise en forme.
+      block.innerHTML = block.firstElementChild.innerHTML;
+    } else {
+      block.innerHTML = '<' + tag + '>' + block.innerHTML + '</' + tag + '>';
+    }
+    setCaret(block, 'end');
+  } else {
+    const placeholder = kind === 'italic' ? 'texte en italique' : 'texte en gras';
+    block.innerHTML = '<' + tag + '>' + placeholder + '</' + tag + '>';
+    block.focus();
+    const el = block.firstChild;
+    if (el) {
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      const sel = window.getSelection();
+      sel.removeAllRanges();
+      sel.addRange(range);
+    }
+  }
+  updateToc();
+  markDirty();
+  updateSubline();
+  invalidateProof();
+}
+
 function executeSlashItem(index) {
   const item = state.slashItems[index];
   if (!item) return;
@@ -2604,6 +2668,10 @@ function executeSlashItem(index) {
     stripSlashQuery(block, query);
     if (item.blockType) {
       applySlashBlockType(block, item.blockType);
+      return;
+    }
+    if (item.inlineType) {
+      applySlashInlineFormat(block, item.inlineType);
       return;
     }
     markDirty();
@@ -3835,7 +3903,8 @@ function showHelp() {
     '<h2>Aide et raccourcis</h2>' +
     '<div class="modal-help">' +
     '<p><strong>Markdown vivant :</strong> tapez <code># </code>, <code>## </code>, <code>&gt; </code>, <code>- </code> puis espace pour transformer le bloc ; <code>---</code> puis Entrée pour un séparateur ; <code>**gras**</code>, <code>*italique*</code>, <code>`code`</code> se forment pendant la frappe.</p>' +
-    '<p><strong>Menu slash :</strong> tapez <code>/</code> dans le texte pour ouvrir la liste des commandes au niveau du curseur (Titre 1/2/3/4, Citation, Liste à puces, Liste numérotée, Séparateur, actions). Continuez à taper pour filtrer, <kbd>↑</kbd><kbd>↓</kbd> pour choisir, <kbd>Entrée</kbd> pour valider, <kbd>Échap</kbd> pour fermer.</p>' +
+    '<p><strong>Menu slash :</strong> tapez <code>/</code> dans le texte pour ouvrir la liste des commandes au niveau du curseur (Titre 1/2/3/4, Citation, Liste à puces, Liste numérotée, Séparateur, Gras, Italique, actions). Continuez à taper pour filtrer, <kbd>↑</kbd><kbd>↓</kbd> pour choisir, <kbd>Entrée</kbd> pour valider, <kbd>Échap</kbd> pour fermer.</p>' +
+    '<p><strong>Clic droit sur une sélection :</strong> Gras, Italique, Commenter la sélection, Couper / Copier / Coller / Tout sélectionner.</p>' +
     '<p><strong>Prédiction de mots :</strong> <kbd>Espace</kbd> valide la proposition sélectionnée, <kbd>↑</kbd>/<kbd>↓</kbd> change de proposition, <kbd>Tab</kbd> ignore la proposition sans modifier le texte, <kbd>Échap</kbd> masque la barre.</p>' +
     '<p><strong>Code Markdown brut :</strong> bouton <code>MD</code> en haut à droite ou <kbd>Ctrl</kbd>+<kbd>Maj</kbd>+<kbd>M</kbd> pour afficher/éditer le Markdown source, puis revenir à l’aperçu (le document reste affiché en encre neutre, sans couleur).</p>' +
     '<p><strong>Relecteur :</strong> bouton ✓ en haut à droite, <kbd>Ctrl</kbd>+<kbd>R</kbd> ou onglet « Relecteur » du panneau de droite. Correcteur local Grammalecte hors ligne : fautes surlignées par couleur (orthographe rouge, grammaire ambre, répétitions bleu), suggestions cliquables, remplacer / ignorer / tout corriger. <strong>Clic droit sur un mot surligné</strong> : propositions à valider directement sur le mot.</p>' +
@@ -4055,6 +4124,8 @@ function bindEvents() {
         replaceContextWord(btn.getAttribute('data-pcm-word'));
       } else if (action === 'add-comment') {
         openNewCommentDialog(state.currentCommentTarget || '');
+      } else if (action === 'fmt-bold' || action === 'fmt-italic') {
+        applySelectionFormat(action === 'fmt-bold' ? 'bold' : 'italic');
       }
     });
   }

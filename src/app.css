@@ -5575,6 +5575,25 @@ html.dark .comment-card { background: rgba(255, 255, 255, .03); }
 }
 .pcm-comment-row { display: flex; margin: 0 0 7px; }
 .pcm-comment-row .pcm-suggestion { width: 100%; }
+.pcm-format-row { display: flex; gap: 5px; margin: 0 0 7px; }
+.pcm-format-row button {
+  flex: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 5px 8px;
+  border-radius: 7px;
+  border: 1px solid var(--line);
+  background: rgba(255, 252, 246, .6);
+  font-family: var(--sans);
+  font-size: 11px;
+  color: var(--ink-soft);
+  cursor: pointer;
+}
+.pcm-format-row button:hover { background: var(--paper-soft); color: var(--ink); }
+.pcm-format-row strong { font-family: var(--serif); }
+.pcm-format-row em { font-family: var(--serif); }
 
 ::highlight(md-comment) {
   background-color: rgba(196, 164, 84, .28);
