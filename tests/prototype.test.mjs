@@ -5,7 +5,7 @@ import {
   blocksToMarkdown, blocksToHtml, tocFromBlocks, countWords
 } from '../src/js/markdown.js';
 import { computeStatistics, normalizeMarkdownToText, tokenizeWords, splitSentences } from '../src/js/stats.js';
-import { predictCompletions, predictNextWords, currentWordContext, applyCase, isAgreeingCandidate, setDictionary, isDictionaryLoaded, getDictionarySize } from '../src/js/prediction.js';
+import { predictCompletions, predictNextWords, currentWordContext, applyCase, isAgreeingCandidate, setDictionary, isDictionaryLoaded, getDictionarySize, isDictionaryWord } from '../src/js/prediction.js';
 
 let failures = 0;
 let total = 0;
@@ -122,6 +122,7 @@ check('prediction dictionary word', predictCompletions('écr', 3).some(w => w.to
 check('prediction case', predictCompletions('Att', 1)[0].startsWith('Att') && applyCase('ATT', 'attention') === 'ATTENTION');
 check('prediction no learned words', predictCompletions('zzzz', 3).length === 0);
 check('prediction doc dictionary word', predictCompletions('zor', 3, ['Zorglub'])[0] === 'zorglub');
+check('prediction dictionary word check', isDictionaryWord('le') === true && isDictionaryWord('bonjou') === false && isDictionaryWord('') === false);
 check('prediction next fallback', predictNextWords('le', 3).includes('monde'));
 check('prediction next empty', predictNextWords('', 3).length === 0);
 check('prediction agreement', isAgreeingCandidate('une', 'page') === true && isAgreeingCandidate('une', 'monde') === false && isAgreeingCandidate('le', 'monde') === true && isAgreeingCandidate('le', 'page') === false);

@@ -7,7 +7,7 @@ import {
 } from './markdown.js';
 import { storage, newId } from './storage.js';
 import { computeStatistics, formatDecimal, escapeRegExp } from './stats.js';
-import { predictCompletions, predictNextWords, currentWordContext, setDictionary, isDictionaryLoaded } from './prediction.js';
+import { predictCompletions, predictNextWords, currentWordContext, setDictionary, isDictionaryLoaded, isDictionaryWord } from './prediction.js';
 
 const $ = function (id) { return document.getElementById(id); };
 
@@ -1222,7 +1222,7 @@ function renderPredictionBar() {
     state.prediction.items.map(function (word, index) {
       return '<button type="button" class="prediction-item' + (index === state.prediction.index ? ' is-selected' : '') + '" data-prediction-index="' + index + '" role="option" aria-selected="' + (index === state.prediction.index ? 'true' : 'false') + '">' + escapeHtml(word) + '</button>';
     }).join('') +
-    '<span class="prediction-key">Tab</span>';
+    '<span class="prediction-key">Tab / Espace</span>';
   bar.classList.remove('hidden');
 }
 
@@ -1306,7 +1306,7 @@ function updatePredictionBar() {
   positionPredictionBar(range);
 }
 
-function acceptPrediction(index) {
+function acceptPrediction(index, addSpace) {
   const items = state.prediction.items;
   const ctx = state.prediction.context;
   const chosen = items[typeof index === 'number' ? index : state.prediction.index];
@@ -1314,8 +1314,8 @@ function acceptPrediction(index) {
   let toInsert = '';
   if (ctx.kind === 'completion') {
     if (chosen.toLocaleLowerCase('fr-FR').indexOf(ctx.prefix.toLocaleLowerCase('fr-FR')) !== 0) return;
-    toInsert = chosen.slice(ctx.prefix.length);
-    if (!toInsert) { hidePredictionBar(); return; }
+    toInsert = chosen.slice(ctx.prefix.length) + (addSpace ? ' ' : '');
+    if (!toInsert || toInsert === ' ') { hidePredictionBar(); return; }
   } else if (ctx.kind === 'next') {
     toInsert = chosen + ' ';
   } else {
@@ -1541,8 +1541,20 @@ function handleEditorKeydown(event) {
   if (state.prediction.items.length && !state.slashOpen) {
     if (event.key === 'Tab') {
       event.preventDefault();
-      acceptPrediction(state.prediction.index);
+      acceptPrediction(state.prediction.index, false);
       return;
+    }
+    if (event.key === ' ' && !event.shiftKey && !event.ctrlKey && !event.metaKey && !event.altKey) {
+      const ctx = state.prediction.context;
+      // Espace valide le mot incomplet ou inconnu (autocorrection) ; si le mot
+      // tape est deja un mot valide du dictionnaire, l'espace reste un espace normal.
+      if (ctx && ctx.kind === 'completion' && !isDictionaryWord(ctx.prefix)) {
+        event.preventDefault();
+        acceptPrediction(state.prediction.index, true);
+        return;
+      }
+      hidePredictionBar();
+      // laisser l'espace normal s'inserer
     }
     if (event.key === 'ArrowDown') {
       event.preventDefault();

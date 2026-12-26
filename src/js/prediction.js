@@ -161,6 +161,12 @@ export function getDictionarySize() {
   return DICTIONARY.length;
 }
 
+export function isDictionaryWord(word) {
+  const lower = String(word || '').trim().toLocaleLowerCase('fr-FR');
+  if (!lower) return false;
+  return DICTIONARY_SET.has(lower);
+}
+
 export function predictCompletions(prefix, limit, extraWords) {
   const max = limit || 3;
   const rawPrefix = String(prefix || '');
