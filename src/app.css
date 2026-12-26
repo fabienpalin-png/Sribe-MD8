@@ -4225,6 +4225,25 @@ button.editor-back { background: transparent; border: 0; cursor: pointer; font: 
   max-height: calc(100vh - 76px);
   overflow-y: auto;
 }
+.menu-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 10px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: rgba(255, 252, 246, .55);
+  color: var(--ink-soft);
+  font-family: var(--sans);
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.menu-trigger:hover { background: #fffdf8; border-color: #cbbfae; }
+.menu-trigger svg { width: 16px; height: 16px; }
+.mm-item.is-soon { color: var(--faint); }
+.mm-item.is-soon .key { font-style: italic; }
 .mm-acc-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .mm-acc-head .acc-chev { margin-left: 0; }
 .mm-acc-head .mm-acc-count { margin-left: auto; }

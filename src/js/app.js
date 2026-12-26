@@ -961,16 +961,28 @@ function bindMenuAccordions() {
 }
 
 const COMMANDS = [
-  { id: 'new-doc', label: 'Nouveau document', group: 'Actions', hint: 'Ctrl N' },
-  { id: 'open-library', label: 'Ouvrir la bibliothèque', group: 'Actions', hint: 'Ctrl P' },
-  { id: 'import-md', label: 'Ouvrir un fichier .md…', group: 'Actions', hint: '' },
-  { id: 'save', label: 'Enregistrer', group: 'Actions', hint: 'Ctrl S' },
-  { id: 'export-md', label: 'Exporter en Markdown (.md)', group: 'Actions', hint: 'Ctrl E' },
-  { id: 'export-all', label: 'Exporter toutes les données', group: 'Actions', hint: '' },
+  { id: 'new-doc', label: 'Nouveau document', group: 'Fichier', hint: 'Ctrl N' },
+  { id: 'open-library', label: 'Bibliothèque — mes documents', group: 'Fichier', hint: 'Ctrl P' },
+  { id: 'import-md', label: 'Ouvrir un fichier .md…', group: 'Fichier', hint: '' },
+  { id: 'save', label: 'Enregistrer', group: 'Fichier', hint: 'Ctrl S' },
+  { id: 'export-md', label: 'Exporter en Markdown (.md)', group: 'Fichier', hint: 'Ctrl E' },
+  { id: 'export-all', label: 'Exporter toutes les données', group: 'Fichier', hint: '' },
+  { id: 'undo', label: 'Annuler', group: 'Édition', hint: 'Ctrl Z' },
+  { id: 'redo', label: 'Rétablir', group: 'Édition', hint: 'Ctrl Y' },
+  { id: 'find-replace', label: 'Rechercher et remplacer…', group: 'Édition', hint: 'Ctrl H' },
+  { id: 'stats', label: 'Statistiques du document', group: 'Édition', hint: '' },
+  { id: 'relecteur', label: 'Relecteur', group: 'Édition', hint: 'à venir' },
   { id: 'reading', label: 'Mode lecture', group: 'Affichage', hint: 'Ctrl L' },
+  { id: 'fullscreen', label: 'Plein écran', group: 'Affichage', hint: 'F11' },
   { id: 'toggle-panels', label: 'Afficher / masquer les panneaux', group: 'Affichage', hint: '' },
   { id: 'theme', label: 'Basculer clair / sombre', group: 'Affichage', hint: '' },
-  { id: 'settings', label: 'Écriture et apparence…', group: 'Réglages', hint: '' },
+  { id: 'open-trash', label: 'Corbeille', group: 'Documents', hint: '' },
+  { id: 'history', label: 'Historique des versions', group: 'Documents', hint: 'à venir' },
+  { id: 'book', label: 'Projet livre', group: 'Documents', hint: 'à venir' },
+  { id: 'settings', label: 'Écriture et apparence…', group: 'Écriture', hint: '' },
+  { id: 'backup', label: 'Sauvegarde & export…', group: 'Écriture', hint: '' },
+  { id: 'citations', label: 'Citations & sources', group: 'Écriture', hint: 'à venir' },
+  { id: 'palette', label: 'Palette de commandes', group: 'Écriture', hint: 'Ctrl K' },
   { id: 'help', label: 'Aide et raccourcis', group: 'Aide', hint: 'F1' },
   { id: 'about', label: 'À propos', group: 'Aide', hint: '' }
 ];
@@ -1044,18 +1056,142 @@ function runCommand(id) {
   switch (id) {
     case 'new-doc': newDocument(); break;
     case 'open-library': showLibrary(false); break;
+    case 'open-trash': showLibrary(true); break;
     case 'import-md': $('import-md-input').click(); break;
     case 'save': state.dirty = true; saveCurrent(); break;
     case 'export-md': exportMarkdown(); break;
     case 'export-all': exportAllData(); break;
+    case 'undo': execEditorCommand('undo'); break;
+    case 'redo': execEditorCommand('redo'); break;
+    case 'find-replace': openFindReplace(); break;
+    case 'stats': openStats(); break;
+    case 'relecteur': notYet('Le relecteur local (Grammalecte)'); break;
+    case 'citations': notYet('Les citations et sources'); break;
+    case 'history': notYet('L’historique des versions'); break;
+    case 'book': notYet('Le projet livre et les chapitres'); break;
     case 'reading': openReading(); break;
+    case 'fullscreen': toggleFullscreen(); break;
     case 'toggle-panels': togglePanels(); break;
     case 'theme': toggleTheme(); break;
     case 'settings': showView('settings'); break;
+    case 'backup': showBackupSettings(); break;
     case 'help': showHelp(); break;
     case 'about': showAbout(); break;
     case 'palette': openPalette('commands'); break;
+    case 'quit': window.close(); break;
   }
+}
+
+function execEditorCommand(command) {
+  const surface = $('editor-surface');
+  if (surface && document.activeElement !== surface && document.activeElement !== $('doc-title')) {
+    surface.focus();
+  }
+  try { document.execCommand(command, false, null); } catch (e) { /* non supporte */ }
+  markDirty();
+}
+
+function toggleFullscreen() {
+  try {
+    if (document.fullscreenElement) document.exitFullscreen();
+    else document.documentElement.requestFullscreen();
+  } catch (e) { /* plein ecran indisponible */ }
+}
+
+function showBackupSettings() {
+  showView('settings');
+  setTimeout(function () {
+    const card = $('storage-card');
+    if (card) card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }, 40);
+}
+
+function notYet(feature) {
+  infoDialog('Bientôt disponible', feature + ' fait partie de la maquette validée et sera branché dans une prochaine étape du prototype.');
+}
+
+function openFindReplace() {
+  const card = showModal(
+    '<h2>Rechercher et remplacer</h2>' +
+    '<p>Dans le document en cours. Le remplacement agit sur le texte Markdown des blocs.</p>' +
+    '<input class="modal-input" id="fr-find" type="text" placeholder="Rechercher…" autocomplete="off">' +
+    '<input class="modal-input" id="fr-replace" type="text" placeholder="Remplacer par…" autocomplete="off">' +
+    '<p id="fr-result" style="min-height:1.4em"></p>' +
+    '<div class="modal-actions">' +
+    '<button class="btn btn-ghost" id="fr-count-btn" type="button">Compter</button>' +
+    '<button class="btn btn-accent" id="fr-all-btn" type="button">Tout remplacer</button>' +
+    '<button class="btn btn-ghost" id="fr-close-btn" type="button">Fermer</button></div>'
+  );
+  const findInput = card.querySelector('#fr-find');
+  const replaceInput = card.querySelector('#fr-replace');
+  const result = card.querySelector('#fr-result');
+  function countOccurrences(needle) {
+    if (!needle) return 0;
+    const blocks = readBlocksFromDom();
+    let total = 0;
+    blocks.forEach(function (b) {
+      if (!b || !b.text) return;
+      total += b.text.split(needle).length - 1;
+    });
+    return total;
+  }
+  function finish() { hideModal(); }
+  card.querySelector('#fr-count-btn').addEventListener('click', function () {
+    const needle = findInput.value;
+    result.textContent = !needle ? 'Indiquez un texte à rechercher.' : (countOccurrences(needle) + ' occurrence(s) trouvée(s).');
+  });
+  card.querySelector('#fr-all-btn').addEventListener('click', function () {
+    const needle = findInput.value;
+    if (!needle) { result.textContent = 'Indiquez un texte à rechercher.'; return; }
+    const replacement = replaceInput.value;
+    const blocks = readBlocksFromDom();
+    let edited = 0;
+    blocks.forEach(function (b) {
+      if (!b || !b.text) return;
+      const pieces = b.text.split(needle);
+      if (pieces.length > 1) {
+        edited += pieces.length - 1;
+        b.text = pieces.join(replacement);
+      }
+    });
+    if (edited > 0) {
+      renderBlocksIntoEditor(blocks);
+      markDirty();
+      updateSubline();
+      result.textContent = edited + ' remplacement(s) effectué(s).';
+    } else {
+      result.textContent = 'Aucune occurrence à remplacer.';
+    }
+  });
+  card.querySelector('#fr-close-btn').addEventListener('click', finish);
+  findInput.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') finish();
+    if (e.key === 'Enter') card.querySelector('#fr-all-btn').click();
+  });
+  replaceInput.addEventListener('keydown', function (e) { if (e.key === 'Escape') finish(); });
+  $('modal-overlay').onclick = function (e) { if (e.target === $('modal-overlay')) finish(); };
+  setTimeout(function () { findInput.focus(); }, 20);
+}
+
+function openStats() {
+  const blocks = readBlocksFromDom();
+  const words = countWords(blocks);
+  const chars = blocks.map(function (b) { return b && b.text ? b.text : ''; }).join(' ').replace(/[#>*`_\-\[\]()!]/g, ' ').replace(/\s+/g, ' ').trim().length;
+  const paragraphs = blocks.filter(function (b) { return b && b.type === 'p' && (b.text || '').trim(); }).length;
+  const headings = blocks.filter(function (b) { return b && (b.type === 'h1' || b.type === 'h2' || b.type === 'h3'); }).length;
+  const quotes = blocks.filter(function (b) { return b && b.type === 'quote'; }).length;
+  const readingMinutes = Math.max(1, Math.round(words / 200));
+  const card = showModal(
+    '<h2>Statistiques du document</h2>' +
+    '<p>« ' + escapeHtml(state.current ? state.current.title : 'Sans titre') + ' » — calculées en direct, sans réseau.</p>' +
+    '<div class="modal-help">' +
+    '<p><strong>' + words + '</strong> mots · <strong>' + chars + '</strong> caractères · <strong>' + paragraphs + '</strong> paragraphes<br>' +
+    '<strong>' + headings + '</strong> titres · <strong>' + quotes + '</strong> citations · lecture ≈ <strong>' + readingMinutes + ' min</strong></p>' +
+    '</div>' +
+    '<div class="modal-actions"><button class="btn btn-primary" id="modal-ok-btn" type="button">Fermer</button></div>'
+  );
+  card.querySelector('#modal-ok-btn').addEventListener('click', hideModal);
+  $('modal-overlay').onclick = function (e) { if (e.target === $('modal-overlay')) hideModal(); };
 }
 
 async function toggleTheme() {
@@ -1327,7 +1463,11 @@ function bindEvents() {
     if (mod && key === 'e') { event.preventDefault(); exportMarkdown(); return; }
     if (mod && key === 'n') { event.preventDefault(); newDocument(); return; }
     if (mod && key === 'l') { event.preventDefault(); if (state.view === 'reading') exitReading(); else openReading(); return; }
+    if (mod && key === 'h') { event.preventDefault(); if (state.view !== 'editor') showView('editor'); openFindReplace(); return; }
+    if (mod && key === 'z') { return; /* laisse le navigateur annuler dans le texte */
+    }
     if (event.key === 'F1') { event.preventDefault(); showHelp(); return; }
+    if (event.key === 'F11') { event.preventDefault(); toggleFullscreen(); return; }
     if (event.key === 'Escape') {
       if (!$('modal-overlay').classList.contains('hidden')) { hideModal(); return; }
       if (!$('palette-overlay').classList.contains('hidden')) { closePalette(); return; }

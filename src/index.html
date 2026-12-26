@@ -29,8 +29,9 @@
           <button class="icon-btn" id="palette-open-btn" type="button" aria-label="Commandes" title="Palette de commandes (Ctrl+K)">
             <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="9" cy="9" r="5.2"/><path d="m13 13 3.5 3.5"/></svg>
           </button>
-          <button class="icon-btn" id="menu-btn" type="button" aria-label="Menu" title="Menu">
+          <button class="menu-trigger" id="menu-btn" type="button" aria-label="Menu" title="Menu">
             <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M4 6h12M4 10h12M4 14h8"/></svg>
+            <span>Menu</span>
           </button>
         </div>
       </header>
@@ -315,8 +316,25 @@
           <button class="mm-item app-menu-item" data-cmd="import-md" type="button">Ouvrir un fichier .md…</button>
           <button class="mm-item app-menu-item" data-cmd="save" type="button">Enregistrer <span class="key">Ctrl S</span></button>
           <button class="mm-item app-menu-item" data-cmd="export-md" type="button">Exporter en .md <span class="key">Ctrl E</span></button>
+          <button class="mm-item app-menu-item" data-cmd="export-all" type="button">Exporter toutes les données</button>
+          <button class="mm-item app-menu-item" data-cmd="quit" type="button">Quitter</button>
         </div>
       </div>
+
+      <div class="mm-acc">
+        <div class="mm-acc-head" data-acc="edit">Édition
+          <span class="mm-acc-count">5</span>
+          <svg class="acc-chev" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 4.5 13 10l-5 5.5"/></svg>
+        </div>
+        <div class="mm-acc-panel hidden" data-acc-panel="edit">
+          <button class="mm-item app-menu-item" data-cmd="undo" type="button">Annuler <span class="key">Ctrl Z</span></button>
+          <button class="mm-item app-menu-item" data-cmd="redo" type="button">Rétablir <span class="key">Ctrl Y</span></button>
+          <button class="mm-item app-menu-item" data-cmd="find-replace" type="button">Rechercher et remplacer… <span class="key">Ctrl H</span></button>
+          <button class="mm-item app-menu-item" data-cmd="stats" type="button">Statistiques</button>
+          <button class="mm-item app-menu-item is-soon" data-cmd="relecteur" type="button">Relecteur <span class="key">à venir</span></button>
+        </div>
+      </div>
+
       <div class="mm-acc">
         <div class="mm-acc-head" data-acc="view">Affichage
           <span class="mm-acc-count">4</span>
@@ -324,20 +342,39 @@
         </div>
         <div class="mm-acc-panel hidden" data-acc-panel="view">
           <button class="mm-item app-menu-item" data-cmd="reading" type="button">Mode lecture <span class="key">Ctrl L</span></button>
+          <button class="mm-item app-menu-item" data-cmd="fullscreen" type="button">Plein écran <span class="key">F11</span></button>
           <button class="mm-item app-menu-item" data-cmd="toggle-panels" type="button">Afficher / masquer les panneaux</button>
           <button class="mm-item app-menu-item" data-cmd="theme" type="button">Basculer clair / sombre</button>
         </div>
       </div>
+
+      <div class="mm-acc">
+        <div class="mm-acc-head" data-acc="docs">Documents
+          <span class="mm-acc-count">5</span>
+          <svg class="acc-chev" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 4.5 13 10l-5 5.5"/></svg>
+        </div>
+        <div class="mm-acc-panel hidden" data-acc-panel="docs">
+          <button class="mm-item app-menu-item" data-cmd="open-library" type="button">Mes documents <span class="key">Ctrl P</span></button>
+          <button class="mm-item app-menu-item" data-cmd="open-trash" type="button">Corbeille</button>
+          <button class="mm-item app-menu-item" data-cmd="history" type="button">Historique des versions <span class="key">à venir</span></button>
+          <button class="mm-item app-menu-item" data-cmd="book" type="button">Projet livre <span class="key">à venir</span></button>
+          <button class="mm-item app-menu-item" data-cmd="stats" type="button">Statistiques</button>
+        </div>
+      </div>
+
       <div class="mm-acc">
         <div class="mm-acc-head" data-acc="writing">Écriture
-          <span class="mm-acc-count">2</span>
+          <span class="mm-acc-count">4</span>
           <svg class="acc-chev" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 4.5 13 10l-5 5.5"/></svg>
         </div>
         <div class="mm-acc-panel hidden" data-acc-panel="writing">
           <button class="mm-item app-menu-item" data-cmd="settings" type="button">Écriture et apparence…</button>
+          <button class="mm-item app-menu-item" data-cmd="backup" type="button">Sauvegarde &amp; export…</button>
+          <button class="mm-item app-menu-item" data-cmd="citations" type="button">Citations &amp; sources <span class="key">à venir</span></button>
           <button class="mm-item app-menu-item" data-cmd="palette" type="button">Palette de commandes <span class="key">Ctrl K</span></button>
         </div>
       </div>
+
       <div class="mm-acc">
         <div class="mm-acc-head" data-acc="help">Aide
           <span class="mm-acc-count">2</span>
