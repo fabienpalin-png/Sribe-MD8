@@ -25,7 +25,8 @@ const state = {
     width: 41,
     theme: 'light',
     panels: true,
-    prediction: true
+    prediction: true,
+    readingPages: false
   },
   panelSide: true,
   panelToc: true,
@@ -47,6 +48,10 @@ const state = {
   currentHighlightTerm: '',
   statsHighlightRanges: [],
   statsHighlightTerm: '',
+  readingPagesEnabled: false,
+  readingPages: [],
+  readingPageIndex: 0,
+  readingRebuildTimer: null,
   statsTimer: null,
   proofBusy: false,
   proofAnalyzed: false,
@@ -119,6 +124,8 @@ async function loadSettings() {
   s.theme = await storage.getSetting('ui_theme', 'light');
   s.panels = (await storage.getSetting('ui_panels', 'true')) !== 'false';
   s.prediction = (await storage.getSetting('ui_prediction', 'true')) !== 'false';
+  s.readingPages = (await storage.getSetting('ui_readingPages', 'false')) === 'true';
+  state.readingPagesEnabled = s.readingPages;
   state.excludeStopwords = (await storage.getSetting('ui_stats_stopwords', 'true')) !== 'false';
   state.panelSide = s.panels;
   state.panelToc = s.panels;
@@ -159,6 +166,8 @@ function applySettings() {
   const lhVal = $('set-lh-val'); if (lhVal) lhVal.textContent = (s.lh / 100).toFixed(1).replace('.', ',');
   const widthVal = $('set-width-val'); if (widthVal) widthVal.textContent = s.width + ' rem';
   applyPanels();
+  syncReadingControls();
+  if (state.view === 'reading' && state.readingPagesEnabled) scheduleReadingPagesRebuild();
 }
 
 function applyPanels() {
@@ -2476,6 +2485,133 @@ function toggleSettingsDrawer() {
 // Lecture
 // ------------------------------------------------------------
 
+function syncReadingControls() {
+  const s = state.settings;
+  const set = function (id, value) { const el = $(id); if (el) el.value = value; };
+  set('reading-font', s.font);
+  set('reading-size', s.size);
+  set('reading-lh', s.lh);
+  const sizeVal = $('reading-size-val'); if (sizeVal) sizeVal.textContent = s.size + ' px';
+  const lhVal = $('reading-lh-val'); if (lhVal) lhVal.textContent = (s.lh / 100).toFixed(1).replace('.', ',');
+  const pagesOpt = $('reading-pages-option'); if (pagesOpt) pagesOpt.checked = Boolean(state.readingPagesEnabled);
+  const pagesBtn = $('reading-pages-btn'); if (pagesBtn) pagesBtn.classList.toggle('is-active', Boolean(state.readingPagesEnabled));
+}
+
+async function setReadingPagesEnabled(enabled) {
+  state.readingPagesEnabled = Boolean(enabled);
+  state.settings.readingPages = state.readingPagesEnabled;
+  await storage.setSetting('ui_readingPages', String(state.readingPagesEnabled));
+  syncReadingControls();
+  if (state.view === 'reading') applyReadingPagesMode();
+}
+
+function scheduleReadingPagesRebuild() {
+  clearTimeout(state.readingRebuildTimer);
+  state.readingRebuildTimer = setTimeout(function () {
+    if (state.view === 'reading' && state.readingPagesEnabled) buildReadingPages();
+  }, 140);
+}
+
+function buildReadingPages() {
+  const wrap = $('reading-pages');
+  const scroller = $('reading-scroll');
+  if (!wrap || !scroller) return;
+  const sheetHeight = Math.max(320, scroller.clientHeight - 70);
+  const sheetWidth = Math.min(576, Math.max(260, scroller.clientWidth - 48));
+  wrap.innerHTML = '';
+  const sheets = [];
+  let currentSheet = null;
+  let currentProse = null;
+
+  function newSheet(withTitle) {
+    currentSheet = document.createElement('article');
+    currentSheet.className = 'reading-page-sheet';
+    currentSheet.style.height = sheetHeight + 'px';
+    currentSheet.style.width = sheetWidth + 'px';
+    currentProse = document.createElement('div');
+    currentProse.className = 'reading-prose';
+    if (withTitle) {
+      const chapter = document.querySelector('#reading-view .reading-page .reading-chapter');
+      const title = $('reading-title');
+      if (chapter && chapter.textContent.trim()) currentSheet.appendChild(chapter.cloneNode(true));
+      if (title && title.textContent.trim()) currentSheet.appendChild(title.cloneNode(true));
+    }
+    currentSheet.appendChild(currentProse);
+    wrap.appendChild(currentSheet);
+    sheets.push(currentSheet);
+  }
+
+  newSheet(true);
+  const content = $('reading-content');
+  const blocks = content ? Array.from(content.children) : [];
+  blocks.forEach(function (block) {
+    const clone = block.cloneNode(true);
+    currentProse.appendChild(clone);
+    if (currentSheet.scrollHeight > sheetHeight + 2) {
+      if (currentProse.children.length > 1) {
+        currentProse.removeChild(clone);
+        newSheet(false);
+        currentProse.appendChild(clone);
+      } else {
+        // Bloc plus haut qu'une page : il reste seul sur sa page, sans etre coupe.
+        currentSheet.style.height = 'auto';
+        newSheet(false);
+      }
+    }
+  });
+  if (!blocks.length) {
+    const empty = document.createElement('p');
+    empty.className = 'blk';
+    empty.textContent = 'Document vide.';
+    currentProse.appendChild(empty);
+  }
+  state.readingPages = sheets;
+  if (state.readingPageIndex >= sheets.length) state.readingPageIndex = sheets.length - 1;
+  if (state.readingPageIndex < 0) state.readingPageIndex = 0;
+  showReadingPage(state.readingPageIndex);
+}
+
+function showReadingPage(index) {
+  if (!state.readingPages.length) { updateReadingProgress(); return; }
+  const total = state.readingPages.length;
+  state.readingPageIndex = Math.max(0, Math.min(total - 1, index));
+  state.readingPages.forEach(function (sheet, i) {
+    sheet.classList.toggle('hidden', i !== state.readingPageIndex);
+  });
+  const label = $('reading-page-label');
+  if (label) label.textContent = 'Page ' + (state.readingPageIndex + 1) + ' / ' + total;
+  const prev = $('reading-prev-page');
+  if (prev) prev.disabled = state.readingPageIndex <= 0;
+  const next = $('reading-next-page');
+  if (next) next.disabled = state.readingPageIndex >= total - 1;
+  const scroller = $('reading-scroll');
+  if (scroller) scroller.scrollTop = 0;
+  updateReadingProgress();
+}
+
+function applyReadingPagesMode() {
+  const shell = $('reading-view');
+  const page = document.querySelector('#reading-view .reading-page');
+  const wrap = $('reading-pages');
+  const controls = $('reading-pages-controls');
+  const enabled = Boolean(state.readingPagesEnabled);
+  if (shell) shell.classList.toggle('paged', enabled);
+  if (wrap) wrap.classList.toggle('hidden', !enabled);
+  if (page) page.classList.toggle('hidden', enabled);
+  if (controls) controls.classList.toggle('hidden', !enabled);
+  syncReadingControls();
+  if (enabled) {
+    state.readingPageIndex = 0;
+    buildReadingPages();
+  } else {
+    state.readingPages = [];
+    state.readingPageIndex = 0;
+    const scroller = $('reading-scroll');
+    if (scroller) scroller.scrollTop = 0;
+    updateReadingProgress();
+  }
+}
+
 function openReading() {
   if (!state.current) return;
   saveCurrent();
@@ -2486,27 +2622,42 @@ function openReading() {
   $('reading-top-title').textContent = title;
   $('reading-content').innerHTML = blocksToHtml(blocks);
   $('reading-words').textContent = countWords(blocks) + ' mots';
+  const options = $('reading-options');
+  if (options) options.classList.add('hidden');
+  const aaBtn = $('reading-aa-btn');
+  if (aaBtn) aaBtn.setAttribute('aria-expanded', 'false');
   state.readingReturn = state.view === 'library' ? 'library' : 'editor';
+  state.readingPageIndex = 0;
   showView('reading');
-  const scroller = $('reading-scroll');
-  scroller.scrollTop = 0;
-  updateReadingProgress();
+  syncReadingControls();
+  applyReadingPagesMode();
 }
 
 function exitReading() {
+  const options = $('reading-options');
+  if (options) options.classList.add('hidden');
   showView(state.readingReturn || 'editor');
 }
 
 function updateReadingProgress() {
   const scroller = $('reading-scroll');
   if (!scroller) return;
+  const bar = $('reading-progress-bar');
+  const percent = $('reading-percent');
+  const label = $('reading-progress-label');
+  if (state.readingPagesEnabled) {
+    const total = Math.max(1, state.readingPages.length || 1);
+    const index = Math.min(total - 1, Math.max(0, state.readingPageIndex));
+    const pct = Math.round(((index + 1) / total) * 100);
+    if (bar) bar.style.width = pct + '%';
+    if (percent) percent.textContent = pct + ' %';
+    if (label) label.textContent = 'page ' + (index + 1) + ' / ' + total;
+    return;
+  }
   const max = scroller.scrollHeight - scroller.clientHeight;
   const pct = max > 0 ? Math.max(0, Math.min(100, Math.round(scroller.scrollTop / max * 100))) : 100;
-  const bar = $('reading-progress-bar');
   if (bar) bar.style.width = pct + '%';
-  const percent = $('reading-percent');
   if (percent) percent.textContent = pct + ' %';
-  const label = $('reading-progress-label');
   if (label) {
     const total = Math.max(1, Math.ceil(scroller.scrollHeight / Math.max(1, scroller.clientHeight)));
     const page = Math.min(total, 1 + Math.floor(scroller.scrollTop / Math.max(1, scroller.clientHeight)));
@@ -3391,6 +3542,45 @@ function bindEvents() {
   // Lecture
   $('reading-exit-btn').addEventListener('click', exitReading);
   $('reading-scroll').addEventListener('scroll', updateReadingProgress, { passive: true });
+  $('reading-aa-btn').addEventListener('click', function (event) {
+    event.stopPropagation();
+    const options = $('reading-options');
+    if (!options) return;
+    const hidden = options.classList.toggle('hidden');
+    $('reading-aa-btn').setAttribute('aria-expanded', hidden ? 'false' : 'true');
+  });
+  $('reading-options').addEventListener('click', function (event) { event.stopPropagation(); });
+  document.addEventListener('click', function (event) {
+    const options = $('reading-options');
+    const aaBtn = $('reading-aa-btn');
+    if (!options || options.classList.contains('hidden')) return;
+    if (options.contains(event.target) || (aaBtn && aaBtn.contains(event.target))) return;
+    options.classList.add('hidden');
+    if (aaBtn) aaBtn.setAttribute('aria-expanded', 'false');
+  });
+  $('reading-font').addEventListener('change', function (event) {
+    saveSetting('font', event.target.value);
+    applySettings();
+  });
+  $('reading-size').addEventListener('input', function (event) {
+    saveSetting('size', parseInt(event.target.value, 10) || 18);
+    applySettings();
+  });
+  $('reading-lh').addEventListener('input', function (event) {
+    saveSetting('lh', parseInt(event.target.value, 10) || 182);
+    applySettings();
+  });
+  $('reading-pages-option').addEventListener('change', function (event) {
+    setReadingPagesEnabled(event.target.checked);
+  });
+  $('reading-pages-btn').addEventListener('click', function () {
+    setReadingPagesEnabled(!state.readingPagesEnabled);
+  });
+  $('reading-prev-page').addEventListener('click', function () { showReadingPage(state.readingPageIndex - 1); });
+  $('reading-next-page').addEventListener('click', function () { showReadingPage(state.readingPageIndex + 1); });
+  window.addEventListener('resize', function () {
+    if (state.view === 'reading') scheduleReadingPagesRebuild();
+  });
 
   // Clavier global
   document.addEventListener('keydown', function (event) {
@@ -3398,6 +3588,11 @@ function bindEvents() {
     const mod = event.ctrlKey || event.metaKey;
     if (mod && event.shiftKey && key === 'm') { event.preventDefault(); if (state.view !== 'editor') showView('editor'); setSourceMode(!state.sourceMode); return; }
     if (mod && key === ',') { event.preventDefault(); toggleSettingsDrawer(); return; }
+    if (state.view === 'reading' && state.readingPagesEnabled && (event.key === 'ArrowRight' || event.key === 'ArrowLeft')) {
+      event.preventDefault();
+      showReadingPage(state.readingPageIndex + (event.key === 'ArrowRight' ? 1 : -1));
+      return;
+    }
     if (mod && key === 'k') { event.preventDefault(); openPalette('commands'); return; }
     if (mod && key === 'p') { event.preventDefault(); openPalette('docs'); return; }
     if (mod && key === 's') { event.preventDefault(); state.dirty = true; saveCurrent(); return; }
@@ -3411,6 +3606,8 @@ function bindEvents() {
     if (event.key === 'F1') { event.preventDefault(); showHelp(); return; }
     if (event.key === 'F11') { event.preventDefault(); toggleFullscreen(); return; }
     if (event.key === 'Escape') {
+      const readingOptions = $('reading-options');
+      if (readingOptions && !readingOptions.classList.contains('hidden')) { readingOptions.classList.add('hidden'); $('reading-aa-btn').setAttribute('aria-expanded', 'false'); return; }
       const proofMenu = $('proof-context-menu');
       if (proofMenu && !proofMenu.classList.contains('hidden')) { closeProofContextMenu(); return; }
       if (state.slashOpen) { closeSlashMenu(); return; }

@@ -316,16 +316,53 @@
         </div>
         <div class="rt-right">
           <span class="rt-btn" id="reading-words"></span>
+          <button class="rt-btn" id="reading-aa-btn" type="button" aria-expanded="false" title="Typographie, taille, interligne">Aa</button>
+          <button class="rt-btn" id="reading-pages-btn" type="button" title="Affichage par pages">Pages</button>
           <span class="rt-btn">Échap</span>
         </div>
       </header>
+
+      <div class="reading-options hidden" id="reading-options" role="dialog" aria-label="Options de lecture">
+        <div class="ro-row">
+          <label for="reading-font">Typographie</label>
+          <select id="reading-font" class="app-select">
+            <option value="serif">Serif (Literata)</option>
+            <option value="sans">Sans</option>
+            <option value="mono">Mono</option>
+            <option value="dys">Dyslexie (OpenDyslexic)</option>
+          </select>
+        </div>
+        <div class="ro-row">
+          <label for="reading-size">Taille</label>
+          <input type="range" id="reading-size" min="15" max="28" step="1">
+          <span id="reading-size-val"></span>
+        </div>
+        <div class="ro-row">
+          <label for="reading-lh">Interligne</label>
+          <input type="range" id="reading-lh" min="100" max="240" step="5">
+          <span id="reading-lh-val"></span>
+        </div>
+        <div class="ro-row">
+          <label for="reading-pages-option">Pages</label>
+          <label class="ro-check"><input type="checkbox" id="reading-pages-option"> Affichage par pages</label>
+        </div>
+      </div>
+
       <div class="reading-scroll" id="reading-scroll">
         <article class="reading-page">
           <p class="reading-chapter">Lecture</p>
           <h1 id="reading-title"></h1>
           <div class="reading-prose" id="reading-content"></div>
         </article>
+        <div class="reading-pages hidden" id="reading-pages"></div>
       </div>
+
+      <div class="reading-pages-controls hidden" id="reading-pages-controls">
+        <button type="button" class="rt-btn" id="reading-prev-page">‹ Précédent</button>
+        <span id="reading-page-label">Page 1 / 1</span>
+        <button type="button" class="rt-btn" id="reading-next-page">Suivant ›</button>
+      </div>
+
       <footer class="reading-progress">
         <span id="reading-percent">0 %</span>
         <span class="rp-bar"><i id="reading-progress-bar"></i></span>

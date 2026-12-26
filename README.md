@@ -57,7 +57,9 @@ La version 7 reste intacte dans `MD7/` ; la maquette validée est dans `maquette
   bouton « Dictionnaire du document (N) » pour ajouter/retirer des mots propre au document
   (stockés localement par document) ; ces mots ne sont plus signalés et servent aussi à la
   prédiction.
-- **Mode lecture** plein écran (`Ctrl+L`, `Échap` pour quitter).
+- **Mode lecture** plein écran (`Ctrl+L`, `Échap` pour quitter), sans lettrine : bouton `Aa`
+  pour régler en direct **typographie**, **taille** et **interligne**, et bouton **Pages**
+  optionnel (une page à la fois, Précédent/Suivant, flèches ← →, numéro de page).
 - **Stockage local** : SQLite via Rust (`scribemd8.sqlite` dans le dossier de données de
   l'application) en mode Tauri ; repli `localStorage` dans le navigateur (aperçu).
 

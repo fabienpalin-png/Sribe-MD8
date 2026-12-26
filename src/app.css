@@ -5252,6 +5252,125 @@ html.dark .proof-context-menu { background: var(--paper-soft); }
 .pcm-stat-len { white-space: nowrap; color: var(--faint); }
 
 /* ============================================================
+   Mode lecture : sans lettrine, typographie réglable, pages optionnelles
+   ============================================================ */
+
+.reading-page .reading-prose p:first-of-type::first-letter {
+  float: none;
+  font-size: inherit;
+  line-height: inherit;
+  padding: 0;
+  margin: 0;
+  color: inherit;
+  font-weight: inherit;
+}
+.reading-page .reading-prose,
+.reading-page-sheet .reading-prose {
+  font-family: var(--app-font, var(--serif));
+  font-size: calc(var(--app-size, 18px) + 1px);
+  line-height: var(--app-lh, 1.82);
+}
+.reading-page h1,
+.reading-page-sheet h1,
+.reading-page-sheet .reading-chapter {
+  font-family: var(--app-font, var(--serif));
+}
+.reading-page-sheet {
+  box-sizing: border-box;
+  padding: 32px 38px;
+  border-radius: 4px;
+  background: #fffdf8;
+  border: 1px solid var(--line);
+  box-shadow: 0 18px 38px -24px rgba(52, 41, 28, .5), 0 2px 6px rgba(52, 41, 28, .08);
+  overflow: hidden;
+}
+html.dark .reading-page-sheet { background: var(--paper-soft); }
+.reading-page-sheet .reading-chapter {
+  margin: 0 0 10px;
+  text-align: center;
+  font-family: var(--sans);
+  font-size: 9.5px;
+  font-weight: 650;
+  letter-spacing: .18em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+.reading-page-sheet h1 {
+  margin: 0 0 22px;
+  text-align: center;
+  font-weight: 500;
+  font-size: clamp(24px, 3vw, 32px);
+  line-height: 1.15;
+  letter-spacing: -.02em;
+  color: var(--ink);
+}
+.reading-pages { display: flex; justify-content: center; }
+.reading-shell.paged .reading-scroll {
+  padding: 16px 20px 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.reading-pages-controls {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 4px 20px 6px;
+  font-size: 11px;
+  color: var(--muted);
+}
+.reading-top button.rt-btn,
+.reading-pages-controls button {
+  background: transparent;
+  border: 1px solid transparent;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  border-radius: 7px;
+}
+.reading-top button.rt-btn:hover,
+.reading-pages-controls button:hover:not(:disabled) {
+  background: rgba(255, 252, 246, .7);
+  border-color: var(--line-soft);
+}
+.reading-top button.rt-btn.is-active,
+.reading-pages-controls button.is-active {
+  background: var(--paper-soft);
+  color: var(--ink);
+}
+.reading-pages-controls button:disabled { opacity: .35; cursor: default; }
+
+.reading-options {
+  position: absolute;
+  top: 52px;
+  right: 20px;
+  z-index: 30;
+  width: 276px;
+  padding: 12px 14px 10px;
+  border-radius: 12px;
+  background: #fffdf8;
+  border: 1px solid rgba(120, 105, 84, .32);
+  box-shadow: 0 20px 44px -16px rgba(35, 27, 17, .45), 0 3px 10px rgba(35, 27, 17, .12);
+}
+html.dark .reading-options { background: var(--paper-soft); }
+.ro-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 6px 0;
+  font-size: 11px;
+  color: var(--ink-soft);
+}
+.ro-row > label:first-child { font-size: 10.5px; color: var(--muted); white-space: nowrap; }
+.ro-row input[type="range"] { width: 104px; accent-color: var(--moss); }
+.ro-row .app-select { height: 28px; font-size: 10.5px; }
+.ro-check { display: inline-flex; align-items: center; gap: 5px; cursor: pointer; white-space: nowrap; }
+.ro-check input { accent-color: var(--moss); }
+
+/* ============================================================
    Prédiction de mots pendant la frappe
    ============================================================ */
 
