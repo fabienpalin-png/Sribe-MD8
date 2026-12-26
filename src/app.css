@@ -5525,6 +5525,34 @@ html.dark .comment-card { background: rgba(255, 255, 255, .03); }
   white-space: pre-wrap;
 }
 .comment-actions { display: flex; flex-wrap: wrap; gap: 5px; }
+.comment-proposal {
+  margin: 0 0 7px;
+  padding: 7px 9px;
+  border-radius: 8px;
+  background: var(--accent-wash);
+  border: 1px solid #e3c8b6;
+}
+.comment-proposal-label {
+  margin-bottom: 3px;
+  font-size: 8px;
+  font-weight: 650;
+  letter-spacing: .09em;
+  text-transform: uppercase;
+  color: var(--accent-strong);
+}
+.comment-proposal-text {
+  font-family: var(--serif);
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: var(--ink-soft);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.comment-field-label {
+  margin: 0 0 4px;
+  font-size: 10.5px;
+  color: var(--muted);
+}
 .comment-modal-quote {
   margin: 0 0 12px;
   padding: 8px 10px;

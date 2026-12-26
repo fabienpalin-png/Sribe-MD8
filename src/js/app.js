@@ -1028,7 +1028,11 @@ function renderCommentsPanel() {
       '</div>' +
       '<p class="comment-quote">« ' + escapeHtml(comment.quote) + ' »</p>' +
       '<p class="comment-message">' + escapeHtml(comment.message) + '</p>' +
+      (comment.proposal && comment.proposal !== comment.quote
+        ? '<div class="comment-proposal"><div class="comment-proposal-label">Proposition de modification</div>' +
+          '<div class="comment-proposal-text">' + escapeHtml(comment.proposal) + '</div></div>' : '') +
       '<div class="comment-actions">' +
+        ((comment.proposal && comment.proposal !== comment.quote && !resolved) ? '<button type="button" class="proof-btn primary" data-comment-action="apply" data-comment-id="' + escapeHtml(comment.id) + '">Accepter la modification</button>' : '') +
         '<button type="button" class="proof-btn" data-comment-action="locate" data-comment-id="' + escapeHtml(comment.id) + '">Voir le passage</button>' +
         '<button type="button" class="proof-btn" data-comment-action="toggle" data-comment-id="' + escapeHtml(comment.id) + '">' + (resolved ? 'Rouvrir' : 'Résoudre') + '</button>' +
         '<button type="button" class="proof-btn" data-comment-action="delete" data-comment-id="' + escapeHtml(comment.id) + '">Supprimer</button>' +
@@ -1084,6 +1088,50 @@ function selectComment(id) {
   } catch (e) { /* ignore */ }
 }
 
+async function applyCommentProposal(id) {
+  const comment = state.docComments.find(function (c) { return c.id === id; });
+  if (!comment || !comment.proposal) return;
+  let applied = false;
+  if (state.sourceMode) {
+    const src = $('source-editor');
+    const text = src.value;
+    const idx = text.indexOf(comment.quote);
+    if (idx >= 0) {
+      src.value = text.slice(0, idx) + comment.proposal + text.slice(idx + comment.quote.length);
+      resizeSourceEditor();
+      applied = true;
+    }
+  } else {
+    const surface = $('editor-surface');
+    const ranges = surface ? rangesForTerm(surface, comment.quote, false) : [];
+    if (ranges.length) {
+      try {
+        const range = ranges[0];
+        range.deleteContents();
+        range.insertNode(document.createTextNode(comment.proposal));
+        const parent = range.startContainer.nodeType === 3 ? range.startContainer.parentNode : range.startContainer;
+        if (parent && parent.normalize) parent.normalize();
+        applied = true;
+      } catch (e) {
+        applied = false;
+      }
+    }
+  }
+  if (!applied) {
+    await infoDialog('Passage introuvable', 'Le texte cité n’a pas été retrouvé dans le document. Il a peut-être déjà été modifié.');
+    return;
+  }
+  comment.resolved = true;
+  await persistDocComments();
+  updateToc();
+  updateSubline();
+  scheduleStatsUpdate();
+  markDirty();
+  invalidateProof();
+  renderCommentsPanel();
+  applyCommentHighlights();
+}
+
 async function toggleCommentResolved(id) {
   const comment = state.docComments.find(function (c) { return c.id === id; });
   if (!comment) return;
@@ -1118,20 +1166,29 @@ function openNewCommentDialog(quoteText) {
     '<h2>Nouveau commentaire</h2>' +
     '<p>Passage commenté :</p>' +
     '<blockquote class="comment-modal-quote">« ' + escapeHtml(quote) + ' »</blockquote>' +
-    '<textarea class="modal-input comment-textarea" id="comment-message-input" rows="4" placeholder="Votre commentaire…"></textarea>' +
+    '<textarea class="modal-input comment-textarea" id="comment-message-input" rows="3" placeholder="Votre commentaire…"></textarea>' +
+    '<p class="comment-field-label">Proposition de modification (facultatif)</p>' +
+    '<textarea class="modal-input comment-textarea" id="comment-proposal-input" rows="3" placeholder="Texte proposé en remplacement du passage">' + escapeHtml(quote) + '</textarea>' +
     '<div class="modal-actions">' +
       '<button class="btn btn-ghost" id="comment-cancel-btn" type="button">Annuler</button>' +
       '<button class="btn btn-accent" id="comment-add-btn" type="button">Ajouter le commentaire</button>' +
     '</div>'
   );
   const input = card.querySelector('#comment-message-input');
+  const proposalInput = card.querySelector('#comment-proposal-input');
   async function addComment() {
-    const message = input.value.trim();
-    if (!message) { input.focus(); return; }
+    const proposalRaw = proposalInput ? proposalInput.value.trim() : '';
+    const proposal = proposalRaw && proposalRaw !== quote ? proposalRaw : '';
+    let message = input.value.trim();
+    if (!message) {
+      if (proposal) message = 'Modification proposée';
+      else { input.focus(); return; }
+    }
     const comment = {
       id: 'c_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6),
       quote: quote,
       message: message,
+      proposal: proposal,
       createdAt: Date.now(),
       resolved: false
     };
@@ -4021,6 +4078,7 @@ function bindEvents() {
       } else if (action === 'toggle') toggleCommentResolved(id);
       else if (action === 'delete') deleteCommentById(id);
       else if (action === 'locate') selectComment(id);
+      else if (action === 'apply') applyCommentProposal(id);
       return;
     }
     const card = event.target.closest('[data-comment-card]');
