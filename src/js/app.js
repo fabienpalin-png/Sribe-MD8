@@ -74,6 +74,7 @@ const state = {
   linkedFiles: {},
   pendingOpenLinked: false,
   contextWord: null,
+  contextRange: null,
   prediction: { items: [], index: 0, context: null, suppress: false },
   storageMode: 'localStorage',
   readingReturn: 'editor'
@@ -1577,10 +1578,18 @@ function openGenericContextMenu(x, y, target) {
   }
   state.contextWord = wordInfo;
   let selectedText = '';
+  state.contextRange = null;
   if (state.view === 'editor' && !state.sourceMode && target && target.closest && target.closest('#editor-surface')) {
     try {
       const sel = window.getSelection();
-      if (sel) selectedText = String(sel.toString() || '').trim();
+      if (sel) {
+        selectedText = String(sel.toString() || '').trim();
+        if (selectedText && sel.rangeCount && !sel.isCollapsed) {
+          const r = sel.getRangeAt(0).cloneRange();
+          const surface = $('editor-surface');
+          if (surface && surface.contains(r.commonAncestorContainer)) state.contextRange = r;
+        }
+      }
     } catch (e) { /* ignore */ }
   }
   state.currentCommentTarget = selectedText || null;
@@ -1613,18 +1622,46 @@ function openGenericContextMenu(x, y, target) {
 function applySelectionFormat(command) {
   const surface = $('editor-surface');
   if (!surface) return;
-  let sel = null;
-  try { sel = window.getSelection(); } catch (e) { sel = null; }
-  if (!sel || !sel.rangeCount || sel.isCollapsed) return;
-  if (!surface.contains(sel.anchorNode) && !surface.contains(sel.focusNode)) return;
+  let range = null;
   try {
-    surface.focus();
-    document.execCommand(command, false, null);
-  } catch (e) { return; }
-  updateToc();
-  updateSubline();
-  markDirty();
-  invalidateProof();
+    const sel = window.getSelection();
+    if (sel && sel.rangeCount && !sel.isCollapsed
+        && surface.contains(sel.anchorNode) && surface.contains(sel.focusNode)) {
+      range = sel.getRangeAt(0).cloneRange();
+    }
+  } catch (e) { range = null; }
+  if (!range && state.contextRange) {
+    try { range = state.contextRange.cloneRange(); } catch (e) { range = null; }
+  }
+  if (!range || range.collapsed || !surface.contains(range.commonAncestorContainer)) return;
+  const tag = command === 'italic' ? 'em' : 'strong';
+  try {
+    let ancestor = range.commonAncestorContainer;
+    if (ancestor.nodeType === 3) ancestor = ancestor.parentNode;
+    const existing = ancestor && ancestor.closest ? ancestor.closest(tag) : null;
+    if (existing && surface.contains(existing)) {
+      // Deja formate : retirer la balise.
+      const parent = existing.parentNode;
+      while (existing.firstChild) parent.insertBefore(existing.firstChild, existing);
+      parent.removeChild(existing);
+      if (parent.normalize) parent.normalize();
+    } else {
+      const fragment = range.extractContents();
+      const el = document.createElement(tag);
+      el.appendChild(fragment);
+      range.insertNode(el);
+      const nextRange = document.createRange();
+      nextRange.selectNodeContents(el);
+      const sel = window.getSelection();
+      sel.removeAllRanges();
+      sel.addRange(nextRange);
+      state.contextRange = nextRange.cloneRange();
+    }
+    updateToc();
+    updateSubline();
+    markDirty();
+    invalidateProof();
+  } catch (e) { /* selection non formatable */ }
 }
 
 function runContextEditAction(action) {
