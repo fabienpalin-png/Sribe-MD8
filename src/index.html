@@ -26,6 +26,9 @@
             <span class="dot"></span>
             <span class="label">Prêt</span>
           </span>
+          <button class="source-toggle" id="source-toggle-btn" type="button" aria-label="Afficher le code Markdown brut" title="Code Markdown brut (Ctrl+Maj+M)">
+            MD
+          </button>
           <button class="icon-btn" id="palette-open-btn" type="button" aria-label="Commandes" title="Palette de commandes (Ctrl+K)">
             <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="9" cy="9" r="5.2"/><path d="m13 13 3.5 3.5"/></svg>
           </button>
@@ -62,6 +65,7 @@
               <h1 class="doc-title-editable" id="doc-title" contenteditable="true" spellcheck="true" role="textbox" aria-label="Titre du document">Sans titre</h1>
               <div class="doc-subline" id="doc-subline"></div>
               <div class="prose" id="editor-surface" contenteditable="true" spellcheck="true" lang="fr" role="textbox" aria-multiline="true" aria-label="Texte du document"></div>
+              <textarea class="source-editor hidden" id="source-editor" spellcheck="false" aria-label="Code Markdown brut" placeholder="# Titre&#10;&#10;Votre Markdown ici…"></textarea>
             </article>
           </div>
           <footer class="editor-foot">
@@ -337,10 +341,11 @@
 
       <div class="mm-acc">
         <div class="mm-acc-head" data-acc="view">Affichage
-          <span class="mm-acc-count">4</span>
+          <span class="mm-acc-count">5</span>
           <svg class="acc-chev" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 4.5 13 10l-5 5.5"/></svg>
         </div>
         <div class="mm-acc-panel hidden" data-acc-panel="view">
+          <button class="mm-item app-menu-item" data-cmd="toggle-source" type="button">Code Markdown brut <span class="key">Ctrl Maj M</span></button>
           <button class="mm-item app-menu-item" data-cmd="reading" type="button">Mode lecture <span class="key">Ctrl L</span></button>
           <button class="mm-item app-menu-item" data-cmd="fullscreen" type="button">Plein écran <span class="key">F11</span></button>
           <button class="mm-item app-menu-item" data-cmd="toggle-panels" type="button">Afficher / masquer les panneaux</button>

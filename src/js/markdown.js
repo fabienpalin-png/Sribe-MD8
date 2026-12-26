@@ -13,18 +13,22 @@ export function renderInline(text) {
   let html = escapeHtml(text);
   html = html.replace(/`([^`]+)`/g, '<code>$1</code>');
   html = html.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+  html = html.replace(/__([^_]+)__/g, '<strong>$1</strong>');
   html = html.replace(/(^|[^*])\*([^*\s][^*]*)\*/g, '$1<em>$2</em>');
+  html = html.replace(/(^|[^_\w])_([^_\s][^_]*)_(?![_\w])/g, '$1<em>$2</em>');
+  html = html.replace(/~~([^~]+)~~/g, '<s>$1</s>');
   html = html.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
   return html;
 }
 
 export function detectPrefixTransform(text) {
   const raw = String(text == null ? '' : text);
-  if (raw === '---') return { type: 'hr', rest: '' };
-  const match = raw.match(/^(#{1,3}|>|-)\s(.*)$/);
+  if (raw === '---' || raw === '***' || raw === '___') return { type: 'hr', rest: '' };
+  const match = raw.match(/^(#{1,4}|>|[-*+]|\d+\.)\s(.*)$/);
   if (!match) return null;
-  const map = { '#': 'h1', '##': 'h2', '###': 'h3', '>': 'quote', '-': 'li' };
-  return { type: map[match[1]], rest: match[2] };
+  const map = { '#': 'h1', '##': 'h2', '###': 'h3', '####': 'h4', '>': 'quote', '-': 'li', '*': 'li', '+': 'li' };
+  const type = /^\d+\.$/.test(match[1]) ? 'oli' : map[match[1]];
+  return { type: type, rest: match[2] };
 }
 
 export function parseMarkdown(markdown) {
@@ -33,11 +37,13 @@ export function parseMarkdown(markdown) {
   for (const rawLine of lines) {
     const line = rawLine.trimEnd();
     if (!line.trim()) continue;
-    if (/^\s*---+\s*$/.test(line)) {
+    if (/^\s*(---+|\*\*\*+|___+)\s*$/.test(line)) {
       blocks.push({ type: 'hr', text: '' });
       continue;
     }
-    let match = line.match(/^###\s+(.*)$/);
+    let match = line.match(/^####\s+(.*)$/);
+    if (match) { blocks.push({ type: 'h4', text: match[1].trim() }); continue; }
+    match = line.match(/^###\s+(.*)$/);
     if (match) { blocks.push({ type: 'h3', text: match[1].trim() }); continue; }
     match = line.match(/^##\s+(.*)$/);
     if (match) { blocks.push({ type: 'h2', text: match[1].trim() }); continue; }
@@ -45,7 +51,9 @@ export function parseMarkdown(markdown) {
     if (match) { blocks.push({ type: 'h1', text: match[1].trim() }); continue; }
     match = line.match(/^>\s?(.*)$/);
     if (match) { blocks.push({ type: 'quote', text: match[1].trim() }); continue; }
-    match = line.match(/^[-*]\s+(.*)$/);
+    match = line.match(/^\s*\d+\.\s+(.*)$/);
+    if (match) { blocks.push({ type: 'oli', text: match[1].trim() }); continue; }
+    match = line.match(/^\s*[-*+]\s+(.*)$/);
     if (match) { blocks.push({ type: 'li', text: match[1].trim() }); continue; }
     blocks.push({ type: 'p', text: line.trim() });
   }
@@ -59,8 +67,10 @@ function blockToMarkdown(block) {
     case 'h1': return '# ' + text;
     case 'h2': return '## ' + text;
     case 'h3': return '### ' + text;
+    case 'h4': return '#### ' + text;
     case 'quote': return '> ' + text;
     case 'li': return '- ' + text;
+    case 'oli': return '1. ' + text;
     case 'hr': return '---';
     default: return text;
   }
@@ -70,16 +80,26 @@ export function blocksToMarkdown(blocks) {
   const list = Array.isArray(blocks) ? blocks : [];
   let out = '';
   let prevType = '';
+  let orderedIndex = 0;
   for (const block of list) {
     if (!block) continue;
     const type = block.type || 'p';
     if (type === 'hr') {
       out += (out ? '\n\n' : '') + '---';
       prevType = type;
+      orderedIndex = 0;
       continue;
     }
-    const md = blockToMarkdown({ type, text: block.text || '' });
-    if (type === 'li' && prevType === 'li') {
+    let md;
+    if (type === 'oli') {
+      orderedIndex = prevType === 'oli' ? orderedIndex + 1 : 1;
+      md = orderedIndex + '. ' + String(block.text || '');
+    } else {
+      orderedIndex = 0;
+      md = blockToMarkdown({ type, text: block.text || '' });
+    }
+    const listLike = type === 'li' || type === 'oli';
+    if (listLike && prevType === type) {
       out += '\n' + md;
     } else {
       out += (out ? '\n\n' : '') + md;
@@ -97,9 +117,9 @@ export function blocksToHtml(blocks) {
     if (type === 'hr') {
       return '<div class="blk md-hr" data-type="hr" data-id="' + id + '" contenteditable="false"><hr></div>';
     }
-    const tagMap = { p: 'p', h1: 'h1', h2: 'h2', h3: 'h3', quote: 'blockquote', li: 'div' };
+    const tagMap = { p: 'p', h1: 'h1', h2: 'h2', h3: 'h3', h4: 'h4', quote: 'blockquote', li: 'div', oli: 'div' };
     const tag = tagMap[type] || 'p';
-    const cls = type === 'li' ? 'blk md-li' : 'blk';
+    const cls = type === 'li' ? 'blk md-li' : (type === 'oli' ? 'blk md-oli' : 'blk');
     return '<' + tag + ' class="' + cls + '" data-type="' + type + '" data-id="' + id + '">' + renderInline(block.text || '') + '</' + tag + '>';
   }).join('');
 }
@@ -109,9 +129,10 @@ export function tocFromBlocks(blocks) {
   const list = Array.isArray(blocks) ? blocks : [];
   list.forEach(function (block, index) {
     if (!block) return;
-    if (block.type === 'h1' || block.type === 'h2' || block.type === 'h3') {
+    if (block.type === 'h1' || block.type === 'h2' || block.type === 'h3' || block.type === 'h4') {
+      const level = block.type === 'h1' ? 1 : (block.type === 'h2' ? 2 : (block.type === 'h3' ? 3 : 4));
       const text = String(block.text || '').replace(/[*_`\[\]]/g, '').trim();
-      if (text) items.push({ level: block.type === 'h1' ? 1 : (block.type === 'h2' ? 2 : 3), text: text, index: index });
+      if (text) items.push({ level: level, text: text, index: index });
     }
   });
   return items;

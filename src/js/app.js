@@ -37,6 +37,7 @@ const state = {
   slashBlock: null,
   slashItems: [],
   slashIndex: 0,
+  sourceMode: false,
   storageMode: 'localStorage',
   readingReturn: 'editor'
 };
@@ -249,7 +250,7 @@ function nodeInlineToMarkdown(node) {
   let out = '';
   node.childNodes.forEach(function (child) {
     if (child.nodeType === 3) {
-      out += child.nodeValue.replace(/\u00a0/g, ' ');
+      out += child.nodeValue.replace(/\u00a0/g, ' ').replace(/\u200b/g, '');
       return;
     }
     if (child.nodeType !== 1) return;
@@ -257,6 +258,7 @@ function nodeInlineToMarkdown(node) {
     if (tag === 'br') { out += '\n'; return; }
     if (tag === 'strong' || tag === 'b') { out += '**' + nodeInlineToMarkdown(child) + '**'; return; }
     if (tag === 'em' || tag === 'i') { out += '*' + nodeInlineToMarkdown(child) + '*'; return; }
+    if (tag === 's' || tag === 'strike' || tag === 'del') { out += '~~' + nodeInlineToMarkdown(child) + '~~'; return; }
     if (tag === 'code') { out += '`' + child.textContent + '`'; return; }
     if (tag === 'a') { out += '[' + nodeInlineToMarkdown(child) + '](' + (child.getAttribute('href') || '') + ')'; return; }
     out += nodeInlineToMarkdown(child);
@@ -275,13 +277,80 @@ function readBlocksFromDom() {
       return;
     }
     let text = nodeInlineToMarkdown(el).replace(/\r/g, '').replace(/\n+$/g, '').replace(/^\n+/g, '');
-    if (type === 'p' || type === 'h1' || type === 'h2' || type === 'h3' || type === 'quote' || type === 'li') {
+    if (type === 'p' || type === 'h1' || type === 'h2' || type === 'h3' || type === 'h4' || type === 'quote' || type === 'li' || type === 'oli') {
       text = text.replace(/[ \t]+$/g, '');
     }
     blocks.push({ type: type, text: text });
   });
   if (blocks.length === 0) blocks.push({ type: 'p', text: '' });
   return blocks;
+}
+
+function currentBlocks() {
+  if (state.sourceMode) return parseMarkdown($('source-editor').value);
+  return readBlocksFromDom();
+}
+
+function currentMarkdown() {
+  if (state.sourceMode) return $('source-editor').value;
+  return blocksToMarkdown(readBlocksFromDom());
+}
+
+// ------------------------------------------------------------
+// Mode source : affichage / edition du code Markdown brut
+// ------------------------------------------------------------
+
+function resizeSourceEditor() {
+  const src = $('source-editor');
+  if (!src || src.classList.contains('hidden')) return;
+  src.style.height = 'auto';
+  src.style.height = Math.max(320, src.scrollHeight) + 'px';
+}
+
+function updateSourceUi() {
+  const btn = $('source-toggle-btn');
+  if (btn) {
+    btn.classList.toggle('is-active', state.sourceMode);
+    btn.textContent = state.sourceMode ? 'Aperçu' : 'MD';
+    btn.title = state.sourceMode ? 'Revenir à l’aperçu (Ctrl+Maj+M)' : 'Code Markdown brut (Ctrl+Maj+M)';
+  }
+  const foot = $('foot-status');
+  if (foot) foot.textContent = state.sourceMode ? 'Local · code Markdown brut' : 'Local · sauvegarde automatique';
+}
+
+function setSourceMode(enabled) {
+  if (!state.current) return;
+  const want = Boolean(enabled);
+  if (want === state.sourceMode) { updateSourceUi(); return; }
+  const surface = $('editor-surface');
+  const src = $('source-editor');
+  if (want) {
+    closeSlashMenu();
+    src.value = blocksToMarkdown(readBlocksFromDom());
+    surface.classList.add('hidden');
+    src.classList.remove('hidden');
+    state.sourceMode = true;
+    updateSourceUi();
+    resizeSourceEditor();
+    updateToc();
+    updateSubline();
+    src.focus();
+    const pos = src.value.length;
+    src.setSelectionRange(pos, pos);
+    src.scrollTop = src.scrollHeight;
+  } else {
+    const blocks = parseMarkdown(src.value);
+    state.sourceMode = false;
+    surface.innerHTML = blocksToHtml(blocks.length ? blocks : [{ type: 'p', text: '' }]);
+    src.classList.add('hidden');
+    surface.classList.remove('hidden');
+    updateSourceUi();
+    updateToc();
+    updateSubline();
+    markDirty();
+    const target = surface.querySelector('.blk');
+    if (target) focusBlock(target, 'end');
+  }
 }
 
 function renderBlocksIntoEditor(blocks) {
@@ -294,6 +363,10 @@ function renderBlocksIntoEditor(blocks) {
 function renderDoc(current) {
   state.current = current;
   const doc = state.current;
+  state.sourceMode = false;
+  $('source-editor').classList.add('hidden');
+  $('source-editor').value = '';
+  $('editor-surface').classList.remove('hidden');
   $('doc-title').textContent = doc.title || 'Sans titre';
   $('top-doc-title').textContent = doc.title || 'Sans titre';
   document.title = (doc.title || 'Sans titre') + ' — ScribeMD 8';
@@ -302,23 +375,24 @@ function renderDoc(current) {
   updateToc();
   renderDocSwitcher();
   updateEditorProgress();
+  updateSourceUi();
   setSaveLabel('Prêt', 'idle');
 }
 
 function updateSubline() {
   const el = $('doc-subline');
   if (!el || !state.current) return;
-  const words = wordCountOfDoc(state.current);
+  const words = currentBlocks ? countWords(currentBlocks()) : wordCountOfDoc(state.current);
   const date = formatDateLong(state.current.updatedAt || Date.now());
   el.innerHTML = '<span>Local</span><span class="sep"></span><span>' + escapeHtml(date) + '</span>' +
     '<span class="sep"></span><span>' + words + ' mot' + (words > 1 ? 's' : '') + '</span>' +
-    '<span class="sep"></span><span>Markdown natif</span>';
+    '<span class="sep"></span><span>' + (state.sourceMode ? 'Code Markdown brut' : 'Markdown natif') + '</span>';
 }
 
 function updateToc() {
   const host = $('toc-list');
   if (!host) return;
-  const blocks = readBlocksFromDom();
+  const blocks = currentBlocks();
   const toc = tocFromBlocks(blocks);
   if (!toc.length) {
     host.innerHTML = '<div class="toc-empty">Aucun titre pour l’instant.<br>Tapez <code># </code> puis espace pour créer un titre.</div>';
@@ -379,7 +453,7 @@ async function saveCurrent() {
   state.saveTimer = null;
   const titleEl = $('doc-title');
   const title = (titleEl.textContent || '').replace(/\s+/g, ' ').trim() || 'Sans titre';
-  const markdown = blocksToMarkdown(readBlocksFromDom());
+  const markdown = currentMarkdown();
   const doc = state.current;
   if (!state.dirty && doc.title === title && doc.markdown === markdown) {
     setSaveLabel('Enregistré · ' + formatTime(doc.updatedAt), 'idle');
@@ -448,21 +522,42 @@ async function newDocument() {
 // Markdown vivant dans l'editeur
 // ------------------------------------------------------------
 
+const INLINE_MD_RE = /\*\*[^*]+\*\*|__[^_]+__|\*[^*\s][^*]*\*|_[^_\s][^_]*_|~~[^~]+~~|`[^`]+`|\[[^\]]+\]\(https?:\/\/[^\s)]+\)/;
+
 function autoFormatInline(block) {
   if (!block || block.dataset.type === 'hr') return;
   if (!caretAtEnd(block)) return;
-  const text = block.textContent;
-  if (!/\*\*[^*]+\*\*|\*[^*\s][^*]*\*|`[^`]+`|\[[^\]]+\]\(https?:\/\/[^\s)]+\)/.test(text)) return;
-  const html = renderInline(text);
-  if (html !== escapeHtml(text)) {
-    block.innerHTML = html;
-    setCaret(block, 'end');
+  const walker = document.createTreeWalker(block, NodeFilter.SHOW_TEXT);
+  let lastText = null;
+  let node = walker.nextNode();
+  while (node) {
+    if (node.nodeValue && node.nodeValue.length) lastText = node;
+    node = walker.nextNode();
   }
+  if (!lastText) return;
+  const text = lastText.nodeValue;
+  if (!INLINE_MD_RE.test(text)) return;
+  const html = renderInline(text);
+  if (html === escapeHtml(text)) return;
+  const template = document.createElement('template');
+  template.innerHTML = html;
+  const parent = lastText.parentNode;
+  if (!parent) return;
+  const nextSibling = lastText.nextSibling;
+  parent.replaceChild(template.content, lastText);
+  const trailing = document.createTextNode('\u200b');
+  parent.insertBefore(trailing, nextSibling);
+  const range = document.createRange();
+  range.setStart(trailing, 1);
+  range.collapse(true);
+  const sel = window.getSelection();
+  sel.removeAllRanges();
+  sel.addRange(range);
 }
 
 function createBlockAfter(block, type) {
   const el = document.createElement('div');
-  el.className = 'blk' + (type === 'li' ? ' md-li' : '');
+  el.className = 'blk' + (type === 'li' ? ' md-li' : (type === 'oli' ? ' md-oli' : ''));
   el.setAttribute('data-type', type || 'p');
   el.setAttribute('contenteditable', 'true');
   el.innerHTML = '';
@@ -507,7 +602,7 @@ function handleEditorKeydown(event) {
   if (!block) return;
 
   if (event.key === ' ' && !event.shiftKey && !event.ctrlKey && !event.metaKey) {
-    const match = block.textContent.match(/^(#{1,3}|>|-)$/);
+    const match = block.textContent.match(/^(#{1,4}|>|[-*+]|\d+\.)$/);
     if (match && caretAtEnd(block)) {
       event.preventDefault();
       const transformed = detectPrefixTransform(match[1] + ' ');
@@ -528,7 +623,7 @@ function handleEditorKeydown(event) {
   if (event.key === 'Enter' && !event.shiftKey) {
     const type = block.dataset.type || 'p';
     const text = block.textContent.trim();
-    if (type === 'p' && text === '---') {
+    if (type === 'p' && (text === '---' || text === '***' || text === '___')) {
       event.preventDefault();
       block.dataset.type = 'hr';
       block.classList.add('md-hr');
@@ -548,13 +643,14 @@ function handleEditorKeydown(event) {
     if (type !== 'p' && text === '') {
       event.preventDefault();
       block.dataset.type = 'p';
-      block.classList.remove('md-li');
+      block.classList.remove('md-li', 'md-oli');
       markDirty();
+      updateToc();
       return;
     }
     autoFormatInline(block);
     event.preventDefault();
-    const nextType = type === 'li' ? 'li' : 'p';
+    const nextType = (type === 'li' || type === 'oli') ? type : 'p';
     createBlockAfter(block, nextType);
     return;
   }
@@ -589,6 +685,8 @@ function ensureSurfaceBlocks() {
 function handleSurfaceInput() {
   const created = ensureSurfaceBlocks();
   if (created) focusBlock(created, 'end');
+  const block = currentBlock();
+  if (block) autoFormatInline(block);
   updateSlashFromCaret();
   updateToc();
   const doc = state.current;
@@ -618,8 +716,10 @@ const SLASH_ITEMS = [
   { id: 'h1', label: 'Titre 1', icon: 'H1', hint: '#', group: 'Bloc', blockType: 'h1' },
   { id: 'h2', label: 'Titre 2', icon: 'H2', hint: '##', group: 'Bloc', blockType: 'h2' },
   { id: 'h3', label: 'Titre 3', icon: 'H3', hint: '###', group: 'Bloc', blockType: 'h3' },
+  { id: 'h4', label: 'Titre 4', icon: 'H4', hint: '####', group: 'Bloc', blockType: 'h4' },
   { id: 'quote', label: 'Citation', icon: '»', hint: '>', group: 'Bloc', blockType: 'quote' },
-  { id: 'li', label: 'Liste à puces', icon: '•', hint: '-', group: 'Bloc', blockType: 'li' },
+  { id: 'li', label: 'Liste à puces', icon: '•', hint: '- * +', group: 'Bloc', blockType: 'li' },
+  { id: 'oli', label: 'Liste numérotée', icon: '1.', hint: '1. ', group: 'Bloc', blockType: 'oli' },
   { id: 'hr', label: 'Séparateur', icon: '—', hint: '---', group: 'Bloc', blockType: 'hr' },
   { id: 'new-doc', label: 'Nouveau document', icon: '+', hint: 'Ctrl N', group: 'Action', command: 'new-doc' },
   { id: 'open-library', label: 'Bibliothèque', icon: '▤', hint: 'Ctrl P', group: 'Action', command: 'open-library' },
@@ -782,6 +882,7 @@ function applySlashBlockType(block, type) {
   }
   block.dataset.type = type;
   block.classList.toggle('md-li', type === 'li');
+  block.classList.toggle('md-oli', type === 'oli');
   block.setAttribute('contenteditable', 'true');
   if (!(block.textContent || '').trim()) setCaret(block, 'start');
   else setCaret(block, 'end');
@@ -1007,7 +1108,7 @@ function openReading() {
   saveCurrent();
   const doc = state.current;
   const title = ($('doc-title').textContent || '').trim() || doc.title || 'Sans titre';
-  const blocks = readBlocksFromDom();
+  const blocks = currentBlocks();
   $('reading-title').textContent = title;
   $('reading-top-title').textContent = title;
   $('reading-content').innerHTML = blocksToHtml(blocks);
@@ -1064,7 +1165,7 @@ async function exportMarkdown() {
   await flushSave();
   if (!state.current) return;
   const title = ($('doc-title').textContent || '').trim() || state.current.title || 'Sans titre';
-  const md = blocksToMarkdown(readBlocksFromDom());
+  const md = currentMarkdown();
   const content = '# ' + title + '\n\n' + md + '\n';
   downloadText(safeFileName(title) + '.md', content, 'text/markdown;charset=utf-8');
 }
@@ -1207,6 +1308,7 @@ const COMMANDS = [
   { id: 'find-replace', label: 'Rechercher et remplacer…', group: 'Édition', hint: 'Ctrl H' },
   { id: 'stats', label: 'Statistiques du document', group: 'Édition', hint: '' },
   { id: 'relecteur', label: 'Relecteur', group: 'Édition', hint: 'à venir' },
+  { id: 'toggle-source', label: 'Code Markdown brut', group: 'Affichage', hint: 'Ctrl Maj M' },
   { id: 'reading', label: 'Mode lecture', group: 'Affichage', hint: 'Ctrl L' },
   { id: 'fullscreen', label: 'Plein écran', group: 'Affichage', hint: 'F11' },
   { id: 'toggle-panels', label: 'Afficher / masquer les panneaux', group: 'Affichage', hint: '' },
@@ -1305,6 +1407,7 @@ function runCommand(id) {
     case 'citations': notYet('Les citations et sources'); break;
     case 'history': notYet('L’historique des versions'); break;
     case 'book': notYet('Le projet livre et les chapitres'); break;
+    case 'toggle-source': setSourceMode(!state.sourceMode); break;
     case 'reading': openReading(); break;
     case 'fullscreen': toggleFullscreen(); break;
     case 'toggle-panels': togglePanels(); break;
@@ -1346,6 +1449,27 @@ function notYet(feature) {
   infoDialog('Bientôt disponible', feature + ' fait partie de la maquette validée et sera branché dans une prochaine étape du prototype.');
 }
 
+function jumpToHeadingInSource(index) {
+  const src = $('source-editor');
+  if (!src) return;
+  const lines = src.value.split('\n');
+  let blockIndex = -1;
+  let offset = 0;
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    if (line.trim()) {
+      blockIndex += 1;
+      if (blockIndex === index) {
+        src.focus();
+        src.setSelectionRange(offset, offset + line.length);
+        src.scrollTop = Math.max(0, src.scrollTop + (i * 22) - 120);
+        return;
+      }
+    }
+    offset += line.length + 1;
+  }
+}
+
 function openFindReplace() {
   const card = showModal(
     '<h2>Rechercher et remplacer</h2>' +
@@ -1363,6 +1487,7 @@ function openFindReplace() {
   const result = card.querySelector('#fr-result');
   function countOccurrences(needle) {
     if (!needle) return 0;
+    if (state.sourceMode) return $('source-editor').value.split(needle).length - 1;
     const blocks = readBlocksFromDom();
     let total = 0;
     blocks.forEach(function (b) {
@@ -1380,6 +1505,22 @@ function openFindReplace() {
     const needle = findInput.value;
     if (!needle) { result.textContent = 'Indiquez un texte à rechercher.'; return; }
     const replacement = replaceInput.value;
+    if (state.sourceMode) {
+      const src = $('source-editor');
+      const text = src.value;
+      const count = text.split(needle).length - 1;
+      if (count > 0) {
+        src.value = text.split(needle).join(replacement);
+        resizeSourceEditor();
+        updateToc();
+        updateSubline();
+        markDirty();
+        result.textContent = count + ' remplacement(s) effectué(s).';
+      } else {
+        result.textContent = 'Aucune occurrence à remplacer.';
+      }
+      return;
+    }
     const blocks = readBlocksFromDom();
     let edited = 0;
     blocks.forEach(function (b) {
@@ -1410,7 +1551,7 @@ function openFindReplace() {
 }
 
 function openStats() {
-  const blocks = readBlocksFromDom();
+  const blocks = currentBlocks();
   const words = countWords(blocks);
   const chars = blocks.map(function (b) { return b && b.text ? b.text : ''; }).join(' ').replace(/[#>*`_\-\[\]()!]/g, ' ').replace(/\s+/g, ' ').trim().length;
   const paragraphs = blocks.filter(function (b) { return b && b.type === 'p' && (b.text || '').trim(); }).length;
@@ -1525,7 +1666,8 @@ function showHelp() {
     '<h2>Aide et raccourcis</h2>' +
     '<div class="modal-help">' +
     '<p><strong>Markdown vivant :</strong> tapez <code># </code>, <code>## </code>, <code>&gt; </code>, <code>- </code> puis espace pour transformer le bloc ; <code>---</code> puis Entrée pour un séparateur ; <code>**gras**</code>, <code>*italique*</code>, <code>`code`</code> se forment pendant la frappe.</p>' +
-    '<p><strong>Menu slash :</strong> tapez <code>/</code> dans le texte pour ouvrir la liste des commandes au niveau du curseur (Titre 1/2/3, Citation, Liste, Séparateur, actions). Continuez à taper pour filtrer, <kbd>↑</kbd><kbd>↓</kbd> pour choisir, <kbd>Entrée</kbd> pour valider, <kbd>Échap</kbd> pour fermer.</p>' +
+    '<p><strong>Menu slash :</strong> tapez <code>/</code> dans le texte pour ouvrir la liste des commandes au niveau du curseur (Titre 1/2/3/4, Citation, Liste à puces, Liste numérotée, Séparateur, actions). Continuez à taper pour filtrer, <kbd>↑</kbd><kbd>↓</kbd> pour choisir, <kbd>Entrée</kbd> pour valider, <kbd>Échap</kbd> pour fermer.</p>' +
+    '<p><strong>Code Markdown brut :</strong> bouton <code>MD</code> en haut à droite ou <kbd>Ctrl</kbd>+<kbd>Maj</kbd>+<kbd>M</kbd> pour afficher/éditer le Markdown source, puis revenir à l’aperçu (le document reste affiché en encre neutre, sans couleur).</p>' +
     '<p><strong>Raccourcis :</strong><br>' +
     '<kbd>Ctrl</kbd>+<kbd>K</kbd> palette de commandes · <kbd>Ctrl</kbd>+<kbd>P</kbd> basculer de document · <kbd>Ctrl</kbd>+<kbd>S</kbd> enregistrer · <kbd>Ctrl</kbd>+<kbd>E</kbd> exporter en .md · <kbd>Ctrl</kbd>+<kbd>L</kbd> mode lecture · <kbd>Ctrl</kbd>+<kbd>N</kbd> nouveau document · <kbd>F1</kbd> aide · <kbd>Échap</kbd> fermer.</p>' +
     '<p><strong>Stockage :</strong> vos documents restent sur cet appareil (SQLite dans l’application, repli localStorage dans le navigateur).</p>' +
@@ -1614,12 +1756,41 @@ function bindEvents() {
     const item = event.target.closest('[data-goto]');
     if (!item) return;
     const index = parseInt(item.getAttribute('data-goto'), 10);
+    $('toc-list').querySelectorAll('.toc-item').forEach(function (btn) { btn.classList.remove('is-active'); });
+    item.classList.add('is-active');
+    if (state.sourceMode) {
+      jumpToHeadingInSource(index);
+      return;
+    }
     const blocks = $('editor-surface').children;
     const target = blocks[index];
     if (target) {
       target.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      $('toc-list').querySelectorAll('.toc-item').forEach(function (btn) { btn.classList.remove('is-active'); });
-      item.classList.add('is-active');
+    }
+  });
+
+  // Mode source Markdown brut
+  $('source-toggle-btn').addEventListener('click', function () { setSourceMode(!state.sourceMode); });
+  const sourceEditor = $('source-editor');
+  sourceEditor.addEventListener('input', function () {
+    resizeSourceEditor();
+    updateToc();
+    updateSubline();
+    markDirty();
+  });
+  sourceEditor.addEventListener('keydown', function (event) {
+    if (event.key === 'Tab') {
+      event.preventDefault();
+      const start = sourceEditor.selectionStart;
+      const end = sourceEditor.selectionEnd;
+      sourceEditor.setRangeText('  ', start, end, 'end');
+      resizeSourceEditor();
+      updateToc();
+      updateSubline();
+      markDirty();
+    }
+    if (event.key === 'Escape' && !state.slashOpen) {
+      setSourceMode(false);
     }
   });
 
@@ -1710,6 +1881,7 @@ function bindEvents() {
   document.addEventListener('keydown', function (event) {
     const key = String(event.key || '').toLowerCase();
     const mod = event.ctrlKey || event.metaKey;
+    if (mod && event.shiftKey && key === 'm') { event.preventDefault(); if (state.view !== 'editor') showView('editor'); setSourceMode(!state.sourceMode); return; }
     if (mod && key === 'k') { event.preventDefault(); openPalette('commands'); return; }
     if (mod && key === 'p') { event.preventDefault(); openPalette('docs'); return; }
     if (mod && key === 's') { event.preventDefault(); state.dirty = true; saveCurrent(); return; }
@@ -1740,7 +1912,7 @@ function bindEvents() {
       const doc = state.current;
       if (!doc) return;
       doc.title = ($('doc-title').textContent || '').trim() || 'Sans titre';
-      doc.markdown = blocksToMarkdown(readBlocksFromDom());
+      doc.markdown = currentMarkdown();
       doc.updatedAt = Date.now();
       try { storage.saveDoc(doc); } catch (e) { /* tentative */ }
     }

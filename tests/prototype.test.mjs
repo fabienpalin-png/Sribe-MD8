@@ -23,13 +23,22 @@ check('inline code', renderInline('`code`') === '<code>code</code>');
 check('inline link', renderInline('[site](https://example.org)') === '<a href="https://example.org" target="_blank" rel="noopener">site</a>');
 check('inline rejects javascript', renderInline('[x](javascript:alert(1))').indexOf('href') === -1);
 check('inline escape before format', renderInline('**<b>**') === '<strong>&lt;b&gt;</strong>');
+check('inline underscore bold', renderInline('__gras__') === '<strong>gras</strong>');
+check('inline underscore italic', renderInline('_italique_') === '<em>italique</em>');
+check('inline strike', renderInline('~~barré~~') === '<s>barré</s>');
 
 // --- Transformations a la frappe ----------------------------------
 check('prefix h1', JSON.stringify(detectPrefixTransform('# ')) === JSON.stringify({ type: 'h1', rest: '' }));
 check('prefix h2', detectPrefixTransform('## Titre').type === 'h2' && detectPrefixTransform('## Titre').rest === 'Titre');
+check('prefix h3', detectPrefixTransform('### Titre 3').type === 'h3');
+check('prefix h4', detectPrefixTransform('#### Titre 4').type === 'h4' && detectPrefixTransform('#### ').type === 'h4');
 check('prefix quote', detectPrefixTransform('> ').type === 'quote');
-check('prefix list', detectPrefixTransform('- item').type === 'li');
+check('prefix list dash', detectPrefixTransform('- item').type === 'li');
+check('prefix list star', detectPrefixTransform('* item').type === 'li');
+check('prefix list plus', detectPrefixTransform('+ item').type === 'li');
+check('prefix ordered list', detectPrefixTransform('1. item').type === 'oli');
 check('prefix hr', detectPrefixTransform('---').type === 'hr');
+check('prefix hr star', detectPrefixTransform('***').type === 'hr');
 check('prefix normal', detectPrefixTransform('bonjour') === null);
 check('prefix null', detectPrefixTransform(null) === null);
 
@@ -66,6 +75,14 @@ check('toc items', toc.length === 2 && toc[0].level === 1 && toc[1].text === 'So
 check('toc ignores paragraphs', toc.every(item => item.text !== 'Une citation'));
 check('word count', countWords(parseMarkdown('un deux trois')) === 3);
 check('word count empty', countWords(parseMarkdown('')) === 0);
+
+// --- Syntaxes etendues : H4, listes numerotees, separateurs --------
+const extended = parseMarkdown('#### Petit titre\n\n1. premier\n2. second\n\n***\n\n* etoile\n+ plus');
+check('extended types', extended.map(b => b.type).join(',') === 'h4,oli,oli,hr,li,li');
+check('extended h4 text', extended[0].text === 'Petit titre');
+check('extended toc level 4', tocFromBlocks(extended)[0].level === 4);
+check('extended roundtrip', blocksToMarkdown(extended) === '#### Petit titre\n\n1. premier\n2. second\n\n---\n\n- etoile\n- plus');
+check('extended html oli', blocksToHtml(extended).includes('data-type="oli"') && blocksToHtml(extended).includes('md-oli'));
 
 // --- Storage fallback (localStorage) ------------------------------
 const mem = {};

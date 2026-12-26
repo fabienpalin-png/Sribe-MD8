@@ -7,9 +7,14 @@ La version 7 reste intacte dans `MD7/` ; la maquette validée est dans `maquette
 ## Ce qui fonctionne dans ce prototype (étape 2 → 3)
 
 - **Démarrage direct** sur le dernier document ouvert (premier lancement : page blanche prête à écrire).
-- **Éditeur Markdown vivant** : `# `, `## `, `### `, `> `, `- ` puis espace transforment le bloc
-  en direct ; `---` + Entrée crée un séparateur ; `**gras**`, `*italique*`, `` `code` ``,
-  `[lien](https://…)` se forment pendant la frappe ; collage en texte brut.
+- **Éditeur Markdown vivant** : `# ` à `#### `, `> `, `- ` / `* ` / `+ `, `1. ` puis espace
+  transforment le bloc en direct ; `---`, `***`, `___` + Entrée créent un séparateur ;
+  `**gras**`, `__gras__`, `*italique*`, `_italique_`, `` `code` ``, `~~barré~~`,
+  `[lien](https://…)` se forment automatiquement dès la fermeture, sans espace requis ;
+  collage en texte brut.
+- **Mode source Markdown brut** : bouton `MD` en haut à droite ou `Ctrl+Maj+M` ; le texte
+  brut est éditable puis réappliqué à l'aperçu (titres, listes, citations, séparateurs…).
+  Le document est affiché en encre neutre, sans couleur (les menus gardent leurs accents).
 - **Menu slash au curseur** : taper `/` dans le texte ouvre un menu flottant au niveau du curseur
   (Titre 1/2/3, Citation, Liste, Séparateur, actions) ; filtrer en continuant à taper, `↑↓`
   choisir, `Entrée` valider, `Échap` fermer.
