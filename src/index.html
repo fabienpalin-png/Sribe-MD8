@@ -20,7 +20,10 @@
           <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11.5 4.5 6 10l5.5 5.5"/></svg>
           Bibliothèque
         </button>
-        <div class="editor-top-title" id="top-doc-title">ScribeMD</div>
+        <div class="editor-head-center">
+          <div class="editor-top-title editable-title" id="doc-title" contenteditable="true" spellcheck="true" role="textbox" aria-label="Titre du document">Sans titre</div>
+          <div class="editor-head-stats" id="header-stats"></div>
+        </div>
         <div class="editor-top-right">
           <span class="save-state" id="save-state" title="Enregistré automatiquement sur cet appareil">
             <span class="dot"></span>
@@ -62,8 +65,6 @@
         <div class="editor-center">
           <div class="editor-scroll" id="editor-scroll">
             <article class="page" id="editor-page">
-              <h1 class="doc-title-editable" id="doc-title" contenteditable="true" spellcheck="true" role="textbox" aria-label="Titre du document">Sans titre</h1>
-              <div class="doc-subline" id="doc-subline"></div>
               <div class="prose" id="editor-surface" contenteditable="true" spellcheck="true" lang="fr" role="textbox" aria-multiline="true" aria-label="Texte du document"></div>
               <textarea class="source-editor hidden" id="source-editor" spellcheck="false" aria-label="Code Markdown brut" placeholder="# Titre&#10;&#10;Votre Markdown ici…"></textarea>
             </article>
@@ -75,17 +76,27 @@
         </div>
 
         <!-- Droite : sommaire cliquable -->
-        <aside class="editor-toc" id="doc-toc" aria-label="Sommaire du document">
-          <div class="panel-head">
-            <h2>Sommaire</h2>
-            <button class="panel-fold" id="fold-toc-btn" type="button" aria-label="Replier le sommaire" title="Replier">
+        <aside class="editor-toc" id="doc-toc" aria-label="Sommaire et statistiques">
+          <div class="panel-head right-panel-head">
+            <div class="side-tabs" id="right-panel-tabs" role="tablist" aria-label="Panneau de droite">
+              <button type="button" class="side-tab is-active" data-right-tab="toc" role="tab" aria-selected="true">Sommaire</button>
+              <button type="button" class="side-tab" data-right-tab="stats" role="tab" aria-selected="false">Statistiques</button>
+            </div>
+            <button class="panel-fold" id="fold-toc-btn" type="button" aria-label="Replier le panneau" title="Replier">
               <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 4.5 13 10l-5 5.5"/></svg>
             </button>
           </div>
-          <nav class="toc-list" id="toc-list" aria-label="Titres du document"></nav>
-          <div class="toc-progress">
-            <div class="bar"><i id="toc-progress-bar"></i></div>
-            <span id="toc-progress-text">0 mot</span>
+
+          <div class="right-panel-body" id="toc-panel">
+            <nav class="toc-list" id="toc-list" aria-label="Titres du document"></nav>
+            <div class="toc-progress">
+              <div class="bar"><i id="toc-progress-bar"></i></div>
+              <span id="toc-progress-text">0 mot</span>
+            </div>
+          </div>
+
+          <div class="right-panel-body hidden" id="stats-panel">
+            <div id="stats-content"></div>
           </div>
         </aside>
       </div>

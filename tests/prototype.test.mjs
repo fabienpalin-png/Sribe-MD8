@@ -4,6 +4,7 @@ import {
   escapeHtml, renderInline, detectPrefixTransform, parseMarkdown,
   blocksToMarkdown, blocksToHtml, tocFromBlocks, countWords
 } from '../src/js/markdown.js';
+import { computeStatistics, normalizeMarkdownToText, tokenizeWords, splitSentences } from '../src/js/stats.js';
 
 let failures = 0;
 let total = 0;
@@ -83,6 +84,25 @@ check('extended h4 text', extended[0].text === 'Petit titre');
 check('extended toc level 4', tocFromBlocks(extended)[0].level === 4);
 check('extended roundtrip', blocksToMarkdown(extended) === '#### Petit titre\n\n1. premier\n2. second\n\n---\n\n- etoile\n- plus');
 check('extended html oli', blocksToHtml(extended).includes('data-type="oli"') && blocksToHtml(extended).includes('md-oli'));
+
+// --- Statistiques et repetitions ---------------------------------
+const statsMd = '# Titre\n\nLe chat voit le chat. Le chien voit le chat.\n\n> **gras** et [lien](https://example.org)';
+const flat = normalizeMarkdownToText(statsMd);
+check('stats strip markdown', flat.indexOf('#') === -1 && flat.indexOf('**') === -1 && flat.indexOf('https://') === -1 && flat.indexOf('gras') !== -1);
+check('stats tokenize accents', tokenizeWords('Écrire, déjà l’été').length === 3);
+check('stats sentences', splitSentences('Une phrase. Une autre ! Et une ?').length === 3);
+const stats = computeStatistics(statsMd, { excludeStopwords: true });
+check('stats total words', stats.totalWords === tokenizeWords(flat).length && stats.totalWords >= 14);
+check('stats chat repeated 3', stats.repeatedWords.some(e => e[0] === 'chat' && e[1] === 3));
+check('stats voit repeated 2', stats.repeatedWords.some(e => e[0] === 'voit' && e[1] === 2));
+check('stats stopwords excluded', !stats.repeatedWords.some(e => e[0] === 'le'));
+const statsAll = computeStatistics(statsMd, { excludeStopwords: false });
+check('stats stopwords included', statsAll.repeatedWords.some(e => e[0] === 'le' && e[1] === 4));
+check('stats unique/diversity', stats.uniqueWords > 0 && stats.uniqueWords <= stats.totalWords && stats.lexicalDiversity > 0 && stats.lexicalDiversity <= 100);
+check('stats sentences count', stats.totalSentences >= 2 && stats.longestSentence && stats.shortestSentence);
+check('stats chars', stats.totalCharactersWithSpaces >= stats.totalCharactersNoSpaces && stats.totalCharactersNoSpaces === flat.replace(/\s/g, '').length);
+const emptyStats = computeStatistics('', { excludeStopwords: true });
+check('stats empty', emptyStats.totalWords === 0 && emptyStats.totalSentences === 0 && emptyStats.topRepeatedWords.length === 0 && emptyStats.lexicalDiversity === 0);
 
 // --- Storage fallback (localStorage) ------------------------------
 const mem = {};

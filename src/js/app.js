@@ -6,6 +6,7 @@ import {
   detectPrefixTransform, tocFromBlocks, countWords, escapeHtml
 } from './markdown.js';
 import { storage, newId } from './storage.js';
+import { computeStatistics, formatDecimal, escapeRegExp } from './stats.js';
 
 const $ = function (id) { return document.getElementById(id); };
 
@@ -38,6 +39,11 @@ const state = {
   slashItems: [],
   slashIndex: 0,
   sourceMode: false,
+  rightPanelTab: 'toc',
+  excludeStopwords: true,
+  lastStats: null,
+  currentHighlightTerm: '',
+  statsTimer: null,
   storageMode: 'localStorage',
   readingReturn: 'editor'
 };
@@ -93,6 +99,7 @@ async function loadSettings() {
   s.width = parseInt(await storage.getSetting('ui_width', '41'), 10) || 41;
   s.theme = await storage.getSetting('ui_theme', 'light');
   s.panels = (await storage.getSetting('ui_panels', 'true')) !== 'false';
+  state.excludeStopwords = (await storage.getSetting('ui_stats_stopwords', 'true')) !== 'false';
   state.panelSide = s.panels;
   state.panelToc = s.panels;
 }
@@ -324,6 +331,7 @@ function setSourceMode(enabled) {
   if (want === state.sourceMode) { updateSourceUi(); return; }
   const surface = $('editor-surface');
   const src = $('source-editor');
+  clearRepeatHighlight(false);
   if (want) {
     closeSlashMenu();
     src.value = blocksToMarkdown(readBlocksFromDom());
@@ -351,6 +359,7 @@ function setSourceMode(enabled) {
     const target = surface.querySelector('.blk');
     if (target) focusBlock(target, 'end');
   }
+  if (state.rightPanelTab === 'stats') renderStatsPanel();
 }
 
 function renderBlocksIntoEditor(blocks) {
@@ -364,11 +373,11 @@ function renderDoc(current) {
   state.current = current;
   const doc = state.current;
   state.sourceMode = false;
+  clearRepeatHighlight();
   $('source-editor').classList.add('hidden');
   $('source-editor').value = '';
   $('editor-surface').classList.remove('hidden');
   $('doc-title').textContent = doc.title || 'Sans titre';
-  $('top-doc-title').textContent = doc.title || 'Sans titre';
   document.title = (doc.title || 'Sans titre') + ' — ScribeMD 8';
   renderBlocksIntoEditor(parseMarkdown(doc.markdown || ''));
   updateSubline();
@@ -376,17 +385,21 @@ function renderDoc(current) {
   renderDocSwitcher();
   updateEditorProgress();
   updateSourceUi();
+  if (state.rightPanelTab === 'stats') renderStatsPanel();
   setSaveLabel('Prêt', 'idle');
 }
 
 function updateSubline() {
-  const el = $('doc-subline');
+  const el = $('header-stats');
   if (!el || !state.current) return;
-  const words = currentBlocks ? countWords(currentBlocks()) : wordCountOfDoc(state.current);
-  const date = formatDateLong(state.current.updatedAt || Date.now());
-  el.innerHTML = '<span>Local</span><span class="sep"></span><span>' + escapeHtml(date) + '</span>' +
-    '<span class="sep"></span><span>' + words + ' mot' + (words > 1 ? 's' : '') + '</span>' +
-    '<span class="sep"></span><span>' + (state.sourceMode ? 'Code Markdown brut' : 'Markdown natif') + '</span>';
+  const blocks = currentBlocks();
+  const words = countWords(blocks);
+  const reading = Math.max(1, Math.round(words / 200));
+  const when = state.current.updatedAt ? formatRelative(state.current.updatedAt) : 'à l’instant';
+  el.innerHTML = '<span>' + words + ' mot' + (words > 1 ? 's' : '') + '</span>' +
+    '<span class="sep"></span><span>' + reading + ' min de lecture</span>' +
+    '<span class="sep"></span><span>' + (state.sourceMode ? 'Code Markdown brut' : 'Markdown natif') + '</span>' +
+    '<span class="sep"></span><span>Modifié ' + escapeHtml(when) + '</span>';
 }
 
 function updateToc() {
@@ -404,6 +417,226 @@ function updateToc() {
   const words = countWords(blocks);
   const wordsEl = $('toc-progress-text');
   if (wordsEl) wordsEl.textContent = words + ' mot' + (words > 1 ? 's' : '') + ' · ' + currentScrollPercent() + ' %';
+}
+
+// ------------------------------------------------------------
+// Panneau de droite : Sommaire / Statistiques + surlignage des répétitions
+// ------------------------------------------------------------
+
+function setRightPanelTab(tab) {
+  state.rightPanelTab = tab === 'stats' ? 'stats' : 'toc';
+  const tabs = document.querySelectorAll('#right-panel-tabs .side-tab');
+  tabs.forEach(function (btn) {
+    const active = btn.getAttribute('data-right-tab') === state.rightPanelTab;
+    btn.classList.toggle('is-active', active);
+    btn.setAttribute('aria-selected', active ? 'true' : 'false');
+  });
+  const tocPanel = $('toc-panel');
+  const statsPanel = $('stats-panel');
+  if (tocPanel) tocPanel.classList.toggle('hidden', state.rightPanelTab !== 'toc');
+  if (statsPanel) statsPanel.classList.toggle('hidden', state.rightPanelTab !== 'stats');
+  if (state.rightPanelTab === 'stats') renderStatsPanel();
+}
+
+function scheduleStatsUpdate() {
+  clearTimeout(state.statsTimer);
+  state.statsTimer = setTimeout(function () {
+    if (state.rightPanelTab === 'stats') renderStatsPanel();
+  }, 180);
+}
+
+function setStatsStatus(message, isError) {
+  const el = $('stats-highlight-status');
+  if (!el) return;
+  el.textContent = message || '';
+  el.classList.toggle('is-error', Boolean(isError));
+}
+
+function renderStatsPanel() {
+  const host = $('stats-content');
+  if (!host) return;
+  const stats = computeStatistics(currentMarkdown(), { excludeStopwords: state.excludeStopwords });
+  state.lastStats = stats;
+  const maxCount = stats.topRepeatedWords.length ? stats.topRepeatedWords[0][1] : 1;
+
+  const repeats = stats.topRepeatedWords.length
+    ? stats.topRepeatedWords.map(function (entry) {
+        const word = entry[0];
+        const count = entry[1];
+        const width = Math.max(6, Math.round((count / maxCount) * 100));
+        return '<button type="button" class="repeat-item' + (state.currentHighlightTerm === word ? ' is-active' : '') + '" data-repeat-word="' + escapeHtml(word) + '" title="Surligner les occurrences de « ' + escapeHtml(word) + ' »">' +
+          '<span class="repeat-word">' + escapeHtml(word) + '</span>' +
+          '<span class="repeat-bar"><i style="width:' + width + '%"></i></span>' +
+          '<span class="repeat-count">' + count + '</span></button>';
+      }).join('')
+    : '<p class="stats-empty">Aucune répétition détectée.</p>';
+
+  const phrases = stats.longestSentences.length
+    ? stats.longestSentences.slice(0, 5).map(function (entry, index) {
+        const short = entry.text.length > 74 ? entry.text.slice(0, 74) + '…' : entry.text;
+        return '<button type="button" class="stats-phrase' + (state.currentHighlightTerm === entry.text ? ' is-active' : '') + '" data-phrase="' + escapeHtml(entry.text) + '">' +
+          '<span class="phrase-len">' + entry.length + ' mots</span>' +
+          '<span class="phrase-text">' + (index + 1) + '. ' + escapeHtml(short) + '</span></button>';
+      }).join('')
+    : '<p class="stats-empty">Aucune phrase détectée.</p>';
+
+  host.innerHTML =
+    '<div class="stats-summary">' +
+      '<div class="stat-tile"><span>Mots</span><strong>' + formatDecimal(stats.totalWords) + '</strong></div>' +
+      '<div class="stat-tile"><span>Phrases</span><strong>' + formatDecimal(stats.totalSentences) + '</strong></div>' +
+      '<div class="stat-tile"><span>Mots différents</span><strong>' + formatDecimal(stats.uniqueWords) + '</strong></div>' +
+      '<div class="stat-tile"><span>Diversité lexicale</span><strong>' + formatDecimal(stats.lexicalDiversity) + ' %</strong></div>' +
+    '</div>' +
+    '<div class="stats-card">' +
+      '<h3>Texte</h3>' +
+      '<div class="stats-row"><span>Caractères (avec espaces)</span><strong>' + formatDecimal(stats.totalCharactersWithSpaces) + '</strong></div>' +
+      '<div class="stats-row"><span>Caractères (sans espaces)</span><strong>' + formatDecimal(stats.totalCharactersNoSpaces) + '</strong></div>' +
+      '<div class="stats-row"><span>Longueur moyenne des phrases</span><strong>' + formatDecimal(stats.averageSentenceLength) + ' mots</strong></div>' +
+      '<div class="stats-row"><span>Lecture estimée</span><strong>' + stats.readingMinutes + ' min</strong></div>' +
+    '</div>' +
+    '<div class="stats-card">' +
+      '<div class="stats-card-head">' +
+        '<h3>Répétitions</h3>' +
+        '<label class="stats-check"><input type="checkbox" id="stats-stopwords"' + (state.excludeStopwords ? ' checked' : '') + '> sans mots-outils</label>' +
+      '</div>' +
+      '<p class="stats-hint">Cliquez un mot pour surligner toutes ses occurrences dans le document.</p>' +
+      '<div class="stats-repeats" id="stats-repeats">' + repeats + '</div>' +
+      '<p class="stats-highlight-status" id="stats-highlight-status">' + (state.currentHighlightTerm ? 'Occurrences surlignées pour « ' + escapeHtml(state.currentHighlightTerm) + ' ».' : '') + '</p>' +
+    '</div>' +
+    '<div class="stats-card">' +
+      '<h3>Phrases les plus longues</h3>' +
+      '<p class="stats-hint">Cliquez une phrase pour la surligner dans le document.</p>' +
+      '<div class="stats-phrases">' + phrases + '</div>' +
+    '</div>';
+}
+
+function rangeFromOffsets(nodes, start, end) {
+  function locate(offset) {
+    for (let i = 0; i < nodes.length; i++) {
+      const info = nodes[i];
+      const len = info.node.nodeValue.length;
+      if (offset >= info.start && offset <= info.start + len) {
+        return { node: info.node, offset: offset - info.start };
+      }
+    }
+    return null;
+  }
+  const a = locate(start);
+  const b = locate(end);
+  if (!a || !b) return null;
+  try {
+    const range = document.createRange();
+    range.setStart(a.node, a.offset);
+    range.setEnd(b.node, b.offset);
+    return range;
+  } catch (e) {
+    return null;
+  }
+}
+
+function rangesForTerm(root, term, wholeWord) {
+  const ranges = [];
+  const needle = String(term || '');
+  if (!root || !needle) return ranges;
+  const blocks = root.querySelectorAll('.blk');
+  blocks.forEach(function (block) {
+    if (block.getAttribute('data-type') === 'hr') return;
+    const walker = document.createTreeWalker(block, NodeFilter.SHOW_TEXT);
+    const nodes = [];
+    let full = '';
+    let n = walker.nextNode();
+    while (n) {
+      if (n.nodeValue && n.nodeValue.length) {
+        nodes.push({ node: n, start: full.length });
+        full += n.nodeValue;
+      }
+      n = walker.nextNode();
+    }
+    if (!full) return;
+    let pattern;
+    try {
+      pattern = wholeWord
+        ? new RegExp('(?<![\\p{L}\\p{N}])' + escapeRegExp(needle) + '(?![\\p{L}\\p{N}])', 'giu')
+        : new RegExp(escapeRegExp(needle), 'gi');
+    } catch (e) {
+      pattern = new RegExp(escapeRegExp(needle), 'gi');
+    }
+    let match;
+    while ((match = pattern.exec(full))) {
+      const range = rangeFromOffsets(nodes, match.index, match.index + match[0].length);
+      if (range) ranges.push(range);
+      if (match.index === pattern.lastIndex) pattern.lastIndex += 1;
+    }
+  });
+  return ranges;
+}
+
+function applyHighlightRanges(ranges) {
+  if (window.CSS && CSS.highlights && typeof Highlight !== 'undefined') {
+    try {
+      const highlight = new Highlight();
+      ranges.forEach(function (range) { highlight.add(range); });
+      CSS.highlights.set('md-repeat', highlight);
+      return true;
+    } catch (e) { /* repli */ }
+  }
+  try {
+    const sel = window.getSelection();
+    sel.removeAllRanges();
+    if (ranges[0]) sel.addRange(ranges[0]);
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+
+function clearRepeatHighlight(updateStatus) {
+  state.currentHighlightTerm = '';
+  if (window.CSS && CSS.highlights && typeof CSS.highlights.delete === 'function') {
+    try { CSS.highlights.delete('md-repeat'); } catch (e) { /* ignore */ }
+  }
+  if (updateStatus) {
+    setStatsStatus('Surlignage effacé.');
+    document.querySelectorAll('#stats-content .is-active').forEach(function (el) { el.classList.remove('is-active'); });
+  }
+}
+
+function highlightInDocument(term, wholeWord, kind) {
+  const value = String(term || '');
+  if (!value) return;
+  if (state.sourceMode) {
+    setStatsStatus('Surlignage disponible en aperçu (pas en code Markdown brut).', true);
+    return;
+  }
+  if (state.currentHighlightTerm === value) {
+    clearRepeatHighlight(true);
+    return;
+  }
+  clearRepeatHighlight(false);
+  const surface = $('editor-surface');
+  const ranges = rangesForTerm(surface, value, wholeWord);
+  if (!ranges.length) {
+    setStatsStatus('Aucune occurrence de « ' + value + ' » dans le document.', true);
+    return;
+  }
+  const applied = applyHighlightRanges(ranges);
+  if (applied) state.currentHighlightTerm = value;
+  document.querySelectorAll('#stats-content .repeat-item, #stats-content .stats-phrase').forEach(function (el) { el.classList.remove('is-active'); });
+  if (kind === 'word') {
+    const btn = document.querySelector('#stats-content .repeat-item[data-repeat-word="' + (window.CSS && CSS.escape ? CSS.escape(value) : value) + '"]');
+    if (btn) btn.classList.add('is-active');
+  } else {
+    const btn = document.querySelector('#stats-content .stats-phrase[data-phrase="' + (window.CSS && CSS.escape ? CSS.escape(value) : value) + '"]');
+    if (btn) btn.classList.add('is-active');
+  }
+  setStatsStatus(ranges.length + ' occurrence' + (ranges.length > 1 ? 's' : '') + ' surlignée' + (ranges.length > 1 ? 's' : '') + ' pour « ' + value + ' ». Cliquez à nouveau pour effacer.');
+  try {
+    const rect = ranges[0].getBoundingClientRect();
+    const scroller = $('editor-scroll');
+    if (scroller && (rect.top < 80 || rect.bottom > window.innerHeight - 130)) {
+      scroller.scrollTop += rect.top - 180;
+    }
+  } catch (e) { /* position ignoree */ }
 }
 
 function currentScrollPercent() {
@@ -471,7 +704,6 @@ async function saveCurrent() {
       state.current.createdAt = saved.createdAt;
     }
     state.dirty = false;
-    $('top-doc-title').textContent = title;
     document.title = title + ' — ScribeMD 8';
     await storage.setSetting('last_doc_id', doc.id);
     await refreshDocs();
@@ -688,6 +920,8 @@ function handleSurfaceInput() {
   const block = currentBlock();
   if (block) autoFormatInline(block);
   updateSlashFromCaret();
+  clearRepeatHighlight(false);
+  scheduleStatsUpdate();
   updateToc();
   const doc = state.current;
   if (doc) {
@@ -1010,7 +1244,8 @@ async function renameDoc(id) {
   if (state.current && state.current.id === id) {
     state.current.title = doc.title;
     $('doc-title').textContent = doc.title;
-    $('top-doc-title').textContent = doc.title;
+    document.title = doc.title + ' — ScribeMD 8';
+    updateSubline();
   }
   await refreshDocs();
   refreshCurrentView();
@@ -1552,22 +1787,37 @@ function openFindReplace() {
 
 function openStats() {
   const blocks = currentBlocks();
-  const words = countWords(blocks);
-  const chars = blocks.map(function (b) { return b && b.text ? b.text : ''; }).join(' ').replace(/[#>*`_\-\[\]()!]/g, ' ').replace(/\s+/g, ' ').trim().length;
+  const stats = computeStatistics(currentMarkdown(), { excludeStopwords: state.excludeStopwords });
   const paragraphs = blocks.filter(function (b) { return b && b.type === 'p' && (b.text || '').trim(); }).length;
-  const headings = blocks.filter(function (b) { return b && (b.type === 'h1' || b.type === 'h2' || b.type === 'h3'); }).length;
-  const quotes = blocks.filter(function (b) { return b && b.type === 'quote'; }).length;
-  const readingMinutes = Math.max(1, Math.round(words / 200));
+  const headings = blocks.filter(function (b) { return b && (b.type === 'h1' || b.type === 'h2' || b.type === 'h3' || b.type === 'h4'); }).length;
+  const topWords = stats.topRepeatedWords.length
+    ? stats.topRepeatedWords.slice(0, 10).map(function (entry) { return escapeHtml(entry[0]) + ' (' + entry[1] + ')'; }).join(' · ')
+    : 'aucune répétition détectée';
+  const longest = stats.longestSentence
+    ? stats.longestSentence.length + ' mots — ' + escapeHtml(stats.longestSentence.text.slice(0, 140))
+    : '—';
   const card = showModal(
     '<h2>Statistiques du document</h2>' +
     '<p>« ' + escapeHtml(state.current ? state.current.title : 'Sans titre') + ' » — calculées en direct, sans réseau.</p>' +
     '<div class="modal-help">' +
-    '<p><strong>' + words + '</strong> mots · <strong>' + chars + '</strong> caractères · <strong>' + paragraphs + '</strong> paragraphes<br>' +
-    '<strong>' + headings + '</strong> titres · <strong>' + quotes + '</strong> citations · lecture ≈ <strong>' + readingMinutes + ' min</strong></p>' +
+    '<p><strong>' + formatDecimal(stats.totalWords) + '</strong> mots · <strong>' + formatDecimal(stats.totalSentences) + '</strong> phrases · <strong>' +
+    formatDecimal(stats.uniqueWords) + '</strong> mots différents · diversité <strong>' + formatDecimal(stats.lexicalDiversity) + ' %</strong><br>' +
+    '<strong>' + formatDecimal(stats.totalCharactersWithSpaces) + '</strong> caractères (avec espaces) · <strong>' + formatDecimal(stats.totalCharactersNoSpaces) + '</strong> sans espaces<br>' +
+    '<strong>' + paragraphs + '</strong> paragraphes · <strong>' + headings + '</strong> titres · lecture ≈ <strong>' + stats.readingMinutes + ' min</strong></p>' +
+    '<p><strong>Répétitions :</strong> ' + topWords + '</p>' +
+    '<p><strong>Phrase la plus longue :</strong> ' + longest + '</p>' +
     '</div>' +
-    '<div class="modal-actions"><button class="btn btn-primary" id="modal-ok-btn" type="button">Fermer</button></div>'
+    '<div class="modal-actions">' +
+    '<button class="btn btn-ghost" id="stats-open-panel-btn" type="button">Ouvrir dans le panneau</button>' +
+    '<button class="btn btn-primary" id="modal-ok-btn" type="button">Fermer</button></div>'
   );
   card.querySelector('#modal-ok-btn').addEventListener('click', hideModal);
+  card.querySelector('#stats-open-panel-btn').addEventListener('click', function () {
+    hideModal();
+    state.panelToc = true;
+    applyPanels();
+    setRightPanelTab('stats');
+  });
   $('modal-overlay').onclick = function (e) { if (e.target === $('modal-overlay')) hideModal(); };
 }
 
@@ -1697,7 +1947,6 @@ function bindEvents() {
   const titleEl = $('doc-title');
   titleEl.addEventListener('input', function () {
     const title = (titleEl.textContent || '').replace(/\s+/g, ' ') || 'Sans titre';
-    $('top-doc-title').textContent = title;
     document.title = title + ' — ScribeMD 8';
     markDirty();
     updateSubline();
@@ -1752,6 +2001,31 @@ function bindEvents() {
     state.panelToc = !state.panelToc;
     applyPanels();
   });
+  // Panneau de droite : bascule Sommaire / Statistiques
+  $('right-panel-tabs').addEventListener('click', function (event) {
+    const btn = event.target.closest('[data-right-tab]');
+    if (!btn) return;
+    setRightPanelTab(btn.getAttribute('data-right-tab'));
+  });
+  $('stats-content').addEventListener('click', function (event) {
+    const repeatBtn = event.target.closest('[data-repeat-word]');
+    if (repeatBtn) {
+      highlightInDocument(repeatBtn.getAttribute('data-repeat-word'), true, 'word');
+      return;
+    }
+    const phraseBtn = event.target.closest('[data-phrase]');
+    if (phraseBtn) {
+      highlightInDocument(phraseBtn.getAttribute('data-phrase'), false, 'phrase');
+    }
+  });
+  $('stats-content').addEventListener('change', function (event) {
+    if (event.target && event.target.id === 'stats-stopwords') {
+      state.excludeStopwords = event.target.checked;
+      storage.setSetting('ui_stats_stopwords', String(state.excludeStopwords));
+      renderStatsPanel();
+    }
+  });
+
   $('toc-list').addEventListener('click', function (event) {
     const item = event.target.closest('[data-goto]');
     if (!item) return;
@@ -1773,6 +2047,8 @@ function bindEvents() {
   $('source-toggle-btn').addEventListener('click', function () { setSourceMode(!state.sourceMode); });
   const sourceEditor = $('source-editor');
   sourceEditor.addEventListener('input', function () {
+    clearRepeatHighlight(false);
+    scheduleStatsUpdate();
     resizeSourceEditor();
     updateToc();
     updateSubline();

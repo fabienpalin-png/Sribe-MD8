@@ -18,7 +18,12 @@ La version 7 reste intacte dans `MD7/` ; la maquette validée est dans `maquette
 - **Menu slash au curseur** : taper `/` dans le texte ouvre un menu flottant au niveau du curseur
   (Titre 1/2/3, Citation, Liste, Séparateur, actions) ; filtrer en continuant à taper, `↑↓`
   choisir, `Entrée` valider, `Échap` fermer.
-- **Sommaire cliquable** à droite (généré depuis les titres), panneaux repliables.
+- **Titre dans l'en-tête** avec statistiques (mots, temps de lecture, mode, dernière modification) —
+  un seul affichage du titre, éditable dans la barre de fenêtre.
+- **Panneau de droite à bascule Sommaire / Statistiques** : mots, phrases, mots différents,
+  diversité lexicale, caractères, longueur moyenne des phrases ; **répétitions** (mots-outils
+  exclus par défaut, bascule possible), clic sur un mot ou une phrase pour surligner ses
+  occurrences dans le document (surlignage neutre, sans couleur).
 - **Bascule de documents** à gauche, sauvegarde automatique silencieuse, compteur de mots.
 - **Bibliothèque locale** : créer, ouvrir, rechercher, renommer, dupliquer, épingler, exporter
   `.md`, mettre à la corbeille, restaurer, supprimer définitivement ; import de fichier `.md`.
