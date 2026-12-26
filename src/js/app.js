@@ -954,7 +954,14 @@ async function runProofread() {
   state.proofMatches = [];
   renderProofPanel();
   try {
-    const grammar = await import('./grammar.js');
+    let grammar = null;
+    try {
+      grammar = await import('./grammar.js');
+    } catch (importError) {
+      // Deuxieme tentative sans cache (module absent au moment du premier chargement,
+      // ou serveur d'apercu redemarre entre-temps).
+      grammar = await import('./grammar.js?v=' + Date.now());
+    }
     const matches = await grammar.checkLocally(text);
     if (gen !== state.proofGeneration) return;
     const dictSet = new Set(state.docDictionary);
@@ -966,7 +973,11 @@ async function runProofread() {
     state.proofAnalyzed = true;
   } catch (error) {
     if (gen !== state.proofGeneration) return;
-    state.proofError = 'Correcteur local indisponible : ' + (error && error.message ? error.message : String(error));
+    const raw = error && error.message ? error.message : String(error);
+    const isLoadError = /dynamically imported module|Failed to fetch|Importing a module script failed|error loading/i.test(raw);
+    state.proofError = isLoadError
+      ? 'Correcteur local indisponible : le module du correcteur n’a pas pu être chargé. Vérifiez que l’aperçu est lancé depuis MD8\\v1 (node tools\\serve.mjs), puis rechargez la page avec Ctrl+F5.'
+      : 'Correcteur local indisponible : ' + raw;
     state.proofAnalyzed = false;
   }
   state.proofBusy = false;
