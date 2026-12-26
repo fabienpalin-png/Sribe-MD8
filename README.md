@@ -32,6 +32,11 @@ La version 7 reste intacte dans `MD7/` ; la maquette validée est dans `maquette
   sans masquer le document ; sauvegarde auto, panneaux, police (dont OpenDyslexic), taille,
   interligne, largeur, thème clair/sombre s'appliquent **en direct** pendant qu'on règle ;
   export/restauration de toutes les données (JSON).
+- **Prédiction de mots / autocorrection pendant la frappe** (activable dans Réglages → Écriture
+  ou menu Écriture) : complétion du mot en cours (vocabulaire du document, mots fréquents,
+  mots appris) et proposition du mot suivant ; les propositions après un déterminant respectent
+  l'accord en genre et en nombre (`le/la/les/un/une/des/mon/ma…`). `Tab` ou clic accepte,
+  `↑`/`↓` choisit, `Échap` masque.
 - **Relecteur local Grammalecte** (hors ligne, moteur embarqué dans `src/grammar/`) : bouton ✓
   dans l'en-tête, `Ctrl+R`, menu Édition ou onglet « Relecteur » du panneau de droite. Fautes
   soulignées discrètement (surlignage neutre, sans couleur), liste des propositions avec

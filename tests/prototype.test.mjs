@@ -5,6 +5,7 @@ import {
   blocksToMarkdown, blocksToHtml, tocFromBlocks, countWords
 } from '../src/js/markdown.js';
 import { computeStatistics, normalizeMarkdownToText, tokenizeWords, splitSentences } from '../src/js/stats.js';
+import { predictCompletions, predictNextWords, currentWordContext, applyCase, isAgreeingCandidate } from '../src/js/prediction.js';
 
 let failures = 0;
 let total = 0;
@@ -103,6 +104,24 @@ check('stats sentences count', stats.totalSentences >= 2 && stats.longestSentenc
 check('stats chars', stats.totalCharactersWithSpaces >= stats.totalCharactersNoSpaces && stats.totalCharactersNoSpaces === flat.replace(/\s/g, '').length);
 const emptyStats = computeStatistics('', { excludeStopwords: true });
 check('stats empty', emptyStats.totalWords === 0 && emptyStats.totalSentences === 0 && emptyStats.topRepeatedWords.length === 0 && emptyStats.lexicalDiversity === 0);
+
+// --- Prediction de mots -------------------------------------------
+check('prediction context completion', currentWordContext('bonjour att').kind === 'completion' && currentWordContext('bonjour att').prefix === 'att');
+check('prediction context next', currentWordContext('bonjour ').kind === 'next' && currentWordContext('bonjour ').previous === 'bonjour');
+check('prediction context none', currentWordContext('').kind === 'none');
+check('prediction min prefix', predictCompletions('a', '', [], 3).length === 0);
+const comp = predictCompletions('att', '', [], 3);
+check('prediction common attention', comp.length > 0 && comp.length <= 3 && comp[0].toLowerCase() === 'attention');
+check('prediction doc priority', predictCompletions('att', 'attention attention attention', [], 3)[0].toLowerCase() === 'attention');
+check('prediction learned', predictCompletions('aty', '', ['atypique'], 3)[0] === 'atypique');
+check('prediction case', predictCompletions('Att', '', [], 1)[0].startsWith('Att') && applyCase('ATT', 'attention') === 'ATTENTION');
+check('prediction next bigram', predictNextWords('bonjour', 'bonjour monde bonjour monde bonjour ami', 3)[0] === 'monde');
+check('prediction next fallback', predictNextWords('le', '', 3).includes('monde'));
+check('prediction next empty', predictNextWords('', 'monde', 3).length === 0);
+check('prediction agreement', isAgreeingCandidate('une', 'page') === true && isAgreeingCandidate('une', 'monde') === false && isAgreeingCandidate('le', 'monde') === true && isAgreeingCandidate('le', 'page') === false);
+check('prediction next respects gender', !predictNextWords('une', 'une monde une monde', 3).includes('monde') && predictNextWords('une', 'une monde une monde', 3).length > 0);
+check('prediction next rejects wrong doc bigram', predictNextWords('les', 'les page les page', 3).every(w => w !== 'page'));
+check('prediction next keeps right doc bigram', predictNextWords('les', 'les pages les pages', 3)[0] === 'pages');
 
 // --- Storage fallback (localStorage) ------------------------------
 const mem = {};

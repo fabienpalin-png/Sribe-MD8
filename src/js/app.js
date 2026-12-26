@@ -7,6 +7,7 @@ import {
 } from './markdown.js';
 import { storage, newId } from './storage.js';
 import { computeStatistics, formatDecimal, escapeRegExp } from './stats.js';
+import { predictCompletions, predictNextWords, currentWordContext } from './prediction.js';
 
 const $ = function (id) { return document.getElementById(id); };
 
@@ -23,7 +24,9 @@ const state = {
     lh: 182,
     width: 41,
     theme: 'light',
-    panels: true
+    panels: true,
+    prediction: true,
+    learnedWords: []
   },
   panelSide: true,
   panelToc: true,
@@ -56,6 +59,7 @@ const state = {
   proofCurrentIndex: -1,
   proofTimer: null,
   proofGeneration: 0,
+  prediction: { items: [], index: 0, context: null, suppress: false },
   storageMode: 'localStorage',
   readingReturn: 'editor'
 };
@@ -111,6 +115,11 @@ async function loadSettings() {
   s.width = parseInt(await storage.getSetting('ui_width', '41'), 10) || 41;
   s.theme = await storage.getSetting('ui_theme', 'light');
   s.panels = (await storage.getSetting('ui_panels', 'true')) !== 'false';
+  s.prediction = (await storage.getSetting('ui_prediction', 'true')) !== 'false';
+  try {
+    const learned = JSON.parse(await storage.getSetting('ui_learned_words', '[]'));
+    s.learnedWords = Array.isArray(learned) ? learned.filter(function (w) { return typeof w === 'string'; }).slice(0, 400) : [];
+  } catch (e) { s.learnedWords = []; }
   state.excludeStopwords = (await storage.getSetting('ui_stats_stopwords', 'true')) !== 'false';
   state.panelSide = s.panels;
   state.panelToc = s.panels;
@@ -144,6 +153,8 @@ function applySettings() {
   set('set-width', s.width);
   set('set-theme', s.theme);
   const autosave = $('set-autosave'); if (autosave) autosave.checked = s.autosave;
+  const predictionToggle = $('set-prediction'); if (predictionToggle) predictionToggle.checked = s.prediction;
+  if (!s.prediction) hidePredictionBar();
   const panels = $('set-panels'); if (panels) panels.checked = state.panelSide || state.panelToc;
   const sizeVal = $('set-size-val'); if (sizeVal) sizeVal.textContent = s.size + ' px';
   const lhVal = $('set-lh-val'); if (lhVal) lhVal.textContent = (s.lh / 100).toFixed(1).replace('.', ',');
@@ -339,6 +350,7 @@ function updateSourceUi() {
 
 function setSourceMode(enabled) {
   if (!state.current) return;
+  hidePredictionBar();
   const want = Boolean(enabled);
   if (want === state.sourceMode) { updateSourceUi(); return; }
   const surface = $('editor-surface');
@@ -386,6 +398,7 @@ function renderDoc(current) {
   state.current = current;
   const doc = state.current;
   state.sourceMode = false;
+  hidePredictionBar();
   clearRepeatHighlight();
   $('source-editor').classList.add('hidden');
   $('source-editor').value = '';
@@ -1056,6 +1069,158 @@ function applyAllProofFixes() {
   runProofread();
 }
 
+// ------------------------------------------------------------
+// Prédiction de mots pendant la frappe (complétion + mot suivant)
+// ------------------------------------------------------------
+
+function editorPlainText() {
+  const surface = $('editor-surface');
+  if (!surface) return '';
+  return Array.from(surface.children)
+    .map(function (block) { return (block.textContent || '').replace(/\u200b/g, ' '); })
+    .join('\n');
+}
+
+function renderPredictionBar() {
+  const bar = $('prediction-bar');
+  if (!bar) return;
+  if (!state.prediction.items.length) {
+    bar.classList.add('hidden');
+    return;
+  }
+  const label = state.prediction.context && state.prediction.context.kind === 'next' ? 'Mot suivant' : 'Prédiction';
+  bar.innerHTML = '<span class="prediction-label">' + escapeHtml(label) + '</span>' +
+    state.prediction.items.map(function (word, index) {
+      return '<button type="button" class="prediction-item' + (index === state.prediction.index ? ' is-selected' : '') + '" data-prediction-index="' + index + '" role="option" aria-selected="' + (index === state.prediction.index ? 'true' : 'false') + '">' + escapeHtml(word) + '</button>';
+    }).join('') +
+    '<span class="prediction-key">Tab</span>';
+  bar.classList.remove('hidden');
+}
+
+function positionPredictionBar(range) {
+  const bar = $('prediction-bar');
+  if (!bar || bar.classList.contains('hidden')) return;
+  let rect = null;
+  try {
+    const r = range.getBoundingClientRect();
+    if (r && (r.width || r.height || r.top || r.left)) rect = r;
+  } catch (e) { /* ignore */ }
+  if (!rect) {
+    try {
+      const sel = window.getSelection();
+      if (sel && sel.rangeCount) {
+        const r2 = sel.getRangeAt(0).getBoundingClientRect();
+        if (r2 && (r2.width || r2.height || r2.top || r2.left)) rect = r2;
+      }
+    } catch (e) { /* ignore */ }
+  }
+  if (!rect) return;
+  const margin = 8;
+  const w = bar.offsetWidth || 240;
+  const h = bar.offsetHeight || 34;
+  let left = Math.min(window.innerWidth - w - margin, Math.max(margin, rect.left));
+  let top = rect.bottom + 8;
+  if (top + h > window.innerHeight - margin) top = Math.max(margin, rect.top - h - 8);
+  bar.style.left = Math.round(left) + 'px';
+  bar.style.top = Math.round(top) + 'px';
+}
+
+function hidePredictionBar() {
+  state.prediction.items = [];
+  state.prediction.index = 0;
+  state.prediction.context = null;
+  const bar = $('prediction-bar');
+  if (bar) {
+    bar.classList.add('hidden');
+    bar.innerHTML = '';
+  }
+}
+
+function updatePredictionBar() {
+  if (!state.settings.prediction || state.sourceMode || state.prediction.suppress || state.slashOpen) {
+    hidePredictionBar();
+    return;
+  }
+  if (!$('modal-overlay').classList.contains('hidden') || !$('palette-overlay').classList.contains('hidden') || !$('main-menu').classList.contains('hidden')) {
+    hidePredictionBar();
+    return;
+  }
+  const surface = $('editor-surface');
+  const sel = window.getSelection();
+  if (!surface || !sel || !sel.rangeCount || !sel.isCollapsed) { hidePredictionBar(); return; }
+  const node = sel.anchorNode;
+  if (!node || !surface.contains(node)) { hidePredictionBar(); return; }
+  const el = node.nodeType === 3 ? node.parentNode : node;
+  const block = el && el.closest ? el.closest('.blk') : null;
+  if (!block || !surface.contains(block) || block.getAttribute('data-type') === 'hr') { hidePredictionBar(); return; }
+  const range = document.createRange();
+  range.selectNodeContents(block);
+  try { range.setEnd(sel.focusNode, sel.focusOffset); } catch (e) { hidePredictionBar(); return; }
+  const before = range.toString();
+  const ctx = currentWordContext(before);
+  if (ctx.kind === 'none') { hidePredictionBar(); return; }
+  const docText = editorPlainText();
+  const items = ctx.kind === 'completion'
+    ? predictCompletions(ctx.prefix, docText, state.settings.learnedWords, 3)
+    : predictNextWords(ctx.previous, docText, 3);
+  if (!items.length) { hidePredictionBar(); return; }
+  state.prediction.items = items;
+  state.prediction.context = ctx;
+  state.prediction.index = 0;
+  renderPredictionBar();
+  positionPredictionBar(range);
+}
+
+function learnPredictionWord(word) {
+  const lower = String(word || '').trim().toLocaleLowerCase('fr-FR');
+  if (lower.length < 2) return;
+  const list = state.settings.learnedWords;
+  if (!list.includes(lower)) {
+    list.push(lower);
+    if (list.length > 400) list.shift();
+    storage.setSetting('ui_learned_words', JSON.stringify(list));
+  }
+}
+
+function acceptPrediction(index) {
+  const items = state.prediction.items;
+  const ctx = state.prediction.context;
+  const chosen = items[typeof index === 'number' ? index : state.prediction.index];
+  if (!chosen || !ctx) return;
+  let toInsert = '';
+  if (ctx.kind === 'completion') {
+    if (chosen.toLocaleLowerCase('fr-FR').indexOf(ctx.prefix.toLocaleLowerCase('fr-FR')) !== 0) return;
+    toInsert = chosen.slice(ctx.prefix.length);
+    if (!toInsert) { hidePredictionBar(); return; }
+  } else if (ctx.kind === 'next') {
+    toInsert = chosen + ' ';
+  } else {
+    return;
+  }
+  state.prediction.suppress = true;
+  hidePredictionBar();
+  try {
+    document.execCommand('insertText', false, toInsert);
+  } catch (e) {
+    const sel = window.getSelection();
+    if (sel && sel.rangeCount) {
+      const range = sel.getRangeAt(0);
+      range.deleteContents();
+      range.insertNode(document.createTextNode(toInsert));
+      range.collapse(false);
+    }
+  }
+  learnPredictionWord(chosen);
+  setTimeout(function () { state.prediction.suppress = false; }, 0);
+}
+
+async function togglePrediction() {
+  await saveSetting('prediction', !state.settings.prediction);
+  applySettings();
+  if (!state.settings.prediction) hidePredictionBar();
+  else updatePredictionBar();
+}
+
 function currentScrollPercent() {
   const scroller = state.view === 'reading' ? $('reading-scroll') : $('editor-scroll');
   if (!scroller) return 0;
@@ -1247,6 +1412,30 @@ function handleEditorKeydown(event) {
       closeSlashMenu();
     }
   }
+  if (state.prediction.items.length && !state.slashOpen) {
+    if (event.key === 'Tab') {
+      event.preventDefault();
+      acceptPrediction(state.prediction.index);
+      return;
+    }
+    if (event.key === 'ArrowDown') {
+      event.preventDefault();
+      state.prediction.index = (state.prediction.index + 1) % state.prediction.items.length;
+      renderPredictionBar();
+      return;
+    }
+    if (event.key === 'ArrowUp') {
+      event.preventDefault();
+      state.prediction.index = (state.prediction.index - 1 + state.prediction.items.length) % state.prediction.items.length;
+      renderPredictionBar();
+      return;
+    }
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      hidePredictionBar();
+      return;
+    }
+  }
   const block = currentBlock();
   if (!block) return;
 
@@ -1337,6 +1526,7 @@ function handleSurfaceInput() {
   const block = currentBlock();
   if (block) autoFormatInline(block);
   updateSlashFromCaret();
+  if (state.slashOpen) hidePredictionBar(); else updatePredictionBar();
   clearRepeatHighlight(false);
   invalidateProof();
   scheduleStatsUpdate();
@@ -1732,6 +1922,7 @@ function showLibrary(trash) {
 
 function showView(view) {
   closeSlashMenu();
+  hidePredictionBar();
   closeSettingsDrawer();
   if (view === 'settings') { openSettingsDrawer(); return; }
   state.view = view;
@@ -1930,6 +2121,7 @@ function closeMenu() {
 
 function toggleMenu() {
   closeSlashMenu();
+  hidePredictionBar();
   const menu = $('main-menu');
   if (!menu) return;
   const hidden = menu.classList.toggle('hidden');
@@ -2002,6 +2194,7 @@ const COMMANDS = [
   { id: 'settings', label: 'Configuration : affichage, police, taille…', group: 'Réglages', hint: 'Ctrl ,' },
   { id: 'backup', label: 'Sauvegarde & export…', group: 'Écriture', hint: '' },
   { id: 'citations', label: 'Citations & sources', group: 'Écriture', hint: 'à venir' },
+  { id: 'toggle-prediction', label: 'Prédiction des mots (activer / désactiver)', group: 'Écriture', hint: '' },
   { id: 'palette', label: 'Palette de commandes', group: 'Écriture', hint: 'Ctrl K' },
   { id: 'help', label: 'Aide et raccourcis', group: 'Aide', hint: 'F1' },
   { id: 'about', label: 'À propos', group: 'Aide', hint: '' }
@@ -2049,6 +2242,7 @@ function renderPalette(query) {
 
 function openPalette(mode) {
   closeSlashMenu();
+  hidePredictionBar();
   state.paletteMode = mode || 'commands';
   state.paletteIndex = 0;
   const overlay = $('palette-overlay');
@@ -2097,6 +2291,7 @@ function runCommand(id) {
     case 'theme': toggleTheme(); break;
     case 'settings': openSettingsDrawer(); break;
     case 'backup': showBackupSettings(); break;
+    case 'toggle-prediction': togglePrediction(); break;
     case 'help': showHelp(); break;
     case 'about': showAbout(); break;
     case 'palette': openPalette('commands'); break;
@@ -2417,7 +2612,10 @@ function bindEvents() {
   surface.addEventListener('paste', handlePaste);
   surface.addEventListener('scroll', updateEditorProgress, true);
   $('editor-scroll').addEventListener('scroll', updateEditorProgress, { passive: true });
-  $('editor-scroll').addEventListener('scroll', function () { if (state.slashOpen) closeSlashMenu(); }, { passive: true });
+  $('editor-scroll').addEventListener('scroll', function () {
+    if (state.slashOpen) closeSlashMenu();
+    hidePredictionBar();
+  }, { passive: true });
 
   // Menu slash au curseur
   const slashMenu = $('slash-menu');
@@ -2432,7 +2630,19 @@ function bindEvents() {
   }
   document.addEventListener('mousedown', function (event) {
     if (state.slashOpen && !slashMenu.contains(event.target)) closeSlashMenu();
+    const predBar = $('prediction-bar');
+    if (state.prediction.items.length && predBar && !predBar.contains(event.target)) hidePredictionBar();
   });
+  const predictionBar = $('prediction-bar');
+  if (predictionBar) {
+    predictionBar.addEventListener('mousedown', function (event) { event.preventDefault(); });
+    predictionBar.addEventListener('click', function (event) {
+      const item = event.target.closest('[data-prediction-index]');
+      if (!item) return;
+      event.preventDefault();
+      acceptPrediction(parseInt(item.getAttribute('data-prediction-index'), 10));
+    });
+  }
 
   // Panneaux
   $('open-library-btn').addEventListener('click', function () { showLibrary(false); });
@@ -2496,6 +2706,7 @@ function bindEvents() {
   $('source-toggle-btn').addEventListener('click', function () { setSourceMode(!state.sourceMode); });
   const sourceEditor = $('source-editor');
   sourceEditor.addEventListener('input', function () {
+    hidePredictionBar();
     clearRepeatHighlight(false);
     invalidateProof();
     scheduleStatsUpdate();
@@ -2608,6 +2819,11 @@ function bindEvents() {
 
   // Reglages
   $('set-autosave').addEventListener('change', function (event) { saveSetting('autosave', event.target.checked); });
+  $('set-prediction').addEventListener('change', function (event) {
+    saveSetting('prediction', event.target.checked).then(function () {
+      if (!state.settings.prediction) hidePredictionBar();
+    });
+  });
   $('set-panels').addEventListener('change', function (event) {
     state.panelSide = event.target.checked;
     state.panelToc = event.target.checked;

@@ -5071,3 +5071,52 @@ html.dark .proof-card { background: rgba(255, 255, 255, .03); }
   background-color: rgba(120, 105, 84, .24);
   color: inherit;
 }
+
+/* ============================================================
+   Prédiction de mots pendant la frappe
+   ============================================================ */
+
+.prediction-bar {
+  position: fixed;
+  z-index: 250;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 6px;
+  border-radius: 10px;
+  background: #fffdf8;
+  border: 1px solid rgba(120, 105, 84, .32);
+  box-shadow: 0 14px 30px -14px rgba(35, 27, 17, .45), 0 2px 6px rgba(35, 27, 17, .1);
+  font-family: var(--sans);
+  white-space: nowrap;
+}
+html.dark .prediction-bar { background: var(--paper-soft); }
+.prediction-label {
+  padding: 0 4px;
+  font-size: 8px;
+  font-weight: 650;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  color: var(--faint);
+}
+.prediction-item {
+  padding: 4px 9px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  font-family: var(--serif);
+  font-size: 12px;
+  color: var(--ink-soft);
+  cursor: pointer;
+}
+.prediction-item:hover,
+.prediction-item.is-selected {
+  background: var(--ink);
+  color: var(--paper);
+}
+.prediction-key {
+  padding: 0 3px;
+  font-family: var(--mono);
+  font-size: 8.5px;
+  color: var(--faint);
+}

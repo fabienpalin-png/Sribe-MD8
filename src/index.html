@@ -230,6 +230,13 @@
           </div>
           <div class="setting-row">
             <div class="label">
+              <strong>Prédiction des mots</strong>
+              <span>Propose le mot pendant la frappe et le mot suivant (Tab ou clic pour accepter).</span>
+            </div>
+            <input type="checkbox" id="set-prediction" class="app-switch">
+          </div>
+          <div class="setting-row">
+            <div class="label">
               <strong>Markdown vivant</strong>
               <span>Reconnaît la syntaxe pendant la frappe (#, &gt;, -, **, etc.).</span>
             </div>
@@ -389,10 +396,11 @@
 
       <div class="mm-acc">
         <div class="mm-acc-head" data-acc="writing">Écriture
-          <span class="mm-acc-count">4</span>
+          <span class="mm-acc-count">5</span>
           <svg class="acc-chev" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 4.5 13 10l-5 5.5"/></svg>
         </div>
         <div class="mm-acc-panel hidden" data-acc-panel="writing">
+          <button class="mm-item app-menu-item" data-cmd="toggle-prediction" type="button">Prédiction des mots (activer / désactiver)</button>
           <button class="mm-item app-menu-item" data-cmd="settings" type="button">Configuration : affichage, police, taille… <span class="key">Ctrl ,</span></button>
           <button class="mm-item app-menu-item" data-cmd="backup" type="button">Sauvegarde &amp; export…</button>
           <button class="mm-item app-menu-item" data-cmd="citations" type="button">Citations &amp; sources <span class="key">à venir</span></button>
@@ -433,6 +441,9 @@
 
     <!-- Menu slash (taper / dans l'éditeur) -->
     <div class="slash-menu hidden" id="slash-menu" role="listbox" aria-label="Commandes rapides"></div>
+
+    <!-- Prédiction de mots pendant la frappe -->
+    <div class="prediction-bar hidden" id="prediction-bar" role="listbox" aria-label="Prédiction de mots"></div>
 
     <!-- Modale générique -->
     <div class="modal-overlay hidden" id="modal-overlay" role="dialog" aria-modal="true">
