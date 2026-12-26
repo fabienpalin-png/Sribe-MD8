@@ -1282,7 +1282,8 @@ function ensureDictionary() {
   if (!dictionaryPromise) {
     dictionaryPromise = import('./dictionary.js').then(function (mod) {
       const words = String(mod.DICTIONARY_TEXT || '').split('\n');
-      setDictionary(words);
+      const frequent = String(mod.FREQUENT_TEXT || '').split('\n');
+      setDictionary(words, frequent);
     }).catch(function () {
       dictionaryPromise = null;
     });

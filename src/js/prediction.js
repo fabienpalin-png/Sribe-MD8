@@ -135,22 +135,32 @@ export function applyCase(prefix, word) {
 
 let DICTIONARY = [];
 let DICTIONARY_SET = new Set();
-let COMMON_RANKED = [];
+let FREQUENT_RANKED = [];
 
-export function setDictionary(words) {
+export function setDictionary(words, frequentWords) {
   const list = Array.from(new Set((Array.isArray(words) ? words : []).map(function (w) {
     return String(w || '').trim().toLocaleLowerCase('fr-FR');
   }).filter(Boolean))).sort();
   DICTIONARY = list;
   DICTIONARY_SET = new Set(list);
   const seen = new Set();
-  COMMON_RANKED = [];
-  COMMON_WORDS.forEach(function (word) {
-    const lower = word.toLocaleLowerCase('fr-FR');
-    if (seen.has(lower) || !DICTIONARY_SET.has(lower)) return;
+  FREQUENT_RANKED = [];
+  const freqInput = Array.isArray(frequentWords) && frequentWords.length ? frequentWords : COMMON_WORDS;
+  freqInput.forEach(function (word) {
+    const lower = String(word || '').trim().toLocaleLowerCase('fr-FR');
+    if (!lower || seen.has(lower) || !DICTIONARY_SET.has(lower)) return;
     seen.add(lower);
-    COMMON_RANKED.push(lower);
+    FREQUENT_RANKED.push(lower);
   });
+  // Complete avec les mots frequents integres absents de la liste fournie.
+  if (Array.isArray(frequentWords) && frequentWords.length) {
+    COMMON_WORDS.forEach(function (word) {
+      const lower = word.toLocaleLowerCase('fr-FR');
+      if (seen.has(lower) || !DICTIONARY_SET.has(lower)) return;
+      seen.add(lower);
+      FREQUENT_RANKED.push(lower);
+    });
+  }
 }
 
 export function isDictionaryLoaded() {
@@ -185,9 +195,10 @@ export function predictCompletions(prefix, limit, extraWords) {
     }
   });
 
-  // 1) Mots fréquents du dictionnaire, par priorité de fréquence.
-  for (let i = 0; i < COMMON_RANKED.length && results.length < max; i++) {
-    const word = COMMON_RANKED[i];
+  // 1) Mots du dictionnaire classés par fréquence d'usage (verbes conjugués,
+  // participes passés et formes courantes passent avant les mots rares).
+  for (let i = 0; i < FREQUENT_RANKED.length && results.length < max; i++) {
+    const word = FREQUENT_RANKED[i];
     if (!seen.has(word) && word !== lowerPrefix && word.indexOf(lowerPrefix) === 0) {
       results.push(word);
       seen.add(word);

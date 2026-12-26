@@ -34,7 +34,9 @@ La version 7 reste intacte dans `MD7/` ; la maquette validée est dans `maquette
   export/restauration de toutes les données (JSON).
 - **Prédiction de mots / autocorrection pendant la frappe** (activable dans Réglages → Écriture
   ou menu Écriture) : complétion du mot en cours à partir d'un **dictionnaire français hors
-  ligne** (`src/js/dictionary.js`, ~346 000 mots — aucun mot appris ni déduit du document) et
+  ligne** (`src/js/dictionary.js`, ~346 000 mots — aucun mot appris ni déduit du document),
+  classé par fréquence d'usage (50 000 formes les plus courantes : verbes conjugués,
+  participes passés, formes fléchies passent avant les mots rares), et
   proposition du mot suivant ; les propositions après un déterminant respectent l'accord en
   genre et en nombre (`le/la/les/un/une/des/mon/ma…`). **Espace valide la proposition
   sélectionnée** (ex. `bonjou` + Espace → `bonjour `) et `↑`/`↓` permet de choisir parmi
