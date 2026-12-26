@@ -4612,7 +4612,7 @@ html.dark .modal-input { background: var(--paper-soft); }
   padding: 1px 7px;
   border-radius: 6px;
   font-family: var(--serif);
-  font-size: 15px;
+  font-size: 18px;
   font-weight: 600;
   color: var(--ink);
   cursor: text;
