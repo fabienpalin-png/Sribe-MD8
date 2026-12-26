@@ -70,6 +70,10 @@ La version 7 reste intacte dans `MD7/` ; la maquette validée est dans `maquette
   bouton « Dictionnaire du document (N) » pour ajouter/retirer des mots propre au document
   (stockés localement par document) ; ces mots ne sont plus signalés et servent aussi à la
   prédiction.
+- **Outils intégrés à la colonne de droite** (onglet **Outils**) : dictionnaire, images, insertion
+  de lien/tableau, rechercher/remplacer, historique des versions, aide et à propos s'ouvrent dans
+  le panneau latéral plutôt que dans des fenêtres ; le bouton « ← Outils » revient au lanceur.
+  Le panneau s'élargit automatiquement à 320 px pour ces outils et reste redimensionnable.
 - **Dictionnaire hors ligne** (menu Édition → Dictionnaire, palette `Ctrl+K`, clic droit sur un mot
   → Dictionnaire, ou `/dictionnaire` dans le texte) : recherche d'un mot avec **définition** et
   **étymologie** (Littré, 12 000 mots courants, `src/js/lexique.js`), **synonymes** (thésaurus
@@ -83,8 +87,8 @@ La version 7 reste intacte dans `MD7/` ; la maquette validée est dans `maquette
   glisser-déposer dans l'éditeur ou collage ; redimensionnement automatique (max 1 600 px),
   stockage local (`img:<id>`, plus de données binaires dans le Markdown). Chaque image a une
   barre de gestion : taille S/M/L, alignement gauche/centre/droite, légende, remplacer, supprimer.
-  La fenêtre **Images — bibliothèque locale** liste les images importées (insérer, renommer,
-  supprimer avec avertissement si utilisée) et permet d'en importer d'autres.
+  L'outil **Images** (colonne de droite) liste les images importées (insérer, renommer en ligne,
+  supprimer avec confirmation en deux clics) et permet d'en importer d'autres.
 - **Tableaux Markdown** (menu Édition → Insérer un tableau…, `/tableau`) : syntaxe GFM
   `| … |` rendue en tableau éditable dans la page ; barre de gestion pour ajouter/retirer une
   ligne ou une colonne et supprimer le tableau ; `Tab` et `Entrée` déplacent le curseur entre

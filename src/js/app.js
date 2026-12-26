@@ -46,6 +46,10 @@ const state = {
   slashIndex: 0,
   sourceMode: false,
   rightPanelTab: 'toc',
+  toolView: '',
+  panelLinkAnchor: null,
+  panelLinkRange: null,
+  panelHistorySelected: '',
   excludeStopwords: true,
   lastStats: null,
   currentHighlightTerm: '',
@@ -85,6 +89,7 @@ const state = {
   pendingImageMode: null,
   pendingImageInsert: null,
   pendingImageReplace: null,
+  pendingImageDeleteId: '',
   prediction: { items: [], index: 0, context: null, suppress: false },
   storageMode: 'localStorage',
   readingReturn: 'editor'
@@ -200,18 +205,24 @@ function clampPanelWidth(value, min, max) {
   return Math.max(min, Math.min(max, value));
 }
 
+function minTocWidthForMode() {
+  const shell = $('editor-shell');
+  if (shell && shell.classList.contains('proof-open')) return 316;
+  if (shell && shell.classList.contains('tool-open')) return 320;
+  return PANEL_TOC_MIN;
+}
+
 function layoutMetrics() {
   const layout = $('editor-layout');
   if (!layout) return { side: 218, toc: 232 };
   const shell = $('editor-shell');
-  const proofOpen = shell && shell.classList.contains('proof-open');
   const settingsOpen = shell && shell.classList.contains('settings-open');
   const drawer = $('settings-drawer');
   const drawerWidth = settingsOpen ? ((drawer && drawer.offsetWidth) || 344) : 0;
   const total = layout.clientWidth || 0;
   let side = clampPanelWidth(state.settings.sideWidth || 218, PANEL_SIDE_MIN, PANEL_SIDE_MAX);
   const tocBase = clampPanelWidth(state.settings.tocWidth || 232, PANEL_TOC_MIN, PANEL_TOC_MAX);
-  let toc = proofOpen ? Math.max(tocBase, 316) : tocBase;
+  let toc = Math.max(tocBase, minTocWidthForMode());
   if (total > 0) {
     const sideVisible = state.panelSide;
     const tocVisible = state.panelToc && !settingsOpen;
@@ -271,10 +282,10 @@ function startPanelResize(which, event) {
   const metrics = layoutMetrics();
   const startSide = metrics.side;
   const startToc = metrics.toc;
-  const proofOpen = shell && shell.classList.contains('proof-open');
   const settingsOpen = shell && shell.classList.contains('settings-open');
   const drawerWidth = settingsOpen ? ((drawer && drawer.offsetWidth) || 344) : 0;
   const total = layout.clientWidth || window.innerWidth;
+  const minToc = minTocWidthForMode();
   if (handle) handle.classList.add('is-dragging');
   document.body.classList.add('is-col-resizing');
   try { if (handle && handle.setPointerCapture) handle.setPointerCapture(pointerId); } catch (e) { /* ignore */ }
@@ -286,7 +297,7 @@ function startPanelResize(which, event) {
       const maxW = Math.min(PANEL_SIDE_MAX, Math.max(PANEL_SIDE_MIN, maxByCenter));
       state.settings.sideWidth = Math.round(clampPanelWidth(startSide + dx, PANEL_SIDE_MIN, maxW));
     } else {
-      const minW = proofOpen ? 316 : PANEL_TOC_MIN;
+      const minW = minToc;
       const maxByCenter = total - (state.panelSide ? startSide : 0) - PANEL_CENTER_MIN;
       const maxW = Math.min(PANEL_TOC_MAX, Math.max(minW, maxByCenter));
       state.settings.tocWidth = Math.round(clampPanelWidth(startToc - dx, minW, maxW));
@@ -326,10 +337,10 @@ function nudgePanelWidth(which, event) {
   if (!layout) return;
   const shell = $('editor-shell');
   const drawer = $('settings-drawer');
-  const proofOpen = shell && shell.classList.contains('proof-open');
   const settingsOpen = shell && shell.classList.contains('settings-open');
   const drawerWidth = settingsOpen ? ((drawer && drawer.offsetWidth) || 344) : 0;
   const total = layout.clientWidth || 0;
+  const minToc = minTocWidthForMode();
   const metrics = layoutMetrics();
   if (which === 'side') {
     if (event.key === 'Home') {
@@ -341,7 +352,7 @@ function nudgePanelWidth(which, event) {
       state.settings.sideWidth = Math.round(clampPanelWidth(metrics.side + delta, PANEL_SIDE_MIN, maxW));
     }
   } else {
-    const minW = proofOpen ? 316 : PANEL_TOC_MIN;
+    const minW = minToc;
     if (event.key === 'Home') {
       state.settings.tocWidth = 232;
     } else {
@@ -693,22 +704,33 @@ function updateToc() {
 // Panneau de droite : Sommaire / Statistiques + surlignage des répétitions
 // ------------------------------------------------------------
 
+const TOOL_VIEW_TITLES = {
+  dictionary: 'Dictionnaire',
+  images: 'Images',
+  insert: 'Insérer',
+  find: 'Rechercher et remplacer',
+  history: 'Historique',
+  help: 'Aide',
+  about: 'À propos'
+};
+
 function setRightPanelTab(tab) {
-  state.rightPanelTab = tab === 'stats' ? 'stats' : (tab === 'proof' ? 'proof' : 'toc');
+  state.rightPanelTab = (tab === 'stats' || tab === 'proof' || tab === 'tools') ? tab : 'toc';
   const tabs = document.querySelectorAll('#right-panel-tabs .side-tab');
   tabs.forEach(function (btn) {
     const active = btn.getAttribute('data-right-tab') === state.rightPanelTab;
     btn.classList.toggle('is-active', active);
     btn.setAttribute('aria-selected', active ? 'true' : 'false');
   });
-  const tocPanel = $('toc-panel');
-  const statsPanel = $('stats-panel');
-  const proofPanel = $('proof-panel');
-  if (tocPanel) tocPanel.classList.toggle('hidden', state.rightPanelTab !== 'toc');
-  if (statsPanel) statsPanel.classList.toggle('hidden', state.rightPanelTab !== 'stats');
-  if (proofPanel) proofPanel.classList.toggle('hidden', state.rightPanelTab !== 'proof');
+  ['toc', 'stats', 'proof', 'tools'].forEach(function (name) {
+    const panel = $(name + '-panel');
+    if (panel) panel.classList.toggle('hidden', state.rightPanelTab !== name);
+  });
   const shell = $('editor-shell');
-  if (shell) shell.classList.toggle('proof-open', state.rightPanelTab === 'proof');
+  if (shell) {
+    shell.classList.toggle('proof-open', state.rightPanelTab === 'proof');
+    shell.classList.toggle('tool-open', state.rightPanelTab === 'tools');
+  }
   applyPanelWidths();
   const proofBtn = $('proofread-btn');
   if (proofBtn) proofBtn.classList.toggle('is-active', state.rightPanelTab === 'proof');
@@ -719,6 +741,54 @@ function setRightPanelTab(tab) {
   } else {
     clearProofHighlights();
     clearCommentHighlights();
+  }
+  if (state.rightPanelTab === 'tools') applyToolView();
+}
+
+function showRightPanel(tab) {
+  if (!state.panelToc) {
+    state.panelToc = true;
+    persistPanelVisibility();
+    applyPanels();
+  }
+  setRightPanelTab(tab || 'tools');
+}
+
+function openToolView(name) {
+  state.toolView = name || '';
+  showRightPanel('tools');
+}
+
+function applyToolView() {
+  const launcher = $('tools-launcher');
+  const head = $('tools-view-head');
+  const title = $('tools-view-title');
+  const views = ['dictionary', 'images', 'insert', 'find', 'history', 'help', 'about'];
+  const active = state.toolView || '';
+  if (launcher) launcher.classList.toggle('hidden', Boolean(active));
+  if (head) head.classList.toggle('hidden', !active);
+  views.forEach(function (name) {
+    const el = $('tool-' + name);
+    if (el) el.classList.toggle('hidden', name !== active);
+  });
+  if (title) title.textContent = TOOL_VIEW_TITLES[active] || '';
+  if (!active) return;
+  if (active === 'dictionary') {
+    ensureLexique();
+    ensureSynonyms();
+    const input = $('dict-input');
+    renderDictionaryEntry(input && input.value ? input.value : '');
+  } else if (active === 'images') {
+    renderImagesPanel();
+  } else if (active === 'insert') {
+    prepareInsertPanel();
+  } else if (active === 'find') {
+    const input = $('fr-find');
+    if (input) setTimeout(function () { input.focus(); input.select(); }, 30);
+  } else if (active === 'history') {
+    renderHistoryPanel();
+  } else if (active === 'help') {
+    renderHelpTool();
   }
 }
 
@@ -2253,53 +2323,21 @@ function renderDictionaryEntry(word) {
 }
 
 function openDictionaryModal(initialWord) {
-  ensureLexique();
-  ensureSynonyms();
-  const card = showModal(
-    '<h2>Dictionnaire</h2>' +
-    '<p>Définitions et étymologies (Littré), synonymes, famille de mots et mots proches — hors ligne.</p>' +
-    '<div class="dict-search">' +
-      '<input class="modal-input" id="dict-input" type="text" placeholder="Rechercher un mot…" autocomplete="off" spellcheck="false" value="' + escapeHtml(initialWord || '') + '">' +
-      '<button class="btn btn-accent" id="dict-search-btn" type="button">Chercher</button>' +
-    '</div>' +
-    '<div class="dict-content" id="dict-content"></div>' +
-    '<div class="modal-actions"><button class="btn btn-primary" id="modal-ok-btn" type="button">Fermer</button></div>'
-  );
-  card.classList.add('modal-wide');
-  const input = card.querySelector('#dict-input');
-  const host = card.querySelector('#dict-content');
-  let searchTimer = null;
-  function search() {
-    const word = dictionarySearchWord(input.value);
-    if (!word) { renderDictionaryEntry(''); return; }
-    renderDictionaryEntry(word);
-  }
-  card.querySelector('#dict-search-btn').addEventListener('click', function () {
-    clearTimeout(searchTimer);
-    search();
-  });
-  input.addEventListener('input', function () {
-    clearTimeout(searchTimer);
-    searchTimer = setTimeout(search, 180);
-  });
-  input.addEventListener('keydown', function (event) {
-    if (event.key === 'Enter') {
-      event.preventDefault();
-      clearTimeout(searchTimer);
-      search();
-    }
-  });
-  host.addEventListener('click', function (event) {
-    const chip = event.target.closest('[data-dict-word]');
-    if (!chip) return;
-    input.value = chip.getAttribute('data-dict-word');
-    clearTimeout(searchTimer);
+  openToolView('dictionary');
+  const input = $('dict-input');
+  if (!input) return;
+  if (initialWord != null && String(initialWord).trim()) {
+    input.value = initialWord;
+    renderDictionaryEntry(initialWord);
+  } else if (input.value.trim()) {
     renderDictionaryEntry(input.value);
-  });
-  card.querySelector('#modal-ok-btn').addEventListener('click', hideModal);
-  $('modal-overlay').onclick = function (event) { if (event.target === $('modal-overlay')) hideModal(); };
-  renderDictionaryEntry(dictionarySearchWord(input.value));
-  if (!input.value) input.focus();
+  } else {
+    renderDictionaryEntry('');
+  }
+  setTimeout(function () {
+    input.focus();
+    if (input.value) input.select();
+  }, 30);
 }
 
 function renderSynonymChips(key) {
@@ -3591,91 +3629,105 @@ async function countImageUsage(imageId) {
   return count;
 }
 
-async function openImageLibraryModal() {
-  const card = showModal(
-    '<h2>Images</h2>' +
-    '<p>Bibliothèque d’images locale — importez, insérez, renommez ou supprimez vos images, hors ligne.</p>' +
-    '<div class="img-lib-toolbar">' +
-      '<button class="btn btn-accent" id="img-lib-import-btn" type="button">Importer des images…</button>' +
-      '<span class="img-lib-count" id="img-lib-count"></span>' +
-    '</div>' +
-    '<div class="img-lib-grid" id="img-lib-grid"></div>' +
-    '<div class="modal-actions"><button class="btn btn-primary" id="modal-ok-btn" type="button">Fermer</button></div>'
-  );
-  card.classList.add('modal-wide');
-  const grid = card.querySelector('#img-lib-grid');
-  const countEl = card.querySelector('#img-lib-count');
-  async function render() {
-    await ensureImagesLoaded();
-    const images = state.images.slice();
-    countEl.textContent = images.length + (images.length > 1 ? ' images' : ' image');
-    if (!images.length) {
-      grid.innerHTML = '<p class="stats-empty">Aucune image importée. Cliquez sur « Importer des images… » ou déposez une image dans le document.</p>';
+async function renderImagesPanel() {
+  const grid = $('img-lib-grid');
+  const countEl = $('img-lib-count');
+  if (!grid) return;
+  await ensureImagesLoaded();
+  const images = state.images.slice();
+  if (countEl) countEl.textContent = images.length + (images.length > 1 ? ' images' : ' image');
+  if (!images.length) {
+    grid.innerHTML = '<p class="stats-empty">Aucune image importée. Utilisez « Importer des images… » ou déposez une image dans le document.</p>';
+    return;
+  }
+  const cards = [];
+  for (let i = 0; i < images.length; i++) {
+    const meta = images[i];
+    const data = await loadImageData(meta.id);
+    const armed = state.pendingImageDeleteId === meta.id;
+    cards.push(
+      '<div class="img-lib-card" data-image-id="' + escapeHtml(meta.id) + '">' +
+        '<div class="img-lib-thumb">' + (data ? '<img src="' + escapeHtml(data) + '" alt="">' : '<span class="stats-empty">Aperçu indisponible</span>') + '</div>' +
+        '<div class="img-lib-meta"><strong title="' + escapeHtml(meta.name) + '">' + escapeHtml(meta.name) + '</strong>' +
+          '<span>' + (meta.width || '?') + ' × ' + (meta.height || '?') + ' · ' + formatBytes(meta.size) + '</span></div>' +
+        '<div class="img-lib-actions">' +
+          '<button class="btn btn-accent" type="button" data-img-lib-action="insert" data-image-id="' + escapeHtml(meta.id) + '">Insérer</button>' +
+          '<button class="btn btn-ghost" type="button" data-img-lib-action="rename" data-image-id="' + escapeHtml(meta.id) + '">Renommer</button>' +
+          '<button class="btn btn-quiet' + (armed ? ' is-armed' : '') + '" type="button" data-img-lib-action="delete" data-image-id="' + escapeHtml(meta.id) + '">' + (armed ? 'Confirmer ?' : 'Supprimer') + '</button>' +
+        '</div>' +
+      '</div>'
+    );
+  }
+  grid.innerHTML = cards.join('');
+}
+
+function openImageLibraryModal() {
+  openToolView('images');
+  renderImagesPanel();
+}
+
+function startInlineImageRename(card, meta) {
+  const metaHost = card.querySelector('.img-lib-meta');
+  if (!metaHost || card.querySelector('.img-lib-rename-input')) return;
+  const strong = metaHost.querySelector('strong');
+  const input = document.createElement('input');
+  input.className = 'img-lib-rename-input';
+  input.type = 'text';
+  input.value = meta.name || '';
+  input.setAttribute('aria-label', 'Nom de l’image');
+  if (strong) strong.replaceWith(input); else metaHost.prepend(input);
+  input.focus();
+  input.select();
+  let done = false;
+  const finish = async function (save) {
+    if (done) return;
+    done = true;
+    const name = String(input.value || '').trim();
+    if (save && name && name !== meta.name) {
+      try {
+        await storage.updateImageMeta(meta.id, { name: name });
+        await ensureImagesLoaded();
+      } catch (e) { /* ignore */ }
+    }
+    await renderImagesPanel();
+  };
+  input.addEventListener('keydown', function (event) {
+    if (event.key === 'Enter') { event.preventDefault(); finish(true); }
+    else if (event.key === 'Escape') { event.preventDefault(); finish(false); }
+  });
+  input.addEventListener('blur', function () { finish(true); });
+}
+
+async function handleImageLibraryClick(event) {
+  const btn = event.target.closest('[data-img-lib-action]');
+  if (!btn) return;
+  const action = btn.getAttribute('data-img-lib-action');
+  const id = btn.getAttribute('data-image-id');
+  const meta = state.images.find(function (item) { return item.id === id; });
+  if (!meta) return;
+  if (action === 'insert') {
+    const md = formatImageMarkdown(imageAltFromName(meta.name), 'img:' + meta.id, 'md', 'center');
+    insertBlockHtmlList([blocksToHtml([{ type: 'image', text: md }])], {});
+    return;
+  }
+  if (action === 'rename') {
+    const card = btn.closest('.img-lib-card');
+    if (card) startInlineImageRename(card, meta);
+    return;
+  }
+  if (action === 'delete') {
+    if (state.pendingImageDeleteId !== id) {
+      state.pendingImageDeleteId = id;
+      await renderImagesPanel();
       return;
     }
-    const cards = [];
-    for (let i = 0; i < images.length; i++) {
-      const meta = images[i];
-      const data = await loadImageData(meta.id);
-      cards.push(
-        '<div class="img-lib-card" data-image-id="' + escapeHtml(meta.id) + '">' +
-          '<div class="img-lib-thumb">' + (data ? '<img src="' + escapeHtml(data) + '" alt="">' : '<span class="stats-empty">Aperçu indisponible</span>') + '</div>' +
-          '<div class="img-lib-meta"><strong title="' + escapeHtml(meta.name) + '">' + escapeHtml(meta.name) + '</strong>' +
-            '<span>' + (meta.width || '?') + ' × ' + (meta.height || '?') + ' · ' + formatBytes(meta.size) + '</span></div>' +
-          '<div class="img-lib-actions">' +
-            '<button class="btn btn-accent" type="button" data-img-lib-action="insert" data-image-id="' + escapeHtml(meta.id) + '">Insérer</button>' +
-            '<button class="btn btn-ghost" type="button" data-img-lib-action="rename" data-image-id="' + escapeHtml(meta.id) + '">Renommer</button>' +
-            '<button class="btn btn-quiet" type="button" data-img-lib-action="delete" data-image-id="' + escapeHtml(meta.id) + '">Supprimer</button>' +
-          '</div>' +
-        '</div>'
-      );
-    }
-    grid.innerHTML = cards.join('');
+    state.pendingImageDeleteId = '';
+    await storage.deleteImage(id);
+    delete state.imageCache[id];
+    await ensureImagesLoaded();
+    hydrateImages($('editor-surface'));
+    await renderImagesPanel();
   }
-  card.querySelector('#img-lib-import-btn').addEventListener('click', function () {
-    state.pendingImageMode = 'library';
-    const input = $('image-file-input');
-    if (input) { input.value = ''; input.click(); }
-  });
-  grid.addEventListener('click', async function (event) {
-    const btn = event.target.closest('[data-img-lib-action]');
-    if (!btn) return;
-    const action = btn.getAttribute('data-img-lib-action');
-    const id = btn.getAttribute('data-image-id');
-    const meta = state.images.find(function (item) { return item.id === id; });
-    if (action === 'insert') {
-      if (!meta) return;
-      hideModal();
-      const md = formatImageMarkdown(imageAltFromName(meta.name), 'img:' + meta.id, 'md', 'center');
-      const placed = insertBlockHtmlList([blocksToHtml([{ type: 'image', text: md }])], {});
-      if (placed && placed.next) focusBlock(placed.next, 'start');
-    } else if (action === 'rename') {
-      if (!meta) return;
-      const value = await promptDialog('Renommer l’image', 'Nom du fichier', meta.name, 'Renommer');
-      if (value == null) return;
-      const name = String(value).trim();
-      if (!name) return;
-      await storage.updateImageMeta(id, { name: name });
-      await ensureImagesLoaded();
-      await openImageLibraryModal();
-    } else if (action === 'delete') {
-      if (!meta) return;
-      const usage = await countImageUsage(id);
-      const message = usage
-        ? 'Cette image est utilisée dans ' + usage + ' document(s). La supprimer laissera un emplacement vide dans ces documents.'
-        : 'Supprimer définitivement cette image de la bibliothèque locale ?';
-      const ok = await confirmDialog('Supprimer l’image', message, 'Supprimer', true);
-      if (!ok) return;
-      await storage.deleteImage(id);
-      delete state.imageCache[id];
-      await ensureImagesLoaded();
-      hydrateImages($('editor-surface'));
-      await openImageLibraryModal();
-    }
-  });
-  card.querySelector('#modal-ok-btn').addEventListener('click', hideModal);
-  $('modal-overlay').onclick = function (event) { if (event.target === $('modal-overlay')) hideModal(); };
-  await render();
 }
 
 // ------------------------------------------------------------
@@ -3854,58 +3906,6 @@ function handleTableAction(button) {
   }
 }
 
-function openTableDialog() {
-  const card = showModal(
-    '<h2>Insérer un tableau</h2>' +
-    '<p>Choisissez le nombre de lignes (en-tête comprise) et de colonnes. Les cellules restent modifiables directement dans la page.</p>' +
-    '<div class="table-form-grid">' +
-      '<label>Lignes<input class="modal-input" id="table-rows-input" type="number" min="2" max="20" value="3"></label>' +
-      '<label>Colonnes<input class="modal-input" id="table-cols-input" type="number" min="1" max="8" value="3"></label>' +
-    '</div>' +
-    '<p class="form-error hidden" id="table-error"></p>' +
-    '<div class="modal-actions">' +
-      '<button class="btn btn-ghost" id="table-cancel-btn" type="button">Annuler</button>' +
-      '<button class="btn btn-accent" id="table-ok-btn" type="button">Insérer le tableau</button>' +
-    '</div>'
-  );
-  function insert() {
-    const rowsInput = card.querySelector('#table-rows-input');
-    const colsInput = card.querySelector('#table-cols-input');
-    const errorEl = card.querySelector('#table-error');
-    const rowCount = Math.max(2, Math.min(20, parseInt(rowsInput.value, 10) || 3));
-    const colCount = Math.max(1, Math.min(8, parseInt(colsInput.value, 10) || 3));
-    const header = [];
-    for (let c = 0; c < colCount; c++) header.push('Colonne ' + (c + 1));
-    const rows = [header];
-    for (let r = 1; r < rowCount; r++) {
-      const row = [];
-      for (let c = 0; c < colCount; c++) row.push('');
-      rows.push(row);
-    }
-    const aligns = [];
-    for (let c = 0; c < colCount; c++) aligns.push('left');
-    const text = formatTableMarkdown(rows, aligns);
-    hideModal();
-    const placed = insertBlockHtmlList([blocksToHtml([{ type: 'table', text: text }])], { afterBlock: currentBlock() });
-    if (placed && placed.nodes && placed.nodes[0]) {
-      const firstCell = placed.nodes[0].querySelector('th[contenteditable="true"], td[contenteditable="true"]');
-      if (firstCell) {
-        state.activeTableCell = firstCell;
-        firstCell.focus();
-        const sel = window.getSelection();
-        if (sel) { const range = document.createRange(); range.selectNodeContents(firstCell); sel.removeAllRanges(); sel.addRange(range); }
-      }
-    }
-  }
-  card.querySelector('#table-ok-btn').addEventListener('click', insert);
-  card.querySelector('#table-cancel-btn').addEventListener('click', hideModal);
-  card.querySelectorAll('input').forEach(function (input) {
-    input.addEventListener('keydown', function (event) { if (event.key === 'Enter') { event.preventDefault(); insert(); } });
-  });
-  $('modal-overlay').onclick = function (event) { if (event.target === $('modal-overlay')) hideModal(); };
-  setTimeout(function () { const input = card.querySelector('#table-cols-input'); if (input) { input.focus(); input.select(); } }, 20);
-}
-
 // ------------------------------------------------------------
 // Liens : documents internes et adresses externes
 // ------------------------------------------------------------
@@ -3964,6 +3964,73 @@ function openLinkFromElement(anchor) {
   if (/^mailto:/i.test(href)) window.location.href = href;
 }
 
+function refreshLinkDocOptions(selectedId) {
+  const select = $('link-doc-select');
+  if (!select) return;
+  const docs = state.docs.filter(function (doc) { return doc.deletedAt == null && (!state.current || doc.id !== state.current.id); });
+  if (!docs.length) {
+    select.innerHTML = '<option value="">Aucun autre document actif</option>';
+    select.disabled = true;
+  } else {
+    select.disabled = false;
+    select.innerHTML = docs.map(function (doc) {
+      return '<option value="' + escapeHtml(doc.id) + '"' + (doc.id === selectedId ? ' selected' : '') + '>' + escapeHtml(doc.title || 'Sans titre') + '</option>';
+    }).join('');
+  }
+  const docKindBtn = document.querySelector('#tool-insert [data-link-kind="doc"]');
+  if (docKindBtn) docKindBtn.disabled = !docs.length;
+}
+
+function currentLinkPanelKind() {
+  const active = document.querySelector('#tool-insert [data-link-kind].is-active');
+  return active ? active.getAttribute('data-link-kind') : 'external';
+}
+
+function setLinkPanelKind(kind) {
+  if (kind === 'doc') {
+    const select = $('link-doc-select');
+    if (!select || select.disabled) return;
+  }
+  document.querySelectorAll('#tool-insert [data-link-kind]').forEach(function (btn) {
+    btn.classList.toggle('is-active', btn.getAttribute('data-link-kind') === kind);
+  });
+  const ext = $('link-external-fields');
+  const doc = $('link-doc-fields');
+  if (ext) ext.classList.toggle('hidden', kind !== 'external');
+  if (doc) doc.classList.toggle('hidden', kind !== 'doc');
+  const err = $('link-error');
+  if (err) err.classList.add('hidden');
+}
+
+function prepareInsertPanel() {
+  const select = $('link-doc-select');
+  refreshLinkDocOptions(select ? select.value : '');
+  if (currentLinkPanelKind() === 'doc' && (!select || select.disabled)) setLinkPanelKind('external');
+  const err = $('link-error');
+  if (err) err.classList.add('hidden');
+  const tableErr = $('table-error');
+  if (tableErr) tableErr.classList.add('hidden');
+}
+
+function resetLinkPanel() {
+  state.panelLinkAnchor = null;
+  state.panelLinkRange = null;
+  const title = $('link-tool-title');
+  if (title) title.textContent = 'Insérer un lien';
+  const ok = $('link-ok-btn');
+  if (ok) ok.textContent = 'Insérer le lien';
+  const textInput = $('link-text-input');
+  if (textInput) textInput.value = '';
+  const urlInput = $('link-url-input');
+  if (urlInput) urlInput.value = '';
+  const err = $('link-error');
+  if (err) err.classList.add('hidden');
+  const status = $('link-status');
+  if (status) { status.textContent = ''; status.classList.add('hidden'); }
+  refreshLinkDocOptions('');
+  setLinkPanelKind('external');
+}
+
 function openLinkDialog(options) {
   const opts = options || {};
   const surface = $('editor-surface');
@@ -3994,135 +4061,188 @@ function openLinkDialog(options) {
   }
   const initialHref = anchor ? (anchor.getAttribute('href') || '') : '';
   const initialLabel = anchor ? (anchor.textContent || '') : (range ? range.toString() : '');
-  let initialKind = /^doc:/i.test(initialHref) ? 'doc' : 'external';
+  let kind = /^doc:/i.test(initialHref) ? 'doc' : 'external';
   const initialDocId = /^doc:/i.test(initialHref) ? initialHref.slice(4) : '';
-  const docs = state.docs.filter(function (doc) { return doc.deletedAt == null && (!state.current || doc.id !== state.current.id); });
-  if (initialKind === 'doc' && !docs.length && !initialDocId) initialKind = 'external';
-  const docOptions = docs.map(function (doc) {
-    return '<option value="' + escapeHtml(doc.id) + '"' + (doc.id === initialDocId ? ' selected' : '') + '>' + escapeHtml(doc.title || 'Sans titre') + '</option>';
-  }).join('');
-  const card = showModal(
-    '<h2>' + (anchor ? 'Modifier le lien' : 'Insérer un lien') + '</h2>' +
-    '<p>Lien vers un document de la bibliothèque ou adresse externe (site web, e-mail).</p>' +
-    '<div class="link-kind" role="tablist" aria-label="Type de lien">' +
-      '<button type="button" class="link-kind-btn' + (initialKind === 'external' ? ' is-active' : '') + '" data-link-kind="external">Lien externe</button>' +
-      '<button type="button" class="link-kind-btn' + (initialKind === 'doc' ? ' is-active' : '') + '" data-link-kind="doc"' + (!docs.length ? ' disabled' : '') + '>Document de la bibliothèque</button>' +
-    '</div>' +
-    '<label class="field-label" for="link-text-input">Texte affiché</label>' +
-    '<input class="modal-input" id="link-text-input" type="text" placeholder="Texte du lien…" autocomplete="off" value="' + escapeHtml(initialLabel) + '">' +
-    '<div id="link-external-fields"' + (initialKind === 'external' ? '' : ' class="hidden"') + '>' +
-      '<label class="field-label" for="link-url-input">Adresse (URL ou e-mail)</label>' +
-      '<input class="modal-input" id="link-url-input" type="text" placeholder="https://exemple.fr/…" autocomplete="off" spellcheck="false" value="' + escapeHtml(/^doc:/i.test(initialHref) ? '' : initialHref) + '">' +
-    '</div>' +
-    '<div id="link-doc-fields"' + (initialKind === 'doc' ? '' : ' class="hidden"') + '>' +
-      '<label class="field-label" for="link-doc-select">Document cible</label>' +
-      (docs.length
-        ? '<select class="app-select link-doc-select" id="link-doc-select">' + docOptions + '</select>'
-        : '<p class="stats-empty">Aucun autre document actif dans la bibliothèque.</p>') +
-    '</div>' +
-    '<p class="form-error hidden" id="link-error"></p>' +
-    '<div class="modal-actions">' +
-      '<button class="btn btn-ghost" id="link-cancel-btn" type="button">Annuler</button>' +
-      '<button class="btn btn-accent" id="link-ok-btn" type="button">' + (anchor ? 'Enregistrer le lien' : 'Insérer le lien') + '</button>' +
-    '</div>'
-  );
-  let kind = initialKind;
-  const textInput = card.querySelector('#link-text-input');
-  const urlInput = card.querySelector('#link-url-input');
-  const docSelect = card.querySelector('#link-doc-select');
-  const errorEl = card.querySelector('#link-error');
-  function setKind(next) {
-    if (next === 'doc' && !docs.length) return;
-    kind = next;
-    card.querySelectorAll('[data-link-kind]').forEach(function (btn) {
-      btn.classList.toggle('is-active', btn.getAttribute('data-link-kind') === kind);
-    });
-    card.querySelector('#link-external-fields').classList.toggle('hidden', kind !== 'external');
-    card.querySelector('#link-doc-fields').classList.toggle('hidden', kind !== 'doc');
-    errorEl.classList.add('hidden');
+  state.panelLinkAnchor = anchor;
+  state.panelLinkRange = range ? range.cloneRange() : null;
+  openToolView('insert');
+  refreshLinkDocOptions(initialDocId);
+  if (kind === 'doc') {
+    const select = $('link-doc-select');
+    if (!select || select.disabled) kind = 'external';
   }
-  card.querySelectorAll('[data-link-kind]').forEach(function (btn) {
-    btn.addEventListener('click', function () { setKind(btn.getAttribute('data-link-kind')); });
-  });
-  if (docSelect) {
-    docSelect.addEventListener('change', function () {
-      if (!textInput.value.trim()) {
-        const opt = docSelect.options[docSelect.selectedIndex];
-        if (opt) textInput.value = opt.textContent;
-      }
-    });
-  }
-  function submit() {
-    let text = textInput.value.trim();
-    let target = '';
-    if (kind === 'doc') {
-      if (!docSelect || !docSelect.value) {
-        errorEl.textContent = 'Choisissez un document dans la liste.';
-        errorEl.classList.remove('hidden');
-        return;
-      }
-      target = 'doc:' + docSelect.value;
-      if (!text) {
-        const opt = docSelect.options[docSelect.selectedIndex];
-        text = opt ? opt.textContent : 'Document';
-      }
-    } else {
-      const rawUrl = urlInput.value.trim();
-      target = normalizeExternalHref(rawUrl);
-      if (!target) {
-        errorEl.textContent = 'Adresse invalide. Utilisez https://…, mailto:… ou une adresse e-mail.';
-        errorEl.classList.remove('hidden');
-        return;
-      }
-      if (!text) text = rawUrl;
-    }
-    hideModal();
-    if (anchor && anchor.isConnected) {
-      applyLinkToAnchor(anchor, text, target);
-      finishBlockEdit();
-      return;
-    }
-    if (!surface) return;
-    if (!range) {
-      const block = currentBlock() || firstEditableBlock();
-      if (!block) return;
-      range = document.createRange();
-      range.selectNodeContents(block);
-      range.collapse(false);
-    }
-    const link = document.createElement('a');
-    applyLinkToAnchor(link, text, target);
-    try {
-      if (!range.collapsed) {
-        const fragment = range.extractContents();
-        link.appendChild(fragment);
-        range.insertNode(link);
-      } else {
-        range.insertNode(link);
-      }
-      const after = document.createRange();
-      after.setStartAfter(link);
-      after.collapse(true);
-      const sel = window.getSelection();
-      if (sel) { sel.removeAllRanges(); sel.addRange(after); }
-      state.contextRange = null;
-      finishBlockEdit();
-    } catch (e) { /* selection non formatable */ }
-  }
-  card.querySelector('#link-ok-btn').addEventListener('click', submit);
-  card.querySelector('#link-cancel-btn').addEventListener('click', hideModal);
-  [textInput, urlInput].forEach(function (input) {
-    input.addEventListener('keydown', function (event) { if (event.key === 'Enter') { event.preventDefault(); submit(); } });
-  });
-  $('modal-overlay').onclick = function (event) { if (event.target === $('modal-overlay')) hideModal(); };
+  const title = $('link-tool-title');
+  if (title) title.textContent = anchor ? 'Modifier le lien' : 'Insérer un lien';
+  const ok = $('link-ok-btn');
+  if (ok) ok.textContent = anchor ? 'Enregistrer le lien' : 'Insérer le lien';
+  const textInput = $('link-text-input');
+  if (textInput) textInput.value = initialLabel;
+  const urlInput = $('link-url-input');
+  if (urlInput) urlInput.value = /^doc:/i.test(initialHref) ? '' : initialHref;
+  const status = $('link-status');
+  if (status) { status.textContent = ''; status.classList.add('hidden'); }
+  const err = $('link-error');
+  if (err) err.classList.add('hidden');
+  setLinkPanelKind(kind);
+  const card = $('link-tool-card');
+  if (card && card.scrollIntoView) card.scrollIntoView({ block: 'nearest' });
   setTimeout(function () {
-    if (initialLabel) {
-      if (initialKind === 'doc' && docSelect) docSelect.focus();
-      else { urlInput.focus(); urlInput.select(); }
-    } else {
+    if (kind === 'doc') {
+      const select = $('link-doc-select');
+      if (select) select.focus();
+    } else if (initialHref && !/^doc:/i.test(initialHref)) {
+      if (urlInput) { urlInput.focus(); urlInput.select(); }
+    } else if (textInput) {
       textInput.focus();
     }
-  }, 20);
+  }, 40);
+}
+
+function submitLinkPanel() {
+  const kind = currentLinkPanelKind();
+  const textInput = $('link-text-input');
+  const urlInput = $('link-url-input');
+  const docSelect = $('link-doc-select');
+  const errorEl = $('link-error');
+  const statusEl = $('link-status');
+  const showError = function (message) {
+    if (!errorEl) return;
+    errorEl.textContent = message;
+    errorEl.classList.remove('hidden');
+  };
+  let text = textInput ? textInput.value.trim() : '';
+  let target = '';
+  if (kind === 'doc') {
+    if (!docSelect || !docSelect.value) {
+      showError('Choisissez un document dans la liste.');
+      return;
+    }
+    target = 'doc:' + docSelect.value;
+    if (!text) {
+      const opt = docSelect.options[docSelect.selectedIndex];
+      text = opt ? opt.textContent : 'Document';
+    }
+  } else {
+    const rawUrl = urlInput ? urlInput.value.trim() : '';
+    target = normalizeExternalHref(rawUrl);
+    if (!target) {
+      showError('Adresse invalide. Utilisez https://…, mailto:… ou une adresse e-mail.');
+      return;
+    }
+    if (!text) text = rawUrl;
+  }
+  if (errorEl) errorEl.classList.add('hidden');
+  const anchor = state.panelLinkAnchor;
+  const wasEditing = Boolean(anchor && anchor.isConnected);
+  let ok = false;
+  if (wasEditing) {
+    applyLinkToAnchor(anchor, text, target);
+    finishBlockEdit();
+    ok = true;
+  } else {
+    const surface = $('editor-surface');
+    if (surface) {
+      let range = state.panelLinkRange;
+      if (range) { try { range = range.cloneRange(); } catch (e) { range = null; } }
+      if (!range || !surface.contains(range.commonAncestorContainer)) {
+        const block = currentBlock() || firstEditableBlock();
+        if (!block) {
+          showError('Placez le curseur dans le document avant d’insérer un lien.');
+          return;
+        }
+        range = document.createRange();
+        range.selectNodeContents(block);
+        range.collapse(false);
+      }
+      const link = document.createElement('a');
+      applyLinkToAnchor(link, text, target);
+      try {
+        if (!range.collapsed) {
+          const fragment = range.extractContents();
+          link.appendChild(fragment);
+          range.insertNode(link);
+        } else {
+          range.insertNode(link);
+        }
+        const after = document.createRange();
+        after.setStartAfter(link);
+        after.collapse(true);
+        const sel = window.getSelection();
+        if (sel) { sel.removeAllRanges(); sel.addRange(after); }
+        state.contextRange = null;
+        finishBlockEdit();
+        ok = true;
+      } catch (e) {
+        showError('Impossible d’insérer le lien à cet endroit.');
+      }
+    }
+  }
+  if (ok) {
+    state.panelLinkAnchor = null;
+    state.panelLinkRange = null;
+    const title = $('link-tool-title');
+    if (title) title.textContent = 'Insérer un lien';
+    const okBtn = $('link-ok-btn');
+    if (okBtn) okBtn.textContent = 'Insérer le lien';
+    if (textInput) textInput.value = '';
+    if (urlInput) urlInput.value = '';
+    if (statusEl) {
+      statusEl.textContent = wasEditing ? 'Lien mis à jour.' : 'Lien inséré.';
+      statusEl.classList.remove('hidden');
+    }
+    refreshLinkDocOptions('');
+    setLinkPanelKind('external');
+  }
+}
+
+function openTableDialog() {
+  openToolView('insert');
+  const card = $('table-tool-card');
+  if (card && card.scrollIntoView) card.scrollIntoView({ block: 'nearest' });
+  setTimeout(function () {
+    const input = $('table-cols-input');
+    if (input) { input.focus(); input.select(); }
+  }, 40);
+}
+
+function submitTablePanel() {
+  const rowsInput = $('table-rows-input');
+  const colsInput = $('table-cols-input');
+  const errorEl = $('table-error');
+  const statusEl = $('table-status');
+  if (errorEl) errorEl.classList.add('hidden');
+  const rowCount = Math.max(2, Math.min(20, parseInt(rowsInput ? rowsInput.value : '3', 10) || 3));
+  const colCount = Math.max(1, Math.min(8, parseInt(colsInput ? colsInput.value : '3', 10) || 3));
+  const header = [];
+  for (let c = 0; c < colCount; c++) header.push('Colonne ' + (c + 1));
+  const rows = [header];
+  for (let r = 1; r < rowCount; r++) {
+    const row = [];
+    for (let c = 0; c < colCount; c++) row.push('');
+    rows.push(row);
+  }
+  const aligns = [];
+  for (let c = 0; c < colCount; c++) aligns.push('left');
+  const text = formatTableMarkdown(rows, aligns);
+  const placed = insertBlockHtmlList([blocksToHtml([{ type: 'table', text: text }])], { afterBlock: currentBlock() });
+  if (placed && placed.nodes && placed.nodes[0]) {
+    const firstCell = placed.nodes[0].querySelector('th[contenteditable="true"], td[contenteditable="true"]');
+    if (firstCell) {
+      state.activeTableCell = firstCell;
+      firstCell.focus();
+      const sel = window.getSelection();
+      if (sel) {
+        const range = document.createRange();
+        range.selectNodeContents(firstCell);
+        sel.removeAllRanges();
+        sel.addRange(range);
+      }
+    }
+  }
+  if (statusEl) {
+    statusEl.textContent = 'Tableau ' + rowCount + ' × ' + colCount + ' inséré.';
+    statusEl.classList.remove('hidden');
+  }
 }
 
 // ------------------------------------------------------------
@@ -5038,121 +5158,59 @@ function jumpToHeadingInSource(index) {
   }
 }
 
-function openFindReplace() {
-  const card = showModal(
-    '<h2>Rechercher et remplacer</h2>' +
-    '<p>Dans le document en cours. Le remplacement agit sur le texte Markdown des blocs.</p>' +
-    '<input class="modal-input" id="fr-find" type="text" placeholder="Rechercher…" autocomplete="off">' +
-    '<input class="modal-input" id="fr-replace" type="text" placeholder="Remplacer par…" autocomplete="off">' +
-    '<p id="fr-result" style="min-height:1.4em"></p>' +
-    '<div class="modal-actions">' +
-    '<button class="btn btn-ghost" id="fr-count-btn" type="button">Compter</button>' +
-    '<button class="btn btn-accent" id="fr-all-btn" type="button">Tout remplacer</button>' +
-    '<button class="btn btn-ghost" id="fr-close-btn" type="button">Fermer</button></div>'
-  );
-  const findInput = card.querySelector('#fr-find');
-  const replaceInput = card.querySelector('#fr-replace');
-  const result = card.querySelector('#fr-result');
-  function countOccurrences(needle) {
-    if (!needle) return 0;
-    if (state.sourceMode) return $('source-editor').value.split(needle).length - 1;
-    const blocks = readBlocksFromDom();
-    let total = 0;
-    blocks.forEach(function (b) {
-      if (!b || !b.text) return;
-      total += b.text.split(needle).length - 1;
-    });
-    return total;
-  }
-  function finish() { hideModal(); }
-  card.querySelector('#fr-count-btn').addEventListener('click', function () {
-    const needle = findInput.value;
-    result.textContent = !needle ? 'Indiquez un texte à rechercher.' : (countOccurrences(needle) + ' occurrence(s) trouvée(s).');
+function findCountInDocument(needle) {
+  if (!needle) return 0;
+  if (state.sourceMode) return $('source-editor').value.split(needle).length - 1;
+  const blocks = readBlocksFromDom();
+  let total = 0;
+  blocks.forEach(function (b) {
+    if (!b || !b.text) return;
+    total += b.text.split(needle).length - 1;
   });
-  card.querySelector('#fr-all-btn').addEventListener('click', function () {
-    const needle = findInput.value;
-    if (!needle) { result.textContent = 'Indiquez un texte à rechercher.'; return; }
-    const replacement = replaceInput.value;
-    if (state.sourceMode) {
-      const src = $('source-editor');
-      const text = src.value;
-      const count = text.split(needle).length - 1;
-      if (count > 0) {
-        src.value = text.split(needle).join(replacement);
-        resizeSourceEditor();
-        updateToc();
-        updateSubline();
-        markDirty();
-        result.textContent = count + ' remplacement(s) effectué(s).';
-      } else {
-        result.textContent = 'Aucune occurrence à remplacer.';
-      }
-      return;
-    }
-    const blocks = readBlocksFromDom();
-    let edited = 0;
-    blocks.forEach(function (b) {
-      if (!b || !b.text) return;
-      const pieces = b.text.split(needle);
-      if (pieces.length > 1) {
-        edited += pieces.length - 1;
-        b.text = pieces.join(replacement);
-      }
-    });
-    if (edited > 0) {
-      renderBlocksIntoEditor(blocks);
-      markDirty();
+  return total;
+}
+
+function findReplaceAllInDocument(needle, replacement) {
+  if (state.sourceMode) {
+    const src = $('source-editor');
+    const text = src.value;
+    const count = text.split(needle).length - 1;
+    if (count > 0) {
+      src.value = text.split(needle).join(replacement);
+      resizeSourceEditor();
+      updateToc();
       updateSubline();
-      result.textContent = edited + ' remplacement(s) effectué(s).';
-    } else {
-      result.textContent = 'Aucune occurrence à remplacer.';
+      markDirty();
+      return count;
+    }
+    return 0;
+  }
+  const blocks = readBlocksFromDom();
+  let edited = 0;
+  blocks.forEach(function (b) {
+    if (!b || !b.text) return;
+    const pieces = b.text.split(needle);
+    if (pieces.length > 1) {
+      edited += pieces.length - 1;
+      b.text = pieces.join(replacement);
     }
   });
-  card.querySelector('#fr-close-btn').addEventListener('click', finish);
-  findInput.addEventListener('keydown', function (e) {
-    if (e.key === 'Escape') finish();
-    if (e.key === 'Enter') card.querySelector('#fr-all-btn').click();
-  });
-  replaceInput.addEventListener('keydown', function (e) { if (e.key === 'Escape') finish(); });
-  $('modal-overlay').onclick = function (e) { if (e.target === $('modal-overlay')) finish(); };
-  setTimeout(function () { findInput.focus(); }, 20);
+  if (edited > 0) {
+    renderBlocksIntoEditor(blocks);
+    markDirty();
+    updateSubline();
+  }
+  return edited;
+}
+
+function openFindReplace() {
+  openToolView('find');
+  const input = $('fr-find');
+  if (input) setTimeout(function () { input.focus(); input.select(); }, 40);
 }
 
 function openStats() {
-  const blocks = currentBlocks();
-  const stats = computeStatistics(currentMarkdown(), { excludeStopwords: state.excludeStopwords });
-  const paragraphs = blocks.filter(function (b) { return b && b.type === 'p' && (b.text || '').trim(); }).length;
-  const headings = blocks.filter(function (b) { return b && (b.type === 'h1' || b.type === 'h2' || b.type === 'h3' || b.type === 'h4'); }).length;
-  const topWords = stats.topRepeatedWords.length
-    ? stats.topRepeatedWords.slice(0, 10).map(function (entry) { return escapeHtml(entry[0]) + ' (' + entry[1] + ')'; }).join(' · ')
-    : 'aucune répétition détectée';
-  const longest = stats.longestSentence
-    ? stats.longestSentence.length + ' mots — ' + escapeHtml(stats.longestSentence.text.slice(0, 140))
-    : '—';
-  const card = showModal(
-    '<h2>Statistiques du document</h2>' +
-    '<p>« ' + escapeHtml(state.current ? state.current.title : 'Sans titre') + ' » — calculées en direct, sans réseau.</p>' +
-    '<div class="modal-help">' +
-    '<p><strong>' + formatDecimal(stats.totalWords) + '</strong> mots · <strong>' + formatDecimal(stats.totalSentences) + '</strong> phrases · <strong>' +
-    formatDecimal(stats.uniqueWords) + '</strong> mots différents · diversité <strong>' + formatDecimal(stats.lexicalDiversity) + ' %</strong><br>' +
-    '<strong>' + formatDecimal(stats.totalCharactersWithSpaces) + '</strong> caractères (avec espaces) · <strong>' + formatDecimal(stats.totalCharactersNoSpaces) + '</strong> sans espaces<br>' +
-    '<strong>' + paragraphs + '</strong> paragraphes · <strong>' + headings + '</strong> titres · lecture ≈ <strong>' + stats.readingMinutes + ' min</strong></p>' +
-    '<p><strong>Répétitions :</strong> ' + topWords + '</p>' +
-    '<p><strong>Phrase la plus longue :</strong> ' + longest + '</p>' +
-    '</div>' +
-    '<div class="modal-actions">' +
-    '<button class="btn btn-ghost" id="stats-open-panel-btn" type="button">Ouvrir dans le panneau</button>' +
-    '<button class="btn btn-primary" id="modal-ok-btn" type="button">Fermer</button></div>'
-  );
-  card.querySelector('#modal-ok-btn').addEventListener('click', hideModal);
-  card.querySelector('#stats-open-panel-btn').addEventListener('click', function () {
-    hideModal();
-    state.panelToc = true;
-    persistPanelVisibility();
-    applyPanels();
-    setRightPanelTab('stats');
-  });
-  $('modal-overlay').onclick = function (e) { if (e.target === $('modal-overlay')) hideModal(); };
+  showRightPanel('stats');
 }
 
 async function toggleTheme() {
@@ -5264,142 +5322,142 @@ function infoDialog(title, message) {
 
 async function openHistoryModal() {
   if (!state.current) return;
+  state.panelHistorySelected = '';
+  openToolView('history');
   await flushSave();
   state.docHistory = await loadDocHistory(state.current.id);
-  let selectedId = state.docHistory.length ? state.docHistory[0].id : '';
-  const card = showModal('');
-  card.classList.add('modal-wide');
+  state.panelHistorySelected = state.docHistory.length ? state.docHistory[0].id : '';
+  renderHistoryPanel();
+}
 
-  function render() {
-    const history = state.docHistory;
-    if (!history.some(function (v) { return v.id === selectedId; })) {
-      selectedId = history.length ? history[0].id : '';
-    }
-    const selected = history.find(function (v) { return v.id === selectedId; }) || null;
-    const title = ($('doc-title').textContent || '').trim() || state.current.title || 'Sans titre';
-    const listHtml = history.length
-      ? history.map(function (v) {
-          const words = countWords(parseMarkdown(v.markdown || ''));
-          return '<button type="button" class="history-item' + (v.id === selectedId ? ' is-active' : '') + '" data-history-id="' + escapeHtml(v.id) + '">' +
-            '<span class="hi-date">' + escapeHtml(formatDateTime(v.ts)) + '</span>' +
-            '<span class="hi-label">' + escapeHtml(v.label || 'Version') + '</span>' +
-            '<span class="hi-meta">' + words + ' mot' + (words > 1 ? 's' : '') + '</span></button>';
-        }).join('')
-      : '<p class="stats-empty">Aucune version enregistrée pour l’instant.</p>';
-    card.innerHTML =
-      '<h2>Historique des versions</h2>' +
-      '<p>« ' + escapeHtml(title) + ' » · ' + history.length + ' version' + (history.length > 1 ? 's' : '') + ' locale' + (history.length > 1 ? 's' : '') + ' (30 max).</p>' +
-      '<div class="history-modal">' +
-        '<div class="history-list" id="history-list">' + listHtml + '</div>' +
-        '<div class="history-preview" id="history-preview">' +
-          (selected ? '<pre class="history-preview-text">' + escapeHtml(selected.markdown) + '</pre>' : '<p class="stats-empty">Créez une version pour la retrouver ici.</p>') +
-        '</div>' +
+function renderHistoryPanel() {
+  const host = $('history-panel-content');
+  if (!host) return;
+  if (!state.current) {
+    host.innerHTML = '<p class="stats-empty">Aucun document ouvert.</p>';
+    return;
+  }
+  const history = state.docHistory || [];
+  let selectedId = state.panelHistorySelected;
+  if (!history.some(function (v) { return v.id === selectedId; })) selectedId = history.length ? history[0].id : '';
+  state.panelHistorySelected = selectedId;
+  const selected = history.find(function (v) { return v.id === selectedId; }) || null;
+  const titleEl = $('doc-title');
+  const title = (titleEl ? (titleEl.textContent || '').trim() : '') || state.current.title || 'Sans titre';
+  const listHtml = history.length
+    ? history.map(function (v) {
+        const words = countWords(parseMarkdown(v.markdown || ''));
+        return '<button type="button" class="history-item' + (v.id === selectedId ? ' is-active' : '') + '" data-history-id="' + escapeHtml(v.id) + '">' +
+          '<span class="hi-date">' + escapeHtml(formatDateTime(v.ts)) + '</span>' +
+          '<span class="hi-label">' + escapeHtml(v.label || 'Version') + '</span>' +
+          '<span class="hi-meta">' + words + ' mot' + (words > 1 ? 's' : '') + '</span></button>';
+      }).join('')
+    : '<p class="stats-empty">Aucune version enregistrée pour l’instant.</p>';
+  host.innerHTML =
+    '<p class="history-side-head">« ' + escapeHtml(title) + ' » — ' + history.length + ' version' + (history.length > 1 ? 's' : '') + ' locale' + (history.length > 1 ? 's' : '') + ' (30 max).</p>' +
+    '<div class="history-side-wrap">' +
+      '<div class="history-side-list history-list" id="history-list">' + listHtml + '</div>' +
+      '<div class="history-side-preview history-preview" id="history-preview">' +
+        (selected ? '<pre class="history-preview-text">' + escapeHtml(selected.markdown) + '</pre>' : '<p class="stats-empty">Créez une version pour la retrouver ici.</p>') +
       '</div>' +
-      '<div class="history-create">' +
+      '<div class="history-side-create">' +
         '<input class="modal-input" id="history-label-input" type="text" placeholder="Nom de la version (facultatif)" autocomplete="off">' +
         '<button class="btn btn-ghost" id="history-create-btn" type="button">Créer une version</button>' +
       '</div>' +
-      '<div class="modal-actions">' +
-        (selected ? '<button class="btn btn-accent" id="history-restore-btn" type="button">Restaurer cette version</button>' : '') +
-        '<button class="btn btn-primary" id="modal-ok-btn" type="button">Fermer</button>' +
-      '</div>';
+      (selected ? '<div class="history-side-actions"><button class="btn btn-accent" id="history-restore-btn" type="button">Restaurer cette version</button></div>' : '') +
+    '</div>';
 
-    card.querySelector('#history-list').addEventListener('click', function (event) {
+  const list = host.querySelector('#history-list');
+  if (list) {
+    list.addEventListener('click', function (event) {
       const item = event.target.closest('[data-history-id]');
       if (!item) return;
-      selectedId = item.getAttribute('data-history-id');
-      render();
+      state.panelHistorySelected = item.getAttribute('data-history-id');
+      renderHistoryPanel();
     });
-    card.querySelector('#history-create-btn').addEventListener('click', async function () {
-      const labelInput = card.querySelector('#history-label-input');
+  }
+  const createBtn = host.querySelector('#history-create-btn');
+  if (createBtn) {
+    createBtn.addEventListener('click', async function () {
+      const labelInput = host.querySelector('#history-label-input');
       const customLabel = labelInput ? labelInput.value.trim() : '';
       const markdown = currentMarkdown();
-      const docTitle = ($('doc-title').textContent || '').trim() || state.current.title || 'Sans titre';
+      const docTitleEl = $('doc-title');
+      const docTitle = (docTitleEl ? (docTitleEl.textContent || '').trim() : '') || state.current.title || 'Sans titre';
       const last = state.docHistory[0];
       if (last && last.markdown === markdown && !customLabel) {
-        selectedId = last.id;
-        render();
+        state.panelHistorySelected = last.id;
+        renderHistoryPanel();
         return;
       }
       const entry = createHistoryEntry(customLabel || 'Version manuelle', markdown, docTitle);
       state.docHistory.unshift(entry);
       await persistDocHistory();
-      selectedId = entry.id;
-      render();
+      state.panelHistorySelected = entry.id;
+      renderHistoryPanel();
     });
-    const labelInput = card.querySelector('#history-label-input');
-    if (labelInput) {
-      labelInput.addEventListener('keydown', function (event) {
-        if (event.key === 'Enter') {
-          event.preventDefault();
-          card.querySelector('#history-create-btn').click();
-        }
-      });
-    }
-    const restoreBtn = card.querySelector('#history-restore-btn');
-    if (restoreBtn) {
-      restoreBtn.addEventListener('click', async function () {
-        const snap = state.docHistory.find(function (v) { return v.id === selectedId; });
-        if (!snap) return;
-        const currentMd = currentMarkdown();
-        const currentTitle = ($('doc-title').textContent || '').trim() || state.current.title || 'Sans titre';
-        if (currentMd !== snap.markdown) {
-          const last = state.docHistory[0];
-          if (!last || last.markdown !== currentMd) {
-            state.docHistory.unshift(createHistoryEntry('Avant restauration', currentMd, currentTitle));
-            await persistDocHistory();
-          }
-        }
-        const doc = state.current;
-        doc.markdown = snap.markdown;
-        doc.title = snap.title || doc.title;
-        doc.updatedAt = Date.now();
-        state.docHistory.unshift(createHistoryEntry('Restauration de « ' + (snap.label || formatDateTime(snap.ts)) + ' »', snap.markdown, doc.title));
-        await persistDocHistory();
-        const saved = await storage.saveDoc(doc);
-        await refreshDocs();
-        hideModal();
-        await openDoc(saved.id, { skipSave: true });
-      });
-    }
-    card.querySelector('#modal-ok-btn').addEventListener('click', hideModal);
-    $('modal-overlay').onclick = function (event) { if (event.target === $('modal-overlay')) hideModal(); };
   }
+  const labelInput = host.querySelector('#history-label-input');
+  if (labelInput) {
+    labelInput.addEventListener('keydown', function (event) {
+      if (event.key === 'Enter') {
+        event.preventDefault();
+        if (createBtn) createBtn.click();
+      }
+    });
+  }
+  const restoreBtn = host.querySelector('#history-restore-btn');
+  if (restoreBtn) {
+    restoreBtn.addEventListener('click', async function () {
+      const snap = state.docHistory.find(function (v) { return v.id === state.panelHistorySelected; });
+      if (!snap) return;
+      const currentMd = currentMarkdown();
+      const docTitleEl = $('doc-title');
+      const currentTitle = (docTitleEl ? (docTitleEl.textContent || '').trim() : '') || state.current.title || 'Sans titre';
+      if (currentMd !== snap.markdown) {
+        const last = state.docHistory[0];
+        if (!last || last.markdown !== currentMd) {
+          state.docHistory.unshift(createHistoryEntry('Avant restauration', currentMd, currentTitle));
+          await persistDocHistory();
+        }
+      }
+      const doc = state.current;
+      doc.markdown = snap.markdown;
+      doc.title = snap.title || doc.title;
+      doc.updatedAt = Date.now();
+      state.docHistory.unshift(createHistoryEntry('Restauration de « ' + (snap.label || formatDateTime(snap.ts)) + ' »', snap.markdown, doc.title));
+      await persistDocHistory();
+      const saved = await storage.saveDoc(doc);
+      await refreshDocs();
+      await openDoc(saved.id, { skipSave: true });
+      await openHistoryModal();
+    });
+  }
+}
 
-  render();
+function renderHelpTool() {
+  const host = $('help-tool-content');
+  if (!host) return;
+  host.innerHTML =
+    '<p><strong>Markdown vivant :</strong> tapez <code># </code>, <code>## </code>, <code>&gt; </code>, <code>- </code> puis espace pour transformer le bloc ; <code>---</code> puis Entrée pour un séparateur ; <code>**gras**</code>, <code>*italique*</code>, <code>`code`</code> se forment pendant la frappe.</p>' +
+    '<p><strong>Menu slash :</strong> tapez <code>/</code> dans le texte pour ouvrir la liste des commandes au niveau du curseur (Titre 1/2/3/4, Citation, Liste à puces, Liste numérotée, Séparateur, Gras, Italique, Lien, Image, Tableau, actions). Continuez à taper pour filtrer, <kbd>↑</kbd><kbd>↓</kbd> pour choisir, <kbd>Entrée</kbd> pour valider, <kbd>Échap</kbd> pour fermer.</p>' +
+    '<p><strong>Clic droit sur une sélection :</strong> Gras, Italique, Lien, Commenter la sélection, Couper / Copier / Coller / Tout sélectionner. Sur un lien : Ouvrir le lien, Modifier le lien.</p>' +
+    '<p><strong>Prédiction de mots :</strong> <kbd>Espace</kbd> valide la proposition sélectionnée, <kbd>↑</kbd>/<kbd>↓</kbd> change de proposition, <kbd>Tab</kbd> ignore la proposition sans modifier le texte, <kbd>Échap</kbd> masque la barre.</p>' +
+    '<p><strong>Code Markdown brut :</strong> bouton <code>MD</code> en haut à droite ou <kbd>Ctrl</kbd>+<kbd>Maj</kbd>+<kbd>M</kbd> pour afficher/éditer le Markdown source, puis revenir à l’aperçu.</p>' +
+    '<p><strong>Relecteur :</strong> bouton ✓ en haut à droite, <kbd>Ctrl</kbd>+<kbd>R</kbd> ou onglet « Relecteur » du panneau de droite. Correcteur local Grammalecte hors ligne : fautes surlignées par couleur, suggestions cliquables, remplacer / ignorer / tout corriger. <strong>Clic droit sur un mot surligné</strong> : propositions à valider directement.</p>' +
+    '<p><strong>Outils dans la colonne de droite :</strong> onglet « Outils » : <strong>Dictionnaire</strong> (définitions et étymologies Littré, synonymes, famille, mots proches — aussi <code>/dictionnaire</code> ou clic droit sur un mot), <strong>Images</strong> (bibliothèque locale : importer, insérer, renommer, supprimer ; <code>/image</code>, glisser-déposer ou collage), <strong>Insérer</strong> (lien vers un document ou une adresse externe, tableau éditable — aussi <code>/lien</code>, <code>/tableau</code>), <strong>Rechercher</strong> (<kbd>Ctrl</kbd>+<kbd>H</kbd>), <strong>Historique</strong> des versions, <strong>Aide</strong> (<kbd>F1</kbd>) et <strong>À propos</strong>.</p>' +
+    '<p><strong>Panneaux :</strong> glissez la bordure verticale entre le document et un panneau pour modifier sa largeur (double-clic ou <kbd>Origine</kbd> pour la largeur par défaut, flèches au clavier). Les boutons de repli dans l’en-tête de chaque panneau, ou le menu Affichage, masquent un panneau ; un onglet sur le bord permet de le réafficher.</p>' +
+    '<p><strong>Raccourcis :</strong><br>' +
+    '<kbd>Ctrl</kbd>+<kbd>K</kbd> palette de commandes · <kbd>Ctrl</kbd>+<kbd>P</kbd> basculer de document · <kbd>Ctrl</kbd>+<kbd>S</kbd> enregistrer · <kbd>Ctrl</kbd>+<kbd>E</kbd> exporter en .md · <kbd>Ctrl</kbd>+<kbd>L</kbd> mode lecture · <kbd>Ctrl</kbd>+<kbd>N</kbd> nouveau document · <kbd>Ctrl</kbd>+<kbd>,</kbd> réglages · <kbd>Ctrl</kbd>+<kbd>Maj</kbd>+<kbd>M</kbd> code Markdown brut · <kbd>F1</kbd> aide · <kbd>Échap</kbd> fermer.</p>' +
+    '<p><strong>Stockage :</strong> vos documents et images restent sur cet appareil (SQLite dans l’application, repli localStorage dans le navigateur).</p>';
 }
 
 function showHelp() {
-  const card = showModal(
-    '<h2>Aide et raccourcis</h2>' +
-    '<div class="modal-help">' +
-    '<p><strong>Markdown vivant :</strong> tapez <code># </code>, <code>## </code>, <code>&gt; </code>, <code>- </code> puis espace pour transformer le bloc ; <code>---</code> puis Entrée pour un séparateur ; <code>**gras**</code>, <code>*italique*</code>, <code>`code`</code> se forment pendant la frappe.</p>' +
-    '<p><strong>Menu slash :</strong> tapez <code>/</code> dans le texte pour ouvrir la liste des commandes au niveau du curseur (Titre 1/2/3/4, Citation, Liste à puces, Liste numérotée, Séparateur, Gras, Italique, actions). Continuez à taper pour filtrer, <kbd>↑</kbd><kbd>↓</kbd> pour choisir, <kbd>Entrée</kbd> pour valider, <kbd>Échap</kbd> pour fermer.</p>' +
-    '<p><strong>Clic droit sur une sélection :</strong> Gras, Italique, Commenter la sélection, Couper / Copier / Coller / Tout sélectionner.</p>' +
-    '<p><strong>Prédiction de mots :</strong> <kbd>Espace</kbd> valide la proposition sélectionnée, <kbd>↑</kbd>/<kbd>↓</kbd> change de proposition, <kbd>Tab</kbd> ignore la proposition sans modifier le texte, <kbd>Échap</kbd> masque la barre.</p>' +
-    '<p><strong>Code Markdown brut :</strong> bouton <code>MD</code> en haut à droite ou <kbd>Ctrl</kbd>+<kbd>Maj</kbd>+<kbd>M</kbd> pour afficher/éditer le Markdown source, puis revenir à l’aperçu (le document reste affiché en encre neutre, sans couleur).</p>' +
-    '<p><strong>Relecteur :</strong> bouton ✓ en haut à droite, <kbd>Ctrl</kbd>+<kbd>R</kbd> ou onglet « Relecteur » du panneau de droite. Correcteur local Grammalecte hors ligne : fautes surlignées par couleur (orthographe rouge, grammaire ambre, répétitions bleu), suggestions cliquables, remplacer / ignorer / tout corriger. <strong>Clic droit sur un mot surligné</strong> : propositions à valider directement sur le mot.</p>' +
-    '<p><strong>Dictionnaire :</strong> menu Édition → Dictionnaire, palette <kbd>Ctrl</kbd>+<kbd>K</kbd> (« dictionnaire »), clic droit sur un mot → Dictionnaire, ou <code>/dictionnaire</code> dans le texte. Hors ligne : définitions et étymologies (Littré), synonymes, famille de mots et mots proches ; taper un mot et cliquer sur une puce pour naviguer.</p>' +
-    '<p><strong>Liens, images et tableaux :</strong> menu Édition ou <code>/lien</code>, <code>/image</code>, <code>/tableau</code>. Un lien mène vers une adresse externe ou vers un autre document de la bibliothèque (clic pour ouvrir, clic droit pour modifier). Les images s’importent par le disque, le glisser-déposer ou le collage, se gèrent dans <strong>Images — bibliothèque locale</strong> (insérer, renommer, supprimer) et se règlent dans leur barre (taille S/M/L, alignement, légende, remplacer). Les tableaux ont des cellules éditables et une barre pour ajouter/retirer lignes et colonnes ou supprimer le tableau.</p>' +
-    '<p><strong>Panneaux :</strong> glissez la bordure verticale entre le document et un panneau pour modifier sa largeur (double-clic ou <kbd>Origine</kbd> pour la largeur par défaut, flèches au clavier). Les boutons de repli dans l’en-tête de chaque panneau, ou le menu Affichage, masquent un panneau ; un onglet sur le bord permet de le réafficher.</p>' +
-    '<p><strong>Raccourcis :</strong><br>' +
-    '<kbd>Ctrl</kbd>+<kbd>K</kbd> palette de commandes · <kbd>Ctrl</kbd>+<kbd>P</kbd> basculer de document · <kbd>Ctrl</kbd>+<kbd>S</kbd> enregistrer · <kbd>Ctrl</kbd>+<kbd>E</kbd> exporter en .md · <kbd>Ctrl</kbd>+<kbd>L</kbd> mode lecture · <kbd>Ctrl</kbd>+<kbd>N</kbd> nouveau document · <kbd>Ctrl</kbd>+<kbd>,</kbd> réglages (affichage, police, taille) · <kbd>Ctrl</kbd>+<kbd>Maj</kbd>+<kbd>M</kbd> code Markdown brut · <kbd>F1</kbd> aide · <kbd>Échap</kbd> fermer.</p>' +
-    '<p><strong>Stockage :</strong> vos documents restent sur cet appareil (SQLite dans l’application, repli localStorage dans le navigateur).</p>' +
-    '</div>' +
-    '<div class="modal-actions"><button class="btn btn-primary" id="modal-ok-btn" type="button">Fermer</button></div>'
-  );
-  card.querySelector('#modal-ok-btn').addEventListener('click', hideModal);
-  $('modal-overlay').onclick = function (event) { if (event.target === $('modal-overlay')) hideModal(); };
+  openToolView('help');
 }
 
 function showAbout() {
-  const card = showModal(
-    '<h2>ScribeMD 8</h2>' +
-    '<p>Version 8.0.0 — prototype bureau local-first.<br>Écrire sans être perturbé, outils à un geste.<br>Markdown natif, stockage local, aucune connexion requise.</p>' +
-    '<div class="modal-actions"><button class="btn btn-primary" id="modal-ok-btn" type="button">Fermer</button></div>'
-  );
-  card.querySelector('#modal-ok-btn').addEventListener('click', hideModal);
-  $('modal-overlay').onclick = function (event) { if (event.target === $('modal-overlay')) hideModal(); };
+  openToolView('about');
 }
 
 // ------------------------------------------------------------
@@ -5516,7 +5574,9 @@ function bindEvents() {
   $('right-panel-tabs').addEventListener('click', function (event) {
     const btn = event.target.closest('[data-right-tab]');
     if (!btn) return;
-    setRightPanelTab(btn.getAttribute('data-right-tab'));
+    const tab = btn.getAttribute('data-right-tab');
+    if (tab === 'tools') state.toolView = '';
+    setRightPanelTab(tab);
   });
   $('stats-content').addEventListener('click', function (event) {
     const repeatBtn = event.target.closest('[data-repeat-word]');
@@ -5839,6 +5899,132 @@ function bindEvents() {
   $('reading-next-page').addEventListener('click', function () { showReadingPage(state.readingPageIndex + 1); });
   window.addEventListener('resize', function () {
     if (state.view === 'reading') scheduleReadingPagesRebuild();
+  });
+
+  // Panneau Outils : lanceur, retour, dictionnaire, images, insertion, recherche, historique
+  const toolsLauncher = $('tools-launcher');
+  if (toolsLauncher) {
+    toolsLauncher.addEventListener('click', function (event) {
+      const btn = event.target.closest('[data-tool-view]');
+      if (!btn) return;
+      openToolView(btn.getAttribute('data-tool-view'));
+    });
+  }
+  const toolsBackBtn = $('tools-back-btn');
+  if (toolsBackBtn) {
+    toolsBackBtn.addEventListener('click', function () {
+      state.toolView = '';
+      applyToolView();
+      const panel = $('tools-panel');
+      if (panel) panel.scrollTop = 0;
+    });
+  }
+  const dictInput = $('dict-input');
+  if (dictInput) {
+    let dictTimer = null;
+    const runDict = function () { renderDictionaryEntry(dictInput.value); };
+    dictInput.addEventListener('input', function () {
+      clearTimeout(dictTimer);
+      dictTimer = setTimeout(runDict, 180);
+    });
+    dictInput.addEventListener('keydown', function (event) {
+      if (event.key === 'Enter') {
+        event.preventDefault();
+        clearTimeout(dictTimer);
+        runDict();
+      }
+    });
+  }
+  const dictSearchBtn = $('dict-search-btn');
+  if (dictSearchBtn) {
+    dictSearchBtn.addEventListener('click', function () {
+      const input = $('dict-input');
+      renderDictionaryEntry(input ? input.value : '');
+    });
+  }
+  const dictContent = $('dict-content');
+  if (dictContent) {
+    dictContent.addEventListener('click', function (event) {
+      const chip = event.target.closest('[data-dict-word]');
+      if (!chip) return;
+      const input = $('dict-input');
+      const word = chip.getAttribute('data-dict-word');
+      if (input) input.value = word;
+      renderDictionaryEntry(word);
+    });
+  }
+  const imgLibImport = $('img-lib-import-btn');
+  if (imgLibImport) {
+    imgLibImport.addEventListener('click', function () {
+      state.pendingImageMode = 'library';
+      state.pendingImageInsert = { afterBlock: null };
+      const input = $('image-file-input');
+      if (input) { input.value = ''; input.click(); }
+    });
+  }
+  const imgLibGrid = $('img-lib-grid');
+  if (imgLibGrid) imgLibGrid.addEventListener('click', handleImageLibraryClick);
+
+  document.querySelectorAll('#tool-insert [data-link-kind]').forEach(function (btn) {
+    btn.addEventListener('click', function () { setLinkPanelKind(btn.getAttribute('data-link-kind')); });
+  });
+  const linkDocSelect = $('link-doc-select');
+  if (linkDocSelect) {
+    linkDocSelect.addEventListener('change', function () {
+      const textInput = $('link-text-input');
+      if (textInput && !textInput.value.trim()) {
+        const opt = linkDocSelect.options[linkDocSelect.selectedIndex];
+        if (opt) textInput.value = opt.textContent;
+      }
+    });
+  }
+  const linkOkBtn = $('link-ok-btn');
+  if (linkOkBtn) linkOkBtn.addEventListener('click', submitLinkPanel);
+  const linkResetBtn = $('link-reset-btn');
+  if (linkResetBtn) linkResetBtn.addEventListener('click', resetLinkPanel);
+  ['link-text-input', 'link-url-input'].forEach(function (id) {
+    const input = $(id);
+    if (input) input.addEventListener('keydown', function (event) {
+      if (event.key === 'Enter') { event.preventDefault(); submitLinkPanel(); }
+    });
+  });
+  const tableOkBtn = $('table-ok-btn');
+  if (tableOkBtn) tableOkBtn.addEventListener('click', submitTablePanel);
+  ['table-rows-input', 'table-cols-input'].forEach(function (id) {
+    const input = $(id);
+    if (input) input.addEventListener('keydown', function (event) {
+      if (event.key === 'Enter') { event.preventDefault(); submitTablePanel(); }
+    });
+  });
+
+  const frCountBtn = $('fr-count-btn');
+  if (frCountBtn) {
+    frCountBtn.addEventListener('click', function () {
+      const findInput = $('fr-find');
+      const result = $('fr-result');
+      const needle = findInput ? findInput.value : '';
+      if (!result) return;
+      result.textContent = !needle ? 'Indiquez un texte à rechercher.' : (findCountInDocument(needle) + ' occurrence(s) trouvée(s).');
+    });
+  }
+  const frAllBtn = $('fr-all-btn');
+  if (frAllBtn) {
+    frAllBtn.addEventListener('click', function () {
+      const findInput = $('fr-find');
+      const replaceInput = $('fr-replace');
+      const result = $('fr-result');
+      if (!findInput || !replaceInput || !result) return;
+      const needle = findInput.value;
+      if (!needle) { result.textContent = 'Indiquez un texte à rechercher.'; return; }
+      const count = findReplaceAllInDocument(needle, replaceInput.value);
+      result.textContent = count > 0 ? count + ' remplacement(s) effectué(s).' : 'Aucune occurrence à remplacer.';
+    });
+  }
+  ['fr-find', 'fr-replace'].forEach(function (id) {
+    const input = $(id);
+    if (input) input.addEventListener('keydown', function (event) {
+      if (event.key === 'Enter') { event.preventDefault(); if (frAllBtn) frAllBtn.click(); }
+    });
   });
 
   // Clavier global
