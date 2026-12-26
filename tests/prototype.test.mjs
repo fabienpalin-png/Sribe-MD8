@@ -4,7 +4,7 @@ import {
   escapeHtml, renderInline, detectPrefixTransform, parseMarkdown,
   blocksToMarkdown, blocksToHtml, tocFromBlocks, countWords
 } from '../src/js/markdown.js';
-import { computeStatistics, normalizeMarkdownToText, tokenizeWords, splitSentences } from '../src/js/stats.js';
+import { computeStatistics, normalizeMarkdownToText, tokenizeWords, splitSentences, countWordOccurrences } from '../src/js/stats.js';
 import { predictCompletions, predictNextWords, currentWordContext, applyCase, isAgreeingCandidate, setDictionary, isDictionaryLoaded, getDictionarySize, isDictionaryWord } from '../src/js/prediction.js';
 
 let failures = 0;
@@ -102,6 +102,8 @@ check('stats stopwords included', statsAll.repeatedWords.some(e => e[0] === 'le'
 check('stats unique/diversity', stats.uniqueWords > 0 && stats.uniqueWords <= stats.totalWords && stats.lexicalDiversity > 0 && stats.lexicalDiversity <= 100);
 check('stats sentences count', stats.totalSentences >= 2 && stats.longestSentence && stats.shortestSentence);
 check('stats chars', stats.totalCharactersWithSpaces >= stats.totalCharactersNoSpaces && stats.totalCharactersNoSpaces === flat.replace(/\s/g, '').length);
+check('count word occurrences', countWordOccurrences('maison', 'La maison est une maison. Maison !') === 3 && countWordOccurrences('MAISON', 'maison') === 1);
+check('count word occurrences absent', countWordOccurrences('absent', 'La maison') === 0 && countWordOccurrences('', 'La maison') === 0);
 const emptyStats = computeStatistics('', { excludeStopwords: true });
 check('stats empty', emptyStats.totalWords === 0 && emptyStats.totalSentences === 0 && emptyStats.topRepeatedWords.length === 0 && emptyStats.lexicalDiversity === 0);
 

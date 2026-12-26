@@ -5234,6 +5234,22 @@ html.dark .proof-context-menu { background: var(--paper-soft); }
 }
 .pcm-synonym:hover { background: var(--ink); color: var(--paper); border-color: var(--ink); }
 .pcm-syn-loading { font-size: 10px; color: var(--faint); }
+.pcm-stat {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 0 0 7px;
+  padding: 5px 8px;
+  border-radius: 8px;
+  background: var(--paper-soft);
+  border: 1px solid var(--line-soft);
+  font-size: 9.5px;
+  line-height: 1.35;
+  color: var(--muted);
+}
+.pcm-stat strong { color: var(--ink-soft); font-weight: 650; }
+.pcm-stat-len { white-space: nowrap; color: var(--faint); }
 
 /* ============================================================
    Prédiction de mots pendant la frappe

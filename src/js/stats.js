@@ -142,6 +142,17 @@ export function computeStatistics(markdown, options) {
   };
 }
 
+export function countWordOccurrences(word, text) {
+  const target = String(word == null ? '' : word).trim().toLocaleLowerCase('fr-FR');
+  if (!target) return 0;
+  const words = tokenizeWords(String(text || ''));
+  let count = 0;
+  for (let i = 0; i < words.length; i++) {
+    if (words[i].toLocaleLowerCase('fr-FR') === target) count += 1;
+  }
+  return count;
+}
+
 export function escapeRegExp(value) {
   return String(value == null ? '' : value).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }

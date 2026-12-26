@@ -6,7 +6,7 @@ import {
   detectPrefixTransform, tocFromBlocks, countWords, escapeHtml
 } from './markdown.js';
 import { storage, newId } from './storage.js';
-import { computeStatistics, formatDecimal, escapeRegExp } from './stats.js';
+import { computeStatistics, formatDecimal, escapeRegExp, countWordOccurrences } from './stats.js';
 import { predictCompletions, predictNextWords, currentWordContext, setDictionary, isDictionaryLoaded, isDictionaryWord } from './prediction.js';
 
 const $ = function (id) { return document.getElementById(id); };
@@ -536,6 +536,7 @@ function renderStatsPanel() {
       '<div class="stats-row"><span>Caractères (avec espaces)</span><strong>' + formatDecimal(stats.totalCharactersWithSpaces) + '</strong></div>' +
       '<div class="stats-row"><span>Caractères (sans espaces)</span><strong>' + formatDecimal(stats.totalCharactersNoSpaces) + '</strong></div>' +
       '<div class="stats-row"><span>Longueur moyenne des phrases</span><strong>' + formatDecimal(stats.averageSentenceLength) + ' mots</strong></div>' +
+      '<div class="stats-row"><span>Mots répétés (hors mots-outils)</span><strong>' + formatDecimal(stats.repetitionCount) + '</strong></div>' +
       '<div class="stats-row"><span>Lecture estimée</span><strong>' + stats.readingMinutes + ' min</strong></div>' +
     '</div>' +
     '<div class="stats-card">' +
@@ -1132,6 +1133,7 @@ function openProofContextMenu(x, y, entry) {
       '<span class="proof-rule">' + escapeHtml(match.rule || '') + '</span>' +
     '</div>' +
     '<p class="pcm-word">' + escapeHtml(word) + '</p>' +
+    wordStatsHtml(word) +
     '<p class="pcm-msg">' + escapeHtml(match.message || '') + '</p>' +
     (suggestions ? '<div class="pcm-suggestions">' + suggestions + '</div>' : '') +
     synonymsBlockFor(word) +
@@ -1227,6 +1229,7 @@ function openGenericContextMenu(x, y, target) {
   state.contextWord = wordInfo;
   menu.innerHTML =
     '<div class="pcm-head"><span class="proof-badge">Menu</span></div>' +
+    (wordInfo ? '<p class="pcm-word">' + escapeHtml(wordInfo.word) + '</p>' + wordStatsHtml(wordInfo.word) : '') +
     (wordInfo ? synonymsBlockFor(wordInfo.word) : '') +
     '<div class="pcm-generic-actions">' +
       '<button type="button" data-pcm-action="cut">Couper <span>Ctrl X</span></button>' +
@@ -1451,6 +1454,19 @@ function synonymsBlockFor(word) {
     '<div class="pcm-synonyms" id="pcm-synonyms">' +
     (synonymsData ? renderSynonymChips(key) : '<span class="pcm-syn-loading">Chargement…</span>') +
     '</div></div>';
+}
+
+function wordStatsHtml(word) {
+  const clean = String(word || '').trim();
+  if (!clean) return '';
+  const surface = $('editor-surface');
+  const plain = surface ? Array.from(surface.children).map(function (b) { return b.textContent || ''; }).join(' ') : '';
+  const count = countWordOccurrences(clean, plain);
+  const letters = clean.replace(/[^\p{L}]/gu, '').length;
+  const occurrences = count + ' occurrence' + (count > 1 ? 's' : '');
+  const repetitions = count > 1 ? ' · ' + (count - 1) + ' répétition' + ((count - 1) > 1 ? 's' : '') : '';
+  return '<div class="pcm-stat"><span><strong>' + occurrences + '</strong>' + repetitions + ' dans le document</span>' +
+    '<span class="pcm-stat-len">' + letters + ' lettre' + (letters > 1 ? 's' : '') + '</span></div>';
 }
 
 function hydrateSynonymBlock() {
