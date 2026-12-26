@@ -134,6 +134,13 @@ check('prediction agreement', isAgreeingCandidate('une', 'page') === true && isA
 check('prediction next respects gender', !predictNextWords('une', 3).includes('monde') && predictNextWords('une', 3).includes('page'));
 check('prediction next plural', predictNextWords('les', 3).length > 0 && predictNextWords('les', 3).every(w => ['mots', 'phrases', 'pages', 'outils', 'livres', 'gens'].includes(w.toLowerCase())));
 
+// --- Synonymes -----------------------------------------------------
+const synMod = await import('../src/js/synonyms.js');
+const synData = JSON.parse(synMod.SYNONYMS_TEXT);
+check('synonyms loaded', Object.keys(synData).length > 10000);
+check('synonyms maison', String(synData.maison || '').includes('baraque') && String(synData.maison || '').includes('cabane'));
+check('synonyms écrire', String(synData['écrire'] || '').includes('rédiger'));
+
 // --- Storage fallback (localStorage) ------------------------------
 const mem = {};
 globalThis.localStorage = {

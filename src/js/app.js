@@ -61,6 +61,7 @@ const state = {
   proofTimer: null,
   proofGeneration: 0,
   docDictionary: [],
+  contextWord: null,
   prediction: { items: [], index: 0, context: null, suppress: false },
   storageMode: 'localStorage',
   readingReturn: 'editor'
@@ -1121,6 +1122,7 @@ function openProofContextMenu(x, y, entry) {
   const index = entry.index;
   const isSpell = isSpellMatch(match);
   const word = state.proofText.slice(match.offset, match.offset + match.length).replace(/\n/g, ' ');
+  state.contextWord = { match: match, word: word };
   const suggestions = (match.replacements || []).slice(0, 5).map(function (rep, ri) {
     return '<button type="button" class="pcm-suggestion' + (ri > 0 ? ' soft' : '') + '" data-pcm-action="replace" data-pcm-index="' + index + '" data-pcm-suggestion="' + ri + '">' + escapeHtml(rep) + '</button>';
   }).join('');
@@ -1132,6 +1134,7 @@ function openProofContextMenu(x, y, entry) {
     '<p class="pcm-word">' + escapeHtml(word) + '</p>' +
     '<p class="pcm-msg">' + escapeHtml(match.message || '') + '</p>' +
     (suggestions ? '<div class="pcm-suggestions">' + suggestions + '</div>' : '') +
+    synonymsBlockFor(word) +
     '<div class="pcm-actions">' +
       (isSpell ? '<button type="button" data-pcm-action="add-dict" data-pcm-index="' + index + '">Ajouter au dictionnaire</button>' : '') +
       '<button type="button" data-pcm-action="ignore" data-pcm-index="' + index + '">Ignorer</button>' +
@@ -1145,6 +1148,7 @@ function openProofContextMenu(x, y, entry) {
   const top = Math.min(window.innerHeight - h - margin, Math.max(margin, y));
   menu.style.left = Math.round(left) + 'px';
   menu.style.top = Math.round(top) + 'px';
+  hydrateSynonymBlock();
 }
 
 function findStatsHighlightAtPoint(clientX, clientY) {
@@ -1166,6 +1170,7 @@ function findStatsHighlightAtPoint(clientX, clientY) {
 function openStatsContextMenu(x, y, entry) {
   const menu = $('proof-context-menu');
   if (!menu || !entry) return;
+  state.contextWord = null;
   menu.innerHTML =
     '<div class="pcm-head"><span class="proof-badge">Statistiques</span><span class="proof-rule">surlignage</span></div>' +
     '<p class="pcm-word">' + escapeHtml(entry.term) + '</p>' +
@@ -1215,8 +1220,14 @@ function handleProofContextMenu(event) {
 function openGenericContextMenu(x, y, target) {
   const menu = $('proof-context-menu');
   if (!menu) return;
+  let wordInfo = null;
+  if (state.view === 'editor' && !state.sourceMode && target && target.closest && target.closest('#editor-surface')) {
+    wordInfo = wordAtPoint(x, y);
+  }
+  state.contextWord = wordInfo;
   menu.innerHTML =
     '<div class="pcm-head"><span class="proof-badge">Menu</span></div>' +
+    (wordInfo ? synonymsBlockFor(wordInfo.word) : '') +
     '<div class="pcm-generic-actions">' +
       '<button type="button" data-pcm-action="cut">Couper <span>Ctrl X</span></button>' +
       '<button type="button" data-pcm-action="copy">Copier <span>Ctrl C</span></button>' +
@@ -1231,6 +1242,7 @@ function openGenericContextMenu(x, y, target) {
   const top = Math.min(window.innerHeight - h - margin, Math.max(margin, y));
   menu.style.left = Math.round(left) + 'px';
   menu.style.top = Math.round(top) + 'px';
+  if (wordInfo) hydrateSynonymBlock();
 }
 
 function runContextEditAction(action) {
@@ -1392,6 +1404,141 @@ function applyAllProofFixes() {
 // ------------------------------------------------------------
 
 let dictionaryPromise = null;
+let synonymsData = null;
+let synonymsPromise = null;
+
+function ensureSynonyms() {
+  if (synonymsData) return Promise.resolve(synonymsData);
+  if (!synonymsPromise) {
+    synonymsPromise = import('./synonyms.js').then(function (mod) {
+      try {
+        synonymsData = JSON.parse(mod.SYNONYMS_TEXT || '{}');
+      } catch (e) {
+        synonymsData = {};
+      }
+      return synonymsData;
+    }).catch(function () {
+      synonymsPromise = null;
+      synonymsData = {};
+      return synonymsData;
+    });
+  }
+  return synonymsPromise;
+}
+
+function getSynonymsFor(word) {
+  if (!synonymsData) return [];
+  const key = normalizeDictWord(word);
+  if (!key) return [];
+  const raw = synonymsData[key];
+  if (!raw || typeof raw !== 'string') return [];
+  return raw.split('|').filter(Boolean).slice(0, 12);
+}
+
+function renderSynonymChips(key) {
+  const syns = getSynonymsFor(key);
+  return syns.map(function (syn) {
+    return '<button type="button" class="pcm-synonym" data-pcm-action="synonym" data-pcm-word="' + escapeHtml(syn) + '">' + escapeHtml(syn) + '</button>';
+  }).join('');
+}
+
+function synonymsBlockFor(word) {
+  const key = normalizeDictWord(word);
+  if (!key) return '';
+  if (synonymsData && !getSynonymsFor(key).length) return '';
+  return '<div class="pcm-syn-block" id="pcm-syn-block" data-syn-word="' + escapeHtml(key) + '">' +
+    '<div class="pcm-syn-title">Synonymes</div>' +
+    '<div class="pcm-synonyms" id="pcm-synonyms">' +
+    (synonymsData ? renderSynonymChips(key) : '<span class="pcm-syn-loading">Chargement…</span>') +
+    '</div></div>';
+}
+
+function hydrateSynonymBlock() {
+  const menu = $('proof-context-menu');
+  if (!menu || menu.classList.contains('hidden')) return;
+  const block = menu.querySelector('#pcm-syn-block');
+  if (!block) return;
+  const key = block.getAttribute('data-syn-word');
+  if (synonymsData) {
+    const html = renderSynonymChips(key);
+    if (!html) block.remove();
+    else {
+      const host = block.querySelector('.pcm-synonyms');
+      if (host) host.innerHTML = html;
+    }
+    return;
+  }
+  ensureSynonyms().then(function () {
+    const current = $('proof-context-menu');
+    if (!current || current.classList.contains('hidden')) return;
+    const b = current.querySelector('#pcm-syn-block');
+    if (!b || b.getAttribute('data-syn-word') !== key) return;
+    const html = renderSynonymChips(key);
+    if (!html) { b.remove(); return; }
+    const host = b.querySelector('.pcm-synonyms');
+    if (host) host.innerHTML = html;
+  });
+}
+
+function wordAtPoint(clientX, clientY) {
+  let range = null;
+  if (document.caretRangeFromPoint) {
+    range = document.caretRangeFromPoint(clientX, clientY);
+  } else if (document.caretPositionFromPoint) {
+    const pos = document.caretPositionFromPoint(clientX, clientY);
+    if (pos && pos.offsetNode) {
+      range = document.createRange();
+      range.setStart(pos.offsetNode, pos.offset);
+    }
+  }
+  if (!range) return null;
+  const node = range.startContainer;
+  if (!node || node.nodeType !== 3) return null;
+  const surface = $('editor-surface');
+  if (!surface || !surface.contains(node)) return null;
+  const text = node.nodeValue || '';
+  const isWordChar = function (ch) { return /[A-Za-zÀ-ÖØ-öø-ÿŒœ0-9'’-]/.test(ch || ''); };
+  let idx = Math.max(0, Math.min(text.length, range.startOffset));
+  if (idx >= text.length) idx = text.length - 1;
+  if (idx < 0 || !isWordChar(text[idx])) {
+    if (idx > 0 && isWordChar(text[idx - 1])) idx -= 1;
+    else return null;
+  }
+  let start = idx;
+  let end = idx + 1;
+  while (start > 0 && isWordChar(text[start - 1])) start -= 1;
+  while (end < text.length && isWordChar(text[end])) end += 1;
+  let word = text.slice(start, end);
+  const trimmed = word.replace(/^[’'-]+|[’'-]+$/g, '');
+  if (!trimmed) return null;
+  if (trimmed !== word) {
+    start += word.indexOf(trimmed);
+    end = start + trimmed.length;
+    word = trimmed;
+  }
+  return { word: word, node: node, start: start, end: end, match: null };
+}
+
+function replaceContextWord(replacement) {
+  const ctx = state.contextWord;
+  if (!ctx || !replacement) return false;
+  if (ctx.match) {
+    const ok = replaceProofMatchInDom(ctx.match, replacement);
+    if (!ok) return false;
+  } else if (ctx.node && ctx.node.isConnected && ctx.node.nodeType === 3) {
+    const text = ctx.node.nodeValue || '';
+    if (ctx.start < 0 || ctx.end > text.length) return false;
+    ctx.node.nodeValue = text.slice(0, ctx.start) + replacement + text.slice(ctx.end);
+  } else {
+    return false;
+  }
+  updateToc();
+  updateSubline();
+  scheduleStatsUpdate();
+  markDirty();
+  invalidateProof();
+  return true;
+}
 
 function ensureDictionary() {
   if (isDictionaryLoaded()) return Promise.resolve();
@@ -3111,6 +3258,8 @@ function bindEvents() {
         if (state.rightPanelTab === 'stats') renderStatsPanel();
       } else if (action === 'cut' || action === 'copy' || action === 'paste' || action === 'select-all') {
         runContextEditAction(action);
+      } else if (action === 'synonym') {
+        replaceContextWord(btn.getAttribute('data-pcm-word'));
       }
     });
   }
@@ -3284,6 +3433,7 @@ async function init() {
   applySettings();
   bindEvents();
   if (state.settings.prediction) ensureDictionary();
+  setTimeout(function () { ensureSynonyms(); }, 600);
   const chipTitle = $('storage-chip-title');
   const chipText = $('storage-chip-text');
   const hint = $('storage-mode-hint');

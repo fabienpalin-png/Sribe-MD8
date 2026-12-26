@@ -50,6 +50,9 @@ La version 7 reste intacte dans `MD7/` ; la maquette validée est dans `maquette
   ajouter au dictionnaire, ignorer) ; liste des propositions avec
   catégorie, message et suggestions cliquables : remplacer, ignorer, tout corriger ;
   l'analyse se relance automatiquement après modification quand l'onglet est ouvert.
+  **Synonymes** : le clic droit sur un mot (normal ou surligné) propose jusqu'à 12 synonymes
+  hors ligne (thésaurus `mythes-fr`, `src/js/synonyms.js`, ~36 000 entrées) ; un clic remplace
+  le mot dans le document.
   **Dictionnaire du document** : bouton « Ajouter au dictionnaire » sur un mot inconnu ou
   bouton « Dictionnaire du document (N) » pour ajouter/retirer des mots propre au document
   (stockés localement par document) ; ces mots ne sont plus signalés et servent aussi à la
