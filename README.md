@@ -42,7 +42,9 @@ La version 7 reste intacte dans `MD7/` ; la maquette validée est dans `maquette
   clic insère le mot avec l'espace, `↑`/`↓` choisit, `Échap` masque.
 - **Relecteur local Grammalecte** (hors ligne, moteur embarqué dans `src/grammar/`) : bouton ✓
   dans l'en-tête, `Ctrl+R`, menu Édition ou onglet « Relecteur » du panneau de droite. Fautes
-  soulignées discrètement (surlignage neutre, sans couleur), liste des propositions avec
+  surlignées par couleur (orthographe en rouge, grammaire en ambre, répétitions en bleu) avec
+  légende ; **clic droit sur un mot surligné** ouvre ses propositions à valider (remplacer,
+  ajouter au dictionnaire, ignorer) ; liste des propositions avec
   catégorie, message et suggestions cliquables : remplacer, ignorer, tout corriger ;
   l'analyse se relance automatiquement après modification quand l'onglet est ouvert.
   **Dictionnaire du document** : bouton « Ajouter au dictionnaire » sur un mot inconnu ou

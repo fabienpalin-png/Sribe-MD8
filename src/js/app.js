@@ -812,8 +812,9 @@ function rangeForMatch(match) {
 function clearProofHighlights() {
   if (window.CSS && CSS.highlights && typeof CSS.highlights.delete === 'function') {
     try {
-      CSS.highlights.delete('md-proof');
-      CSS.highlights.delete('md-proof-current');
+      ['md-proof', 'md-proof-spell', 'md-proof-gram', 'md-proof-current'].forEach(function (name) {
+        CSS.highlights.delete(name);
+      });
     } catch (e) { /* ignore */ }
   }
 }
@@ -822,23 +823,31 @@ function applyProofHighlights() {
   if (!window.CSS || !CSS.highlights || typeof Highlight === 'undefined') return;
   clearProofHighlights();
   if (state.rightPanelTab !== 'proof' || !state.proofAnalyzed || state.proofSource !== 'dom' || !state.proofMap) return;
-  const all = new Highlight();
+  const spell = new Highlight();
+  const gram = new Highlight();
   const current = new Highlight();
-  let allCount = 0;
+  let spellCount = 0;
+  let gramCount = 0;
   let currentCount = 0;
   state.proofMatches.forEach(function (match, index) {
     if (state.proofIgnored.has(index)) return;
     const range = rangeForMatch(match);
     if (!range) return;
-    all.add(range);
-    allCount += 1;
+    if (isSpellMatch(match)) {
+      spell.add(range);
+      spellCount += 1;
+    } else {
+      gram.add(range);
+      gramCount += 1;
+    }
     if (index === state.proofCurrentIndex) {
       current.add(range);
       currentCount += 1;
     }
   });
   try {
-    if (allCount > 0) CSS.highlights.set('md-proof', all);
+    if (spellCount > 0) CSS.highlights.set('md-proof-spell', spell);
+    if (gramCount > 0) CSS.highlights.set('md-proof-gram', gram);
     if (currentCount > 0) CSS.highlights.set('md-proof-current', current);
   } catch (e) { /* ignore */ }
 }
@@ -912,6 +921,7 @@ function renderProofPanel() {
   host.innerHTML = dictBtn +
     '<div class="proof-summary"><span>' + visible.length + ' proposition' + (visible.length > 1 ? 's' : '') + ' · local · hors ligne</span>' +
       '<button type="button" class="proof-btn" data-proof-action="run">Relancer</button></div>' +
+    '<div class="proof-legend"><span><i class="spell"></i>Orthographe</span><span><i class="gram"></i>Grammaire</span><span><i class="repeat"></i>Répétitions</span></div>' +
     '<div class="proof-list">' + cards + '</div>' +
     '<div class="proof-foot">' +
       (fixable ? '<button type="button" class="btn btn-accent" data-proof-action="fix-all">Tout corriger (' + fixable + ')</button>' : '') +
@@ -1068,6 +1078,76 @@ function openProofreadPanel() {
     renderProofPanel();
     applyProofHighlights();
   }
+}
+
+function closeProofContextMenu() {
+  const menu = $('proof-context-menu');
+  if (menu) {
+    menu.classList.add('hidden');
+    menu.innerHTML = '';
+  }
+}
+
+function findProofMatchAtPoint(clientX, clientY) {
+  if (state.rightPanelTab !== 'proof' || !state.proofAnalyzed || state.proofSource !== 'dom') return null;
+  const visible = proofVisibleMatches();
+  for (let i = visible.length - 1; i >= 0; i--) {
+    const entry = visible[i];
+    const range = rangeForMatch(entry.match);
+    if (!range) continue;
+    const rects = range.getClientRects();
+    for (let j = 0; j < rects.length; j++) {
+      const r = rects[j];
+      if (clientX >= r.left - 2 && clientX <= r.right + 2 && clientY >= r.top - 2 && clientY <= r.bottom + 2) {
+        return entry;
+      }
+    }
+  }
+  return null;
+}
+
+function openProofContextMenu(x, y, entry) {
+  const menu = $('proof-context-menu');
+  if (!menu || !entry) return;
+  const match = entry.match;
+  const index = entry.index;
+  const isSpell = isSpellMatch(match);
+  const word = state.proofText.slice(match.offset, match.offset + match.length).replace(/\n/g, ' ');
+  const suggestions = (match.replacements || []).slice(0, 5).map(function (rep, ri) {
+    return '<button type="button" class="pcm-suggestion' + (ri > 0 ? ' soft' : '') + '" data-pcm-action="replace" data-pcm-index="' + index + '" data-pcm-suggestion="' + ri + '">' + escapeHtml(rep) + '</button>';
+  }).join('');
+  menu.innerHTML =
+    '<div class="pcm-head">' +
+      '<span class="proof-badge' + (isSpell ? ' spell' : '') + '">' + (isSpell ? 'Orthographe' : 'Grammaire') + '</span>' +
+      '<span class="proof-rule">' + escapeHtml(match.rule || '') + '</span>' +
+    '</div>' +
+    '<p class="pcm-word">' + escapeHtml(word) + '</p>' +
+    '<p class="pcm-msg">' + escapeHtml(match.message || '') + '</p>' +
+    (suggestions ? '<div class="pcm-suggestions">' + suggestions + '</div>' : '') +
+    '<div class="pcm-actions">' +
+      (isSpell ? '<button type="button" data-pcm-action="add-dict" data-pcm-index="' + index + '">Ajouter au dictionnaire</button>' : '') +
+      '<button type="button" data-pcm-action="ignore" data-pcm-index="' + index + '">Ignorer</button>' +
+      '<span class="pcm-key">Clic droit</span>' +
+    '</div>';
+  menu.classList.remove('hidden');
+  const margin = 8;
+  const w = menu.offsetWidth || 268;
+  const h = menu.offsetHeight || 180;
+  const left = Math.min(window.innerWidth - w - margin, Math.max(margin, x));
+  const top = Math.min(window.innerHeight - h - margin, Math.max(margin, y));
+  menu.style.left = Math.round(left) + 'px';
+  menu.style.top = Math.round(top) + 'px';
+}
+
+function handleProofContextMenu(event) {
+  if (state.sourceMode || state.rightPanelTab !== 'proof' || !state.proofAnalyzed) return;
+  const entry = findProofMatchAtPoint(event.clientX, event.clientY);
+  if (!entry) { closeProofContextMenu(); return; }
+  event.preventDefault();
+  state.proofCurrentIndex = entry.index;
+  renderProofPanel();
+  applyProofHighlights();
+  openProofContextMenu(event.clientX, event.clientY, entry);
 }
 
 function scrollToProofMatch(index) {
@@ -1664,6 +1744,7 @@ function handleSurfaceInput() {
   const block = currentBlock();
   if (block) autoFormatInline(block);
   updateSlashFromCaret();
+  closeProofContextMenu();
   if (state.slashOpen) hidePredictionBar(); else updatePredictionBar();
   clearRepeatHighlight(false);
   invalidateProof();
@@ -2699,7 +2780,7 @@ function showHelp() {
     '<p><strong>Markdown vivant :</strong> tapez <code># </code>, <code>## </code>, <code>&gt; </code>, <code>- </code> puis espace pour transformer le bloc ; <code>---</code> puis Entrée pour un séparateur ; <code>**gras**</code>, <code>*italique*</code>, <code>`code`</code> se forment pendant la frappe.</p>' +
     '<p><strong>Menu slash :</strong> tapez <code>/</code> dans le texte pour ouvrir la liste des commandes au niveau du curseur (Titre 1/2/3/4, Citation, Liste à puces, Liste numérotée, Séparateur, actions). Continuez à taper pour filtrer, <kbd>↑</kbd><kbd>↓</kbd> pour choisir, <kbd>Entrée</kbd> pour valider, <kbd>Échap</kbd> pour fermer.</p>' +
     '<p><strong>Code Markdown brut :</strong> bouton <code>MD</code> en haut à droite ou <kbd>Ctrl</kbd>+<kbd>Maj</kbd>+<kbd>M</kbd> pour afficher/éditer le Markdown source, puis revenir à l’aperçu (le document reste affiché en encre neutre, sans couleur).</p>' +
-    '<p><strong>Relecteur :</strong> bouton ✓ en haut à droite, <kbd>Ctrl</kbd>+<kbd>R</kbd> ou onglet « Relecteur » du panneau de droite. Correcteur local Grammalecte hors ligne : fautes soulignées discrètement, suggestions cliquables, remplacer / ignorer / tout corriger.</p>' +
+    '<p><strong>Relecteur :</strong> bouton ✓ en haut à droite, <kbd>Ctrl</kbd>+<kbd>R</kbd> ou onglet « Relecteur » du panneau de droite. Correcteur local Grammalecte hors ligne : fautes surlignées par couleur (orthographe rouge, grammaire ambre, répétitions bleu), suggestions cliquables, remplacer / ignorer / tout corriger. <strong>Clic droit sur un mot surligné</strong> : propositions à valider directement sur le mot.</p>' +
     '<p><strong>Raccourcis :</strong><br>' +
     '<kbd>Ctrl</kbd>+<kbd>K</kbd> palette de commandes · <kbd>Ctrl</kbd>+<kbd>P</kbd> basculer de document · <kbd>Ctrl</kbd>+<kbd>S</kbd> enregistrer · <kbd>Ctrl</kbd>+<kbd>E</kbd> exporter en .md · <kbd>Ctrl</kbd>+<kbd>L</kbd> mode lecture · <kbd>Ctrl</kbd>+<kbd>N</kbd> nouveau document · <kbd>Ctrl</kbd>+<kbd>,</kbd> réglages (affichage, police, taille) · <kbd>Ctrl</kbd>+<kbd>Maj</kbd>+<kbd>M</kbd> code Markdown brut · <kbd>F1</kbd> aide · <kbd>Échap</kbd> fermer.</p>' +
     '<p><strong>Stockage :</strong> vos documents restent sur cet appareil (SQLite dans l’application, repli localStorage dans le navigateur).</p>' +
@@ -2753,6 +2834,7 @@ function bindEvents() {
   $('editor-scroll').addEventListener('scroll', function () {
     if (state.slashOpen) closeSlashMenu();
     hidePredictionBar();
+    closeProofContextMenu();
   }, { passive: true });
 
   // Menu slash au curseur
@@ -2874,6 +2956,28 @@ function bindEvents() {
   $('settings-open-btn').addEventListener('click', function () { toggleSettingsDrawer(); });
   $('proofread-btn').addEventListener('click', function () { openProofreadPanel(); });
   $('palette-open-btn').addEventListener('click', function () { openPalette('commands'); });
+  $('editor-surface').addEventListener('contextmenu', handleProofContextMenu);
+  const proofContextMenu = $('proof-context-menu');
+  if (proofContextMenu) {
+    proofContextMenu.addEventListener('mousedown', function (event) { event.preventDefault(); });
+    proofContextMenu.addEventListener('click', function (event) {
+      const btn = event.target.closest('[data-pcm-action]');
+      if (!btn) return;
+      event.preventDefault();
+      const action = btn.getAttribute('data-pcm-action');
+      const index = parseInt(btn.getAttribute('data-pcm-index'), 10);
+      const suggestion = parseInt(btn.getAttribute('data-pcm-suggestion'), 10) || 0;
+      const match = state.proofMatches[index];
+      closeProofContextMenu();
+      if (action === 'replace') applyProofReplacement(index, suggestion);
+      else if (action === 'ignore') ignoreProofMatch(index);
+      else if (action === 'add-dict' && match) addWordToDocumentDictionary(state.proofText.slice(match.offset, match.offset + match.length));
+    });
+  }
+  document.addEventListener('mousedown', function (event) {
+    const menu = $('proof-context-menu');
+    if (menu && !menu.classList.contains('hidden') && !menu.contains(event.target)) closeProofContextMenu();
+  });
   $('proof-content').addEventListener('click', function (event) {
     const card = event.target.closest('[data-proof-card]');
     const actionBtn = event.target.closest('[data-proof-action]');
@@ -3002,6 +3106,8 @@ function bindEvents() {
     if (event.key === 'F1') { event.preventDefault(); showHelp(); return; }
     if (event.key === 'F11') { event.preventDefault(); toggleFullscreen(); return; }
     if (event.key === 'Escape') {
+      const proofMenu = $('proof-context-menu');
+      if (proofMenu && !proofMenu.classList.contains('hidden')) { closeProofContextMenu(); return; }
       if (state.slashOpen) { closeSlashMenu(); return; }
       if (!$('modal-overlay').classList.contains('hidden')) { hideModal(); return; }
       if (!$('palette-overlay').classList.contains('hidden')) { closePalette(); return; }
