@@ -124,6 +124,17 @@ Sous WSL/Linux : `cargo tauri dev` depuis `src-tauri/` (ou `cd src-tauri && carg
 valider le socle Rust). Le build Windows peut être bloqué par Smart App Control sur ce PC
 (voir `MD7/ETUDE-FAISABILITE-RUST.md`).
 
+Aperçu Windows depuis WSL (compilation croisée `cargo-xwin`, contourne Smart App Control) :
+
+```bash
+cd "/mnt/c/Users/USER/Documents/Default Project/MD8/v1/src-tauri"
+cargo xwin build --target x86_64-pc-windows-msvc
+# -> target/x86_64-pc-windows-msvc/debug/scribemd8.exe
+```
+
+La copie prête à lancer pour l'aperçu est `dist/scribemd8-windows-preview.exe` (dossier ignoré
+par git).
+
 ## Tests
 
 ```powershell
