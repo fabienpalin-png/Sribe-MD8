@@ -45,6 +45,8 @@ const state = {
   excludeStopwords: true,
   lastStats: null,
   currentHighlightTerm: '',
+  statsHighlightRanges: [],
+  statsHighlightTerm: '',
   statsTimer: null,
   proofBusy: false,
   proofAnalyzed: false,
@@ -633,6 +635,8 @@ function applyHighlightRanges(ranges) {
 
 function clearRepeatHighlight(updateStatus) {
   state.currentHighlightTerm = '';
+  state.statsHighlightRanges = [];
+  state.statsHighlightTerm = '';
   if (window.CSS && CSS.highlights && typeof CSS.highlights.delete === 'function') {
     try { CSS.highlights.delete('md-repeat'); } catch (e) { /* ignore */ }
   }
@@ -661,7 +665,11 @@ function highlightInDocument(term, wholeWord, kind) {
     return;
   }
   const applied = applyHighlightRanges(ranges);
-  if (applied) state.currentHighlightTerm = value;
+  if (applied) {
+    state.currentHighlightTerm = value;
+    state.statsHighlightRanges = ranges;
+    state.statsHighlightTerm = value;
+  }
   document.querySelectorAll('#stats-content .repeat-item, #stats-content .stats-phrase').forEach(function (el) { el.classList.remove('is-active'); });
   if (kind === 'word') {
     const btn = document.querySelector('#stats-content .repeat-item[data-repeat-word="' + (window.CSS && CSS.escape ? CSS.escape(value) : value) + '"]');
@@ -1139,15 +1147,69 @@ function openProofContextMenu(x, y, entry) {
   menu.style.top = Math.round(top) + 'px';
 }
 
+function findStatsHighlightAtPoint(clientX, clientY) {
+  if (state.sourceMode || !state.statsHighlightRanges.length) return null;
+  for (let i = 0; i < state.statsHighlightRanges.length; i++) {
+    const range = state.statsHighlightRanges[i];
+    if (!range) continue;
+    const rects = range.getClientRects();
+    for (let j = 0; j < rects.length; j++) {
+      const r = rects[j];
+      if (clientX >= r.left - 2 && clientX <= r.right + 2 && clientY >= r.top - 2 && clientY <= r.bottom + 2) {
+        return { term: state.statsHighlightTerm, range: range };
+      }
+    }
+  }
+  return null;
+}
+
+function openStatsContextMenu(x, y, entry) {
+  const menu = $('proof-context-menu');
+  if (!menu || !entry) return;
+  menu.innerHTML =
+    '<div class="pcm-head"><span class="proof-badge">Statistiques</span><span class="proof-rule">surlignage</span></div>' +
+    '<p class="pcm-word">' + escapeHtml(entry.term) + '</p>' +
+    '<p class="pcm-msg">Passage surligné depuis le panneau Statistiques.</p>' +
+    '<div class="pcm-actions">' +
+      '<button type="button" data-pcm-action="copy-stats">Copier le texte</button>' +
+      '<button type="button" data-pcm-action="clear-stats">Effacer le surlignage</button>' +
+      '<span class="pcm-key">Clic droit</span>' +
+    '</div>';
+  menu.classList.remove('hidden');
+  const margin = 8;
+  const w = menu.offsetWidth || 268;
+  const h = menu.offsetHeight || 140;
+  const left = Math.min(window.innerWidth - w - margin, Math.max(margin, x));
+  const top = Math.min(window.innerHeight - h - margin, Math.max(margin, y));
+  menu.style.left = Math.round(left) + 'px';
+  menu.style.top = Math.round(top) + 'px';
+}
+
+function openHighlightContextMenuAt(x, y) {
+  let entry = null;
+  if (state.rightPanelTab === 'proof' && state.proofAnalyzed) {
+    entry = findProofMatchAtPoint(x, y);
+  }
+  if (entry) {
+    state.proofCurrentIndex = entry.index;
+    renderProofPanel();
+    applyProofHighlights();
+    openProofContextMenu(x, y, entry);
+    return true;
+  }
+  const statsEntry = findStatsHighlightAtPoint(x, y);
+  if (statsEntry) {
+    openStatsContextMenu(x, y, statsEntry);
+    return true;
+  }
+  return false;
+}
+
 function handleProofContextMenu(event) {
-  if (state.sourceMode || state.rightPanelTab !== 'proof' || !state.proofAnalyzed) return;
-  const entry = findProofMatchAtPoint(event.clientX, event.clientY);
-  if (!entry) { closeProofContextMenu(); return; }
-  event.preventDefault();
-  state.proofCurrentIndex = entry.index;
-  renderProofPanel();
-  applyProofHighlights();
-  openProofContextMenu(event.clientX, event.clientY, entry);
+  if (state.sourceMode) return;
+  const opened = openHighlightContextMenuAt(event.clientX, event.clientY);
+  if (opened) event.preventDefault();
+  else closeProofContextMenu();
 }
 
 function scrollToProofMatch(index) {
@@ -2962,6 +3024,13 @@ function bindEvents() {
   const proofContextMenu = $('proof-context-menu');
   if (proofContextMenu) {
     proofContextMenu.addEventListener('mousedown', function (event) { event.preventDefault(); });
+    proofContextMenu.addEventListener('contextmenu', function (event) {
+      // Clic droit sur un autre mot surligne, meme sous le menu ouvert :
+      // on retrouve le mot aux coordonnees (independant de la superposition du menu).
+      event.preventDefault();
+      closeProofContextMenu();
+      openHighlightContextMenuAt(event.clientX, event.clientY);
+    });
     proofContextMenu.addEventListener('click', function (event) {
       const btn = event.target.closest('[data-pcm-action]');
       if (!btn) return;
@@ -2974,6 +3043,13 @@ function bindEvents() {
       if (action === 'replace') applyProofReplacement(index, suggestion);
       else if (action === 'ignore') ignoreProofMatch(index);
       else if (action === 'add-dict' && match) addWordToDocumentDictionary(state.proofText.slice(match.offset, match.offset + match.length));
+      else if (action === 'copy-stats') {
+        const text = state.statsHighlightTerm || '';
+        try { navigator.clipboard.writeText(text); } catch (e) { /* ignore */ }
+      } else if (action === 'clear-stats') {
+        clearRepeatHighlight(true);
+        if (state.rightPanelTab === 'stats') renderStatsPanel();
+      }
     });
   }
   document.addEventListener('mousedown', function (event) {
