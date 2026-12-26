@@ -5093,6 +5093,71 @@ html.dark .proof-card { background: rgba(255, 255, 255, .03); }
 .doc-dict-add .modal-input { flex: 1; margin-bottom: 0; }
 .doc-dict-add .btn { height: 36px; padding: 0 12px; flex: 0 0 auto; }
 
+/* Historique des versions */
+.modal-card.modal-wide { width: min(780px, 100%); }
+.history-modal {
+  display: grid;
+  grid-template-columns: 230px minmax(0, 1fr);
+  gap: 12px;
+  height: 330px;
+  margin: 4px 0 12px;
+}
+.history-list {
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-right: 4px;
+  border-right: 1px solid var(--line-soft);
+  scrollbar-width: thin;
+  scrollbar-color: var(--line) transparent;
+}
+.history-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  padding: 8px 9px;
+  border-radius: 9px;
+  border: 1px solid transparent;
+  background: transparent;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+  color: var(--ink-soft);
+}
+.history-item:hover { background: var(--paper-soft); }
+.history-item.is-active { background: var(--accent-wash); border-color: #d2a084; }
+.hi-date { font-family: var(--mono); font-size: 8.5px; color: var(--faint); }
+.hi-label { font-family: var(--serif); font-size: 12px; font-weight: 600; color: var(--ink-soft); }
+.hi-meta { font-size: 9.5px; color: var(--muted); }
+.history-preview {
+  overflow-y: auto;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: rgba(255, 253, 248, .65);
+  padding: 14px 16px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line) transparent;
+}
+html.dark .history-preview { background: rgba(255, 255, 255, .03); }
+.history-preview-text {
+  margin: 0;
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-family: var(--serif);
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: var(--ink-soft);
+}
+.history-create { display: flex; align-items: center; gap: 7px; margin-bottom: 10px; }
+.history-create .modal-input { flex: 1; margin-bottom: 0; height: 34px; }
+.history-create .btn { height: 34px; padding: 0 11px; font-size: 11.5px; flex: 0 0 auto; }
+@media (max-width: 700px) {
+  .history-modal { grid-template-columns: 1fr; height: 420px; }
+  .history-list { border-right: 0; border-bottom: 1px solid var(--line-soft); max-height: 140px; }
+}
+
 /* Surlignage coloré des fautes dans le document */
 ::highlight(md-proof) {
   text-decoration: underline wavy rgba(120, 105, 84, .8);

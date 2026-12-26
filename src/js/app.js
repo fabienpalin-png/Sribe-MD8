@@ -66,6 +66,7 @@ const state = {
   proofTimer: null,
   proofGeneration: 0,
   docDictionary: [],
+  docHistory: [],
   contextWord: null,
   prediction: { items: [], index: 0, context: null, suppress: false },
   storageMode: 'localStorage',
@@ -702,6 +703,63 @@ function highlightInDocument(term, wholeWord, kind) {
 // ------------------------------------------------------------
 // Relecteur : correcteur local Grammalecte (hors ligne)
 // ------------------------------------------------------------
+
+const HISTORY_LIMIT = 30;
+const HISTORY_AUTO_INTERVAL_MS = 60000;
+
+function formatDateTime(ts) {
+  if (!ts) return '';
+  try {
+    return new Date(ts).toLocaleString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+  } catch (e) {
+    return '';
+  }
+}
+
+async function loadDocHistory(id) {
+  try {
+    const raw = await storage.getSetting('doc_history_' + id, '[]');
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .filter(function (v) { return v && typeof v.markdown === 'string' && typeof v.ts === 'number'; })
+      .sort(function (a, b) { return b.ts - a.ts; })
+      .slice(0, HISTORY_LIMIT);
+  } catch (e) {
+    return [];
+  }
+}
+
+async function persistDocHistory() {
+  if (!state.current) return;
+  state.docHistory = state.docHistory
+    .filter(function (v) { return v && typeof v.markdown === 'string'; })
+    .sort(function (a, b) { return b.ts - a.ts; })
+    .slice(0, HISTORY_LIMIT);
+  await storage.setSetting('doc_history_' + state.current.id, JSON.stringify(state.docHistory));
+}
+
+function createHistoryEntry(label, markdown, title) {
+  return {
+    id: 'v_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6),
+    ts: Date.now(),
+    label: label || '',
+    title: title || 'Sans titre',
+    markdown: markdown || ''
+  };
+}
+
+async function maybeAutoSnapshot(doc) {
+  if (!doc || !state.current || doc.id !== state.current.id) return;
+  const markdown = doc.markdown || '';
+  const last = state.docHistory[0];
+  if (last && last.markdown === markdown) return;
+  const now = Date.now();
+  if (!last || (now - last.ts) >= HISTORY_AUTO_INTERVAL_MS) {
+    state.docHistory.unshift(createHistoryEntry('Sauvegarde automatique', markdown, doc.title));
+    await persistDocHistory();
+  }
+}
 
 function normalizeDictWord(value) {
   const raw = String(value == null ? '' : value).normalize('NFC').trim().toLocaleLowerCase('fr-FR');
@@ -1787,6 +1845,7 @@ async function saveCurrent() {
     state.dirty = false;
     document.title = title + ' — ScribeMD 8';
     await storage.setSetting('last_doc_id', doc.id);
+    await maybeAutoSnapshot(state.current);
     await refreshDocs();
     updateSubline();
     updateToc();
@@ -1814,6 +1873,7 @@ async function openDoc(id, options) {
   if (!doc) return;
   state.current = doc;
   state.docDictionary = await loadDocDictionary(doc.id);
+  state.docHistory = await loadDocHistory(doc.id);
   state.dirty = false;
   state.trashView = false;
   showView('editor');
@@ -2839,7 +2899,7 @@ const COMMANDS = [
   { id: 'toggle-panels', label: 'Afficher / masquer les panneaux', group: 'Affichage', hint: '' },
   { id: 'theme', label: 'Basculer clair / sombre', group: 'Affichage', hint: '' },
   { id: 'open-trash', label: 'Corbeille', group: 'Documents', hint: '' },
-  { id: 'history', label: 'Historique des versions', group: 'Documents', hint: 'à venir' },
+  { id: 'history', label: 'Historique des versions', group: 'Documents', hint: 'local' },
   { id: 'book', label: 'Projet livre', group: 'Documents', hint: 'à venir' },
   { id: 'settings', label: 'Configuration : affichage, police, taille…', group: 'Réglages', hint: 'Ctrl ,' },
   { id: 'backup', label: 'Sauvegarde & export…', group: 'Écriture', hint: '' },
@@ -2932,7 +2992,7 @@ function runCommand(id) {
     case 'stats': openStats(); break;
     case 'relecteur': openProofreadPanel(); break;
     case 'citations': notYet('Les citations et sources'); break;
-    case 'history': notYet('L’historique des versions'); break;
+    case 'history': openHistoryModal(); break;
     case 'book': notYet('Le projet livre et les chapitres'); break;
     case 'toggle-source': setSourceMode(!state.sourceMode); break;
     case 'reading': openReading(); break;
@@ -3131,6 +3191,7 @@ function togglePanels() {
 function showModal(html) {
   const overlay = $('modal-overlay');
   const card = $('modal-card');
+  card.className = 'modal-card';
   card.innerHTML = html;
   overlay.classList.remove('hidden');
   return card;
@@ -3202,6 +3263,113 @@ function infoDialog(title, message) {
     card.querySelector('#modal-ok-btn').addEventListener('click', function () { hideModal(); resolve(true); });
     $('modal-overlay').onclick = function (event) { if (event.target === $('modal-overlay')) { hideModal(); resolve(true); } };
   });
+}
+
+async function openHistoryModal() {
+  if (!state.current) return;
+  await flushSave();
+  state.docHistory = await loadDocHistory(state.current.id);
+  let selectedId = state.docHistory.length ? state.docHistory[0].id : '';
+  const card = showModal('');
+  card.classList.add('modal-wide');
+
+  function render() {
+    const history = state.docHistory;
+    if (!history.some(function (v) { return v.id === selectedId; })) {
+      selectedId = history.length ? history[0].id : '';
+    }
+    const selected = history.find(function (v) { return v.id === selectedId; }) || null;
+    const title = ($('doc-title').textContent || '').trim() || state.current.title || 'Sans titre';
+    const listHtml = history.length
+      ? history.map(function (v) {
+          const words = countWords(parseMarkdown(v.markdown || ''));
+          return '<button type="button" class="history-item' + (v.id === selectedId ? ' is-active' : '') + '" data-history-id="' + escapeHtml(v.id) + '">' +
+            '<span class="hi-date">' + escapeHtml(formatDateTime(v.ts)) + '</span>' +
+            '<span class="hi-label">' + escapeHtml(v.label || 'Version') + '</span>' +
+            '<span class="hi-meta">' + words + ' mot' + (words > 1 ? 's' : '') + '</span></button>';
+        }).join('')
+      : '<p class="stats-empty">Aucune version enregistrée pour l’instant.</p>';
+    card.innerHTML =
+      '<h2>Historique des versions</h2>' +
+      '<p>« ' + escapeHtml(title) + ' » · ' + history.length + ' version' + (history.length > 1 ? 's' : '') + ' locale' + (history.length > 1 ? 's' : '') + ' (30 max).</p>' +
+      '<div class="history-modal">' +
+        '<div class="history-list" id="history-list">' + listHtml + '</div>' +
+        '<div class="history-preview" id="history-preview">' +
+          (selected ? '<pre class="history-preview-text">' + escapeHtml(selected.markdown) + '</pre>' : '<p class="stats-empty">Créez une version pour la retrouver ici.</p>') +
+        '</div>' +
+      '</div>' +
+      '<div class="history-create">' +
+        '<input class="modal-input" id="history-label-input" type="text" placeholder="Nom de la version (facultatif)" autocomplete="off">' +
+        '<button class="btn btn-ghost" id="history-create-btn" type="button">Créer une version</button>' +
+      '</div>' +
+      '<div class="modal-actions">' +
+        (selected ? '<button class="btn btn-accent" id="history-restore-btn" type="button">Restaurer cette version</button>' : '') +
+        '<button class="btn btn-primary" id="modal-ok-btn" type="button">Fermer</button>' +
+      '</div>';
+
+    card.querySelector('#history-list').addEventListener('click', function (event) {
+      const item = event.target.closest('[data-history-id]');
+      if (!item) return;
+      selectedId = item.getAttribute('data-history-id');
+      render();
+    });
+    card.querySelector('#history-create-btn').addEventListener('click', async function () {
+      const labelInput = card.querySelector('#history-label-input');
+      const customLabel = labelInput ? labelInput.value.trim() : '';
+      const markdown = currentMarkdown();
+      const docTitle = ($('doc-title').textContent || '').trim() || state.current.title || 'Sans titre';
+      const last = state.docHistory[0];
+      if (last && last.markdown === markdown && !customLabel) {
+        selectedId = last.id;
+        render();
+        return;
+      }
+      const entry = createHistoryEntry(customLabel || 'Version manuelle', markdown, docTitle);
+      state.docHistory.unshift(entry);
+      await persistDocHistory();
+      selectedId = entry.id;
+      render();
+    });
+    const labelInput = card.querySelector('#history-label-input');
+    if (labelInput) {
+      labelInput.addEventListener('keydown', function (event) {
+        if (event.key === 'Enter') {
+          event.preventDefault();
+          card.querySelector('#history-create-btn').click();
+        }
+      });
+    }
+    const restoreBtn = card.querySelector('#history-restore-btn');
+    if (restoreBtn) {
+      restoreBtn.addEventListener('click', async function () {
+        const snap = state.docHistory.find(function (v) { return v.id === selectedId; });
+        if (!snap) return;
+        const currentMd = currentMarkdown();
+        const currentTitle = ($('doc-title').textContent || '').trim() || state.current.title || 'Sans titre';
+        if (currentMd !== snap.markdown) {
+          const last = state.docHistory[0];
+          if (!last || last.markdown !== currentMd) {
+            state.docHistory.unshift(createHistoryEntry('Avant restauration', currentMd, currentTitle));
+            await persistDocHistory();
+          }
+        }
+        const doc = state.current;
+        doc.markdown = snap.markdown;
+        doc.title = snap.title || doc.title;
+        doc.updatedAt = Date.now();
+        state.docHistory.unshift(createHistoryEntry('Restauration de « ' + (snap.label || formatDateTime(snap.ts)) + ' »', snap.markdown, doc.title));
+        await persistDocHistory();
+        const saved = await storage.saveDoc(doc);
+        await refreshDocs();
+        hideModal();
+        await openDoc(saved.id, { skipSave: true });
+      });
+    }
+    card.querySelector('#modal-ok-btn').addEventListener('click', hideModal);
+    $('modal-overlay').onclick = function (event) { if (event.target === $('modal-overlay')) hideModal(); };
+  }
+
+  render();
 }
 
 function showHelp() {
