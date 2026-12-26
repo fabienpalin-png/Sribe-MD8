@@ -136,11 +136,12 @@ export function applyCase(prefix, word) {
 let DICTIONARY = [];
 let DICTIONARY_SET = new Set();
 let FREQUENT_RANKED = [];
+let PREFIX_INDEX = new Map();
 
 export function setDictionary(words, frequentWords) {
-  const list = Array.from(new Set((Array.isArray(words) ? words : []).map(function (w) {
-    return String(w || '').trim().toLocaleLowerCase('fr-FR');
-  }).filter(Boolean))).sort();
+  // La liste fournie par dictionary.js est deja en minuscules, unique et triee :
+  // on evite un tri complet de 345 000 mots a chaque demarrage.
+  const list = Array.isArray(words) ? words : [];
   DICTIONARY = list;
   DICTIONARY_SET = new Set(list);
   const seen = new Set();
@@ -161,6 +162,23 @@ export function setDictionary(words, frequentWords) {
       FREQUENT_RANKED.push(lower);
     });
   }
+  // Index par prefixes : pour chaque prefixe, les 3 meilleures propositions
+  // (par frequence). Recherche O(1) a la frappe.
+  const index = new Map();
+  for (let i = 0; i < FREQUENT_RANKED.length; i++) {
+    const word = FREQUENT_RANKED[i];
+    const maxLen = Math.min(word.length - 1, 16);
+    for (let len = 2; len <= maxLen; len++) {
+      const prefix = word.slice(0, len);
+      let bucket = index.get(prefix);
+      if (!bucket) {
+        bucket = [];
+        index.set(prefix, bucket);
+      }
+      if (bucket.length < 3) bucket.push(word);
+    }
+  }
+  PREFIX_INDEX = index;
 }
 
 export function isDictionaryLoaded() {
@@ -197,11 +215,14 @@ export function predictCompletions(prefix, limit, extraWords) {
 
   // 1) Mots du dictionnaire classés par fréquence d'usage (verbes conjugués,
   // participes passés et formes courantes passent avant les mots rares).
-  for (let i = 0; i < FREQUENT_RANKED.length && results.length < max; i++) {
-    const word = FREQUENT_RANKED[i];
-    if (!seen.has(word) && word !== lowerPrefix && word.indexOf(lowerPrefix) === 0) {
-      results.push(word);
-      seen.add(word);
+  const indexed = PREFIX_INDEX.get(lowerPrefix);
+  if (indexed) {
+    for (let i = 0; i < indexed.length && results.length < max; i++) {
+      const word = indexed[i];
+      if (!seen.has(word) && word !== lowerPrefix) {
+        results.push(word);
+        seen.add(word);
+      }
     }
   }
 
