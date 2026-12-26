@@ -5436,6 +5436,131 @@ html.dark .reading-options { background: var(--paper-soft); }
 .ro-check input { accent-color: var(--moss); }
 
 /* ============================================================
+   Relecteur — sous-onglet Commentaires
+   ============================================================ */
+
+.proof-subtabs {
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 9px;
+  background: rgba(223, 214, 200, .55);
+  margin-bottom: 8px;
+}
+.proof-subtab {
+  flex: 1 1 0;
+  padding: 5px 4px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  font-family: var(--sans);
+  font-size: 9.5px;
+  font-weight: 600;
+  color: var(--muted);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.proof-subtab:hover { color: var(--ink-soft); }
+.proof-subtab.is-active {
+  background: #fffdf8;
+  color: var(--ink);
+  box-shadow: 0 2px 5px -2px rgba(52, 41, 28, .35);
+}
+html.dark .proof-subtab.is-active { background: var(--paper-soft); }
+
+.comment-list { display: flex; flex-direction: column; gap: 7px; }
+.comment-card {
+  padding: 10px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: rgba(255, 253, 248, .65);
+  cursor: pointer;
+}
+html.dark .comment-card { background: rgba(255, 255, 255, .03); }
+.comment-card.is-current {
+  border-color: #d2a084;
+  box-shadow: 0 0 0 2px rgba(156, 74, 44, .10);
+}
+.comment-card.is-resolved { opacity: .68; }
+.comment-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 5px;
+}
+.comment-badge {
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: var(--paper-soft);
+  border: 1px solid var(--line-soft);
+  font-size: 8px;
+  font-weight: 650;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.comment-badge.resolved {
+  background: var(--moss-wash);
+  color: #46533d;
+  border-color: transparent;
+}
+.comment-date { font-size: 8.5px; color: var(--faint); }
+.comment-quote {
+  margin: 0 0 5px;
+  padding-left: 8px;
+  border-left: 2px solid var(--line);
+  font-family: var(--serif);
+  font-style: italic;
+  font-size: 11px;
+  line-height: 1.45;
+  color: var(--ink-soft);
+  word-break: break-word;
+}
+.comment-message {
+  margin: 0 0 7px;
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--ink-soft);
+  white-space: pre-wrap;
+}
+.comment-actions { display: flex; flex-wrap: wrap; gap: 5px; }
+.comment-modal-quote {
+  margin: 0 0 12px;
+  padding: 8px 10px;
+  border-left: 2px solid var(--line);
+  background: var(--paper-soft);
+  font-family: var(--serif);
+  font-style: italic;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--ink-soft);
+  max-height: 100px;
+  overflow-y: auto;
+}
+.comment-textarea {
+  min-height: 90px;
+  resize: vertical;
+  font-family: var(--sans);
+  line-height: 1.5;
+  padding: 9px 11px;
+}
+.pcm-comment-row { display: flex; margin: 0 0 7px; }
+.pcm-comment-row .pcm-suggestion { width: 100%; }
+
+::highlight(md-comment) {
+  background-color: rgba(196, 164, 84, .28);
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-color: #a98a3f;
+  text-underline-offset: 2px;
+}
+::highlight(md-comment-current) {
+  background-color: rgba(196, 164, 84, .48);
+  color: inherit;
+}
+
+/* ============================================================
    Prédiction de mots pendant la frappe
    ============================================================ */
 

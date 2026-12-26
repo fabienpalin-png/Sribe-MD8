@@ -67,6 +67,10 @@ const state = {
   proofGeneration: 0,
   docDictionary: [],
   docHistory: [],
+  docComments: [],
+  proofTab: 'corrections',
+  currentCommentId: '',
+  currentCommentTarget: null,
   linkedFiles: {},
   pendingOpenLinked: false,
   contextWord: null,
@@ -411,6 +415,7 @@ function renderDoc(current) {
   state.sourceMode = false;
   hidePredictionBar();
   clearRepeatHighlight();
+  clearCommentHighlights();
   $('source-editor').classList.add('hidden');
   $('source-editor').value = '';
   $('editor-surface').classList.remove('hidden');
@@ -424,7 +429,7 @@ function renderDoc(current) {
   updateEditorProgress();
   updateSourceUi();
   if (state.rightPanelTab === 'stats') renderStatsPanel();
-  if (state.rightPanelTab === 'proof') renderProofPanel();
+  if (state.rightPanelTab === 'proof') setProofTab(state.proofTab);
   setSaveLabel('Prêt', 'idle');
 }
 
@@ -485,10 +490,10 @@ function setRightPanelTab(tab) {
   if (state.rightPanelTab === 'stats') renderStatsPanel();
   if (state.rightPanelTab === 'proof') {
     clearStatsHighlightOnly();
-    renderProofPanel();
-    applyProofHighlights();
+    setProofTab(state.proofTab);
   } else {
     clearProofHighlights();
+    clearCommentHighlights();
   }
 }
 
@@ -720,6 +725,24 @@ function formatDateTime(ts) {
   }
 }
 
+async function loadDocComments(id) {
+  try {
+    const raw = await storage.getSetting('doc_comments_' + id, '[]');
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter(function (c) {
+      return c && typeof c.id === 'string' && typeof c.quote === 'string' && typeof c.message === 'string';
+    });
+  } catch (e) {
+    return [];
+  }
+}
+
+async function persistDocComments() {
+  if (!state.current) return;
+  await storage.setSetting('doc_comments_' + state.current.id, JSON.stringify(state.docComments));
+}
+
 async function loadDocHistory(id) {
   try {
     const raw = await storage.getSetting('doc_history_' + id, '[]');
@@ -903,7 +926,7 @@ function clearProofHighlights() {
 function applyProofHighlights() {
   if (!window.CSS || !CSS.highlights || typeof Highlight === 'undefined') return;
   clearProofHighlights();
-  if (state.rightPanelTab !== 'proof' || !state.proofAnalyzed || state.proofSource !== 'dom' || !state.proofMap) return;
+  if (state.rightPanelTab !== 'proof' || state.proofTab !== 'corrections' || !state.proofAnalyzed || state.proofSource !== 'dom' || !state.proofMap) return;
   const spell = new Highlight();
   const gram = new Highlight();
   const current = new Highlight();
@@ -933,6 +956,201 @@ function applyProofHighlights() {
   } catch (e) { /* ignore */ }
 }
 
+// ------------------------------------------------------------
+// Commentaires de relecture (ancrés sur un passage)
+// ------------------------------------------------------------
+
+function clearCommentHighlights() {
+  if (window.CSS && CSS.highlights && typeof CSS.highlights.delete === 'function') {
+    try {
+      CSS.highlights.delete('md-comment');
+      CSS.highlights.delete('md-comment-current');
+    } catch (e) { /* ignore */ }
+  }
+}
+
+function applyCommentHighlights() {
+  if (!window.CSS || !CSS.highlights || typeof Highlight === 'undefined') return;
+  clearCommentHighlights();
+  if (state.rightPanelTab !== 'proof' || state.proofTab !== 'comments' || state.sourceMode) return;
+  const surface = $('editor-surface');
+  if (!surface) return;
+  const all = new Highlight();
+  const current = new Highlight();
+  let allCount = 0;
+  let currentCount = 0;
+  state.docComments.forEach(function (comment) {
+    if (comment.resolved) return;
+    const ranges = rangesForTerm(surface, comment.quote, false);
+    ranges.forEach(function (range) {
+      all.add(range);
+      allCount += 1;
+      if (comment.id === state.currentCommentId) {
+        current.add(range);
+        currentCount += 1;
+      }
+    });
+  });
+  try {
+    if (allCount > 0) CSS.highlights.set('md-comment', all);
+    if (currentCount > 0) CSS.highlights.set('md-comment-current', current);
+  } catch (e) { /* ignore */ }
+}
+
+function updateProofTabCounts() {
+  const correctionsBtn = document.querySelector('#proof-subtabs [data-proof-tab="corrections"]');
+  if (correctionsBtn) {
+    const n = proofVisibleMatches().length;
+    correctionsBtn.textContent = 'Corrections' + (n > 0 ? ' ' + n : '');
+  }
+  const commentsCount = $('proof-comments-count');
+  if (commentsCount) {
+    commentsCount.textContent = state.docComments.length ? String(state.docComments.length) : '';
+  }
+}
+
+function renderCommentsPanel() {
+  const host = $('comments-content');
+  if (!host) return;
+  updateProofTabCounts();
+  const comments = state.docComments.slice().sort(function (a, b) { return (b.createdAt || 0) - (a.createdAt || 0); });
+  if (!comments.length) {
+    host.innerHTML = '<div class="stats-card"><div class="proof-empty">Aucun commentaire.</div>' +
+      '<p class="stats-hint">Sélectionnez un passage dans le document, puis clic droit → « Commenter la sélection ».</p></div>';
+    return;
+  }
+  const cards = comments.map(function (comment) {
+    const resolved = Boolean(comment.resolved);
+    return '<div class="comment-card' + (resolved ? ' is-resolved' : '') + (comment.id === state.currentCommentId ? ' is-current' : '') + '" data-comment-card="' + escapeHtml(comment.id) + '">' +
+      '<div class="comment-head">' +
+        '<span class="comment-badge' + (resolved ? ' resolved' : '') + '">' + (resolved ? 'Résolu' : 'Commentaire') + '</span>' +
+        '<span class="comment-date">' + escapeHtml(formatDateTime(comment.createdAt)) + '</span>' +
+      '</div>' +
+      '<p class="comment-quote">« ' + escapeHtml(comment.quote) + ' »</p>' +
+      '<p class="comment-message">' + escapeHtml(comment.message) + '</p>' +
+      '<div class="comment-actions">' +
+        '<button type="button" class="proof-btn" data-comment-action="locate" data-comment-id="' + escapeHtml(comment.id) + '">Voir le passage</button>' +
+        '<button type="button" class="proof-btn" data-comment-action="toggle" data-comment-id="' + escapeHtml(comment.id) + '">' + (resolved ? 'Rouvrir' : 'Résoudre') + '</button>' +
+        '<button type="button" class="proof-btn" data-comment-action="delete" data-comment-id="' + escapeHtml(comment.id) + '">Supprimer</button>' +
+      '</div>' +
+    '</div>';
+  }).join('');
+  host.innerHTML = '<div class="proof-summary"><span>' + comments.length + ' commentaire' + (comments.length > 1 ? 's' : '') + ' · local</span>' +
+    '<button type="button" class="proof-btn" data-comment-action="new">Nouveau</button></div>' +
+    '<div class="comment-list">' + cards + '</div>';
+}
+
+function setProofTab(tab) {
+  state.proofTab = tab === 'comments' ? 'comments' : 'corrections';
+  document.querySelectorAll('#proof-subtabs [data-proof-tab]').forEach(function (btn) {
+    const active = btn.getAttribute('data-proof-tab') === state.proofTab;
+    btn.classList.toggle('is-active', active);
+    btn.setAttribute('aria-selected', active ? 'true' : 'false');
+  });
+  const proofContent = $('proof-content');
+  const commentsContent = $('comments-content');
+  if (proofContent) proofContent.classList.toggle('hidden', state.proofTab !== 'corrections');
+  if (commentsContent) commentsContent.classList.toggle('hidden', state.proofTab !== 'comments');
+  if (state.proofTab === 'comments') {
+    clearProofHighlights();
+    state.proofCurrentIndex = -1;
+    renderCommentsPanel();
+    applyCommentHighlights();
+  } else {
+    clearCommentHighlights();
+    renderProofPanel();
+    applyProofHighlights();
+  }
+}
+
+function selectComment(id) {
+  const comment = state.docComments.find(function (c) { return c.id === id; });
+  if (!comment) return;
+  state.currentCommentId = id;
+  renderCommentsPanel();
+  applyCommentHighlights();
+  if (state.sourceMode) return;
+  const ranges = rangesForTerm($('editor-surface'), comment.quote, false);
+  if (!ranges.length) return;
+  try {
+    const rect = ranges[0].getBoundingClientRect();
+    const scroller = $('editor-scroll');
+    if (scroller) {
+      const sr = scroller.getBoundingClientRect();
+      if (rect.top < sr.top + 70 || rect.bottom > sr.bottom - 90) {
+        scroller.scrollTop += rect.top - sr.top - sr.height / 2;
+      }
+    }
+  } catch (e) { /* ignore */ }
+}
+
+async function toggleCommentResolved(id) {
+  const comment = state.docComments.find(function (c) { return c.id === id; });
+  if (!comment) return;
+  comment.resolved = !comment.resolved;
+  await persistDocComments();
+  renderCommentsPanel();
+  applyCommentHighlights();
+}
+
+async function deleteCommentById(id) {
+  state.docComments = state.docComments.filter(function (c) { return c.id !== id; });
+  if (state.currentCommentId === id) state.currentCommentId = '';
+  await persistDocComments();
+  renderCommentsPanel();
+  applyCommentHighlights();
+}
+
+function openNewCommentDialog(quoteText) {
+  let quote = String(quoteText || '').trim();
+  if (!quote) {
+    try {
+      const sel = window.getSelection();
+      if (sel) quote = String(sel.toString() || '').trim();
+    } catch (e) { /* ignore */ }
+  }
+  if (!quote) {
+    infoDialog('Aucun passage sélectionné', 'Sélectionnez d’abord un passage dans le document, puis clic droit → « Commenter la sélection ».');
+    return;
+  }
+  if (quote.length > 300) quote = quote.slice(0, 300);
+  const card = showModal(
+    '<h2>Nouveau commentaire</h2>' +
+    '<p>Passage commenté :</p>' +
+    '<blockquote class="comment-modal-quote">« ' + escapeHtml(quote) + ' »</blockquote>' +
+    '<textarea class="modal-input comment-textarea" id="comment-message-input" rows="4" placeholder="Votre commentaire…"></textarea>' +
+    '<div class="modal-actions">' +
+      '<button class="btn btn-ghost" id="comment-cancel-btn" type="button">Annuler</button>' +
+      '<button class="btn btn-accent" id="comment-add-btn" type="button">Ajouter le commentaire</button>' +
+    '</div>'
+  );
+  const input = card.querySelector('#comment-message-input');
+  async function addComment() {
+    const message = input.value.trim();
+    if (!message) { input.focus(); return; }
+    const comment = {
+      id: 'c_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6),
+      quote: quote,
+      message: message,
+      createdAt: Date.now(),
+      resolved: false
+    };
+    state.docComments.unshift(comment);
+    await persistDocComments();
+    state.currentCommentId = comment.id;
+    hideModal();
+    openProofreadPanel('comments');
+  }
+  card.querySelector('#comment-add-btn').addEventListener('click', addComment);
+  card.querySelector('#comment-cancel-btn').addEventListener('click', hideModal);
+  input.addEventListener('keydown', function (event) {
+    if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') { event.preventDefault(); addComment(); }
+    if (event.key === 'Escape') hideModal();
+  });
+  $('modal-overlay').onclick = function (event) { if (event.target === $('modal-overlay')) hideModal(); };
+  setTimeout(function () { input.focus(); }, 20);
+}
+
 function proofVisibleMatches() {
   return state.proofMatches
     .map(function (match, index) { return { match: match, index: index }; })
@@ -946,6 +1164,7 @@ function proofDictButtonHtml() {
 function renderProofPanel() {
   const host = $('proof-content');
   if (!host) return;
+  updateProofTabCounts();
   const dictBtn = proofDictButtonHtml();
   if (state.proofBusy) {
     host.innerHTML = dictBtn + '<div class="stats-card"><div class="proof-status">Analyse en cours…</div>' +
@@ -1146,19 +1365,21 @@ function openDocumentDictionary() {
   setTimeout(function () { input.focus(); }, 20);
 }
 
-function openProofreadPanel() {
+function openProofreadPanel(tab) {
   closeMenu();
   closeSlashMenu();
   closeSettingsDrawer();
   if (state.view !== 'editor') showView('editor');
   state.panelToc = true;
   applyPanels();
+  if (tab === 'comments' || tab === 'corrections') state.proofTab = tab;
   setRightPanelTab('proof');
-  if (!state.proofAnalyzed || state.proofStale) runProofread();
-  else {
-    renderProofPanel();
-    applyProofHighlights();
+  if (state.proofTab === 'comments') {
+    setProofTab('comments');
+    return;
   }
+  if (!state.proofAnalyzed || state.proofStale) runProofread();
+  else setProofTab('corrections');
 }
 
 function closeProofContextMenu() {
@@ -1298,9 +1519,18 @@ function openGenericContextMenu(x, y, target) {
     wordInfo = wordAtPoint(x, y);
   }
   state.contextWord = wordInfo;
+  let selectedText = '';
+  if (state.view === 'editor' && !state.sourceMode && target && target.closest && target.closest('#editor-surface')) {
+    try {
+      const sel = window.getSelection();
+      if (sel) selectedText = String(sel.toString() || '').trim();
+    } catch (e) { /* ignore */ }
+  }
+  state.currentCommentTarget = selectedText || null;
   menu.innerHTML =
     '<div class="pcm-head"><span class="proof-badge">Menu</span></div>' +
     (wordInfo ? '<p class="pcm-word">' + escapeHtml(wordInfo.word) + '</p>' + wordStatsHtml(wordInfo.word) : '') +
+    (selectedText ? '<div class="pcm-comment-row"><button type="button" class="pcm-suggestion soft" data-pcm-action="add-comment">Commenter la sélection</button></div>' : '') +
     (wordInfo ? synonymsBlockFor(wordInfo.word) : '') +
     '<div class="pcm-generic-actions">' +
       '<button type="button" data-pcm-action="cut">Couper <span>Ctrl X</span></button>' +
@@ -1878,6 +2108,8 @@ async function openDoc(id, options) {
   state.current = doc;
   state.docDictionary = await loadDocDictionary(doc.id);
   state.docHistory = await loadDocHistory(doc.id);
+  state.docComments = await loadDocComments(doc.id);
+  state.currentCommentId = '';
   state.dirty = false;
   state.trashView = false;
   showView('editor');
@@ -3159,7 +3391,7 @@ function runCommand(id) {
     case 'redo': execEditorCommand('redo'); break;
     case 'find-replace': openFindReplace(); break;
     case 'stats': openStats(); break;
-    case 'relecteur': openProofreadPanel(); break;
+    case 'relecteur': openProofreadPanel('corrections'); break;
     case 'citations': notYet('Les citations et sources'); break;
     case 'history': openHistoryModal(); break;
     case 'book': notYet('Le projet livre et les chapitres'); break;
@@ -3723,7 +3955,7 @@ function bindEvents() {
   // Menu / palette
   $('menu-btn').addEventListener('click', function (event) { event.stopPropagation(); toggleMenu(); });
   $('settings-open-btn').addEventListener('click', function () { toggleSettingsDrawer(); });
-  $('proofread-btn').addEventListener('click', function () { openProofreadPanel(); });
+  $('proofread-btn').addEventListener('click', function () { openProofreadPanel('corrections'); });
   $('palette-open-btn').addEventListener('click', function () { openPalette('commands'); });
   document.addEventListener('contextmenu', function (event) {
     const menu = $('proof-context-menu');
@@ -3764,12 +3996,35 @@ function bindEvents() {
         runContextEditAction(action);
       } else if (action === 'synonym') {
         replaceContextWord(btn.getAttribute('data-pcm-word'));
+      } else if (action === 'add-comment') {
+        openNewCommentDialog(state.currentCommentTarget || '');
       }
     });
   }
   document.addEventListener('mousedown', function (event) {
     const menu = $('proof-context-menu');
     if (menu && !menu.classList.contains('hidden') && !menu.contains(event.target)) closeProofContextMenu();
+  });
+  $('proof-subtabs').addEventListener('click', function (event) {
+    const btn = event.target.closest('[data-proof-tab]');
+    if (btn) setProofTab(btn.getAttribute('data-proof-tab'));
+  });
+  $('comments-content').addEventListener('click', function (event) {
+    const actionBtn = event.target.closest('[data-comment-action]');
+    if (actionBtn) {
+      const action = actionBtn.getAttribute('data-comment-action');
+      const id = actionBtn.getAttribute('data-comment-id');
+      if (action === 'new') {
+        let quote = '';
+        try { const sel = window.getSelection(); if (sel) quote = String(sel.toString() || '').trim(); } catch (e) { /* ignore */ }
+        openNewCommentDialog(quote);
+      } else if (action === 'toggle') toggleCommentResolved(id);
+      else if (action === 'delete') deleteCommentById(id);
+      else if (action === 'locate') selectComment(id);
+      return;
+    }
+    const card = event.target.closest('[data-comment-card]');
+    if (card) selectComment(card.getAttribute('data-comment-card'));
   });
   $('proof-content').addEventListener('click', function (event) {
     const card = event.target.closest('[data-proof-card]');
@@ -3945,7 +4200,7 @@ function bindEvents() {
     if (mod && key === 'n') { event.preventDefault(); newDocument(); return; }
     if (mod && key === 'l') { event.preventDefault(); if (state.view === 'reading') exitReading(); else openReading(); return; }
     if (mod && key === 'h') { event.preventDefault(); if (state.view !== 'editor') showView('editor'); openFindReplace(); return; }
-    if (mod && key === 'r') { event.preventDefault(); openProofreadPanel(); return; }
+    if (mod && key === 'r') { event.preventDefault(); openProofreadPanel('corrections'); return; }
     if (mod && key === 'z') { return; /* laisse le navigateur annuler dans le texte */
     }
     if (event.key === 'F1') { event.preventDefault(); showHelp(); return; }

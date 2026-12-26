@@ -116,7 +116,12 @@
           </div>
 
           <div class="right-panel-body hidden" id="proof-panel">
+            <div class="proof-subtabs" id="proof-subtabs" role="tablist" aria-label="Relecteur">
+              <button type="button" class="proof-subtab is-active" data-proof-tab="corrections" role="tab" aria-selected="true">Corrections</button>
+              <button type="button" class="proof-subtab" data-proof-tab="comments" role="tab" aria-selected="false">Commentaires <span id="proof-comments-count"></span></button>
+            </div>
             <div id="proof-content"></div>
+            <div id="comments-content" class="hidden"></div>
           </div>
         </aside>
       </div>
