@@ -676,6 +676,20 @@ function positionSlashMenu(block) {
   menu.style.top = Math.round(top) + 'px';
 }
 
+function ensureSlashSelectionVisible() {
+  const menu = $('slash-menu');
+  if (!menu || menu.classList.contains('hidden')) return;
+  const selected = menu.querySelector('.slash-item.is-selected');
+  if (!selected) return;
+  const menuRect = menu.getBoundingClientRect();
+  const itemRect = selected.getBoundingClientRect();
+  if (itemRect.bottom > menuRect.bottom) {
+    menu.scrollTop += itemRect.bottom - menuRect.bottom + 6;
+  } else if (itemRect.top < menuRect.top) {
+    menu.scrollTop -= menuRect.top - itemRect.top + 6;
+  }
+}
+
 function renderSlashMenu() {
   const menu = $('slash-menu');
   if (!menu) return;
@@ -704,6 +718,7 @@ function renderSlashMenu() {
   }
   menu.classList.remove('hidden');
   positionSlashMenu(state.slashBlock || currentBlock());
+  ensureSlashSelectionVisible();
 }
 
 function updateSlashFromCaret() {
