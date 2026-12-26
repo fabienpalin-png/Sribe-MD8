@@ -17,8 +17,134 @@ export function renderInline(text) {
   html = html.replace(/(^|[^*])\*([^*\s][^*]*)\*/g, '$1<em>$2</em>');
   html = html.replace(/(^|[^_\w])_([^_\s][^_]*)_(?![_\w])/g, '$1<em>$2</em>');
   html = html.replace(/~~([^~]+)~~/g, '<s>$1</s>');
-  html = html.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
+  html = html.replace(/(!?)\[([^\]]*)\]\(([^)\s]+)\)/g, function (match, bang, label, target) {
+    const href = String(target || '');
+    if (bang) {
+      if (!/^(https?:\/\/|img:|data:image\/)/i.test(href)) return match;
+      const alt = String(label || '').replace(/<[^>]+>/g, '');
+      if (/^img:/i.test(href)) {
+        const id = href.slice(4);
+        return '<img class="md-inline-image md-image-pending" data-image-id="' + escapeHtml(id) + '" data-image-src="' + escapeHtml(href) + '" alt="' + alt + '">';
+      }
+      return '<img class="md-inline-image" src="' + href + '" alt="' + alt + '">';
+    }
+    if (/^doc:/i.test(href)) {
+      const id = href.slice(4);
+      return '<a href="doc:' + escapeHtml(id) + '" data-doc-id="' + escapeHtml(id) + '" class="md-doc-link">' + label + '</a>';
+    }
+    if (/^https?:\/\//i.test(href)) {
+      return '<a href="' + href + '" target="_blank" rel="noopener">' + label + '</a>';
+    }
+    if (/^mailto:/i.test(href)) {
+      return '<a href="' + href + '">' + label + '</a>';
+    }
+    return match;
+  });
   return html;
+}
+
+const IMAGE_LINE_RE = /^!\[([^\]]*)\]\(([^)\s]+)\)(?:\{([^}]*)\})?\s*$/;
+
+export function parseImageMarkdown(line) {
+  const match = String(line == null ? '' : line).trim().match(IMAGE_LINE_RE);
+  if (!match) return null;
+  const src = match[2];
+  if (!/^(https?:\/\/|img:|data:image\/)/i.test(src)) return null;
+  let size = 'md';
+  let align = 'center';
+  String(match[3] || '').split(/\s+/).forEach(function (pair) {
+    const parts = pair.split('=');
+    if (parts[0] === 'size' && /^(sm|md|lg)$/.test(parts[1] || '')) size = parts[1];
+    if (parts[0] === 'align' && /^(left|center|right)$/.test(parts[1] || '')) align = parts[1];
+  });
+  return { alt: match[1], src: src, size: size, align: align };
+}
+
+export function formatImageMarkdown(alt, src, size, align) {
+  const cleanAlt = String(alt == null ? '' : alt).replace(/\r?\n/g, ' ').replace(/\]/g, '');
+  const cleanSrc = String(src == null ? '' : src).trim().replace(/\s/g, '');
+  let out = '![' + cleanAlt + '](' + cleanSrc + ')';
+  const attrs = [];
+  if (size && size !== 'md') attrs.push('size=' + size);
+  if (align && align !== 'center') attrs.push('align=' + align);
+  if (attrs.length) out += '{' + attrs.join(' ') + '}';
+  return out;
+}
+
+export function splitTableRow(line) {
+  let s = String(line == null ? '' : line).trim();
+  if (s.startsWith('|')) s = s.slice(1);
+  if (s.endsWith('|') && !s.endsWith('\\|')) s = s.slice(0, -1);
+  const cells = [];
+  let cur = '';
+  for (let i = 0; i < s.length; i++) {
+    const ch = s[i];
+    if (ch === '\\' && s[i + 1] === '|') {
+      cur += '|';
+      i += 1;
+    } else if (ch === '|') {
+      cells.push(cur.trim());
+      cur = '';
+    } else {
+      cur += ch;
+    }
+  }
+  cells.push(cur.trim());
+  return cells;
+}
+
+function isTableSeparator(cells) {
+  return cells.length > 0 && cells.every(function (cell) { return /^:?-{3,}:?$/.test(cell); });
+}
+
+export function parseTableMarkdown(text) {
+  const lines = String(text == null ? '' : text).replace(/\r\n?/g, '\n').split('\n').map(function (line) { return line.trim(); }).filter(Boolean);
+  if (lines.length < 2) return null;
+  const header = splitTableRow(lines[0]);
+  const separator = splitTableRow(lines[1]);
+  if (!header.length || !isTableSeparator(separator)) return null;
+  const cols = header.length;
+  const aligns = [];
+  for (let i = 0; i < cols; i++) {
+    const cell = separator[i] || '---';
+    if (/^:.*:$/.test(cell)) aligns.push('center');
+    else if (/:$/.test(cell)) aligns.push('right');
+    else aligns.push('left');
+  }
+  const rows = [header.slice(0, cols)];
+  for (let i = 2; i < lines.length; i++) {
+    if (lines[i].indexOf('|') === -1) break;
+    const cells = splitTableRow(lines[i]);
+    while (cells.length < cols) cells.push('');
+    rows.push(cells.slice(0, cols));
+  }
+  return { rows: rows, aligns: aligns };
+}
+
+export function formatTableMarkdown(rows, aligns) {
+  const source = Array.isArray(rows) && rows.length ? rows : [['Colonne 1', 'Colonne 2'], ['', '']];
+  const cleanRows = source.map(function (row) {
+    return (Array.isArray(row) ? row : [row]).map(function (cell) {
+      return String(cell == null ? '' : cell).replace(/\r?\n/g, ' ').replace(/\|/g, '\\|').trim();
+    });
+  });
+  const cols = Math.max(1, cleanRows[0].length);
+  const header = cleanRows[0].slice();
+  while (header.length < cols) header.push('');
+  const separator = [];
+  for (let i = 0; i < cols; i++) {
+    const align = aligns && aligns[i] ? aligns[i] : 'left';
+    if (align === 'center') separator.push(':---:');
+    else if (align === 'right') separator.push('---:');
+    else separator.push('---');
+  }
+  const lines = ['| ' + header.join(' | ') + ' |', '| ' + separator.join(' | ') + ' |'];
+  cleanRows.slice(1).forEach(function (row) {
+    const cells = row.slice();
+    while (cells.length < cols) cells.push('');
+    lines.push('| ' + cells.slice(0, cols).join(' | ') + ' |');
+  });
+  return lines.join('\n');
 }
 
 export function detectPrefixTransform(text) {
@@ -34,9 +160,37 @@ export function detectPrefixTransform(text) {
 export function parseMarkdown(markdown) {
   const lines = String(markdown == null ? '' : markdown).replace(/\r\n?/g, '\n').split('\n');
   const blocks = [];
-  for (const rawLine of lines) {
+  for (let i = 0; i < lines.length; i++) {
+    const rawLine = lines[i];
     const line = rawLine.trimEnd();
     if (!line.trim()) continue;
+    // Tableau Markdown (GFM) : en-tete + ligne de separation + lignes de donnees.
+    if (line.indexOf('|') !== -1 && i + 1 < lines.length) {
+      const nextLine = lines[i + 1].trim();
+      if (nextLine.indexOf('|') !== -1) {
+        const headerCells = splitTableRow(line);
+        const separatorCells = splitTableRow(nextLine);
+        if (headerCells.length && separatorCells.length === headerCells.length && isTableSeparator(separatorCells)) {
+          const tableLines = [line.trim(), nextLine];
+          let j = i + 2;
+          while (j < lines.length) {
+            const rowLine = lines[j].trim();
+            if (!rowLine || rowLine.indexOf('|') === -1) break;
+            if (/^#{1,4}\s/.test(rowLine) || /^>\s?/.test(rowLine)) break;
+            tableLines.push(rowLine);
+            j += 1;
+          }
+          blocks.push({ type: 'table', text: tableLines.join('\n') });
+          i = j - 1;
+          continue;
+        }
+      }
+    }
+    const image = parseImageMarkdown(line);
+    if (image) {
+      blocks.push({ type: 'image', text: line.trim(), src: image.src, alt: image.alt, size: image.size, align: image.align });
+      continue;
+    }
     if (/^\s*(---+|\*\*\*+|___+)\s*$/.test(line)) {
       blocks.push({ type: 'hr', text: '' });
       continue;
@@ -72,6 +226,8 @@ function blockToMarkdown(block) {
     case 'li': return '- ' + text;
     case 'oli': return '1. ' + text;
     case 'hr': return '---';
+    case 'image': return text || formatImageMarkdown(block.alt || '', block.src || '', block.size, block.align);
+    case 'table': return text || formatTableMarkdown(block.rows || [], block.aligns);
     default: return text;
   }
 }
@@ -96,7 +252,7 @@ export function blocksToMarkdown(blocks) {
       md = orderedIndex + '. ' + String(block.text || '');
     } else {
       orderedIndex = 0;
-      md = blockToMarkdown({ type, text: block.text || '' });
+      md = blockToMarkdown(block);
     }
     const listLike = type === 'li' || type === 'oli';
     if (listLike && prevType === type) {
@@ -109,14 +265,82 @@ export function blocksToMarkdown(blocks) {
   return out.replace(/\n{3,}/g, '\n\n').trim();
 }
 
-export function blocksToHtml(blocks) {
+function imageBlockHtml(block, id, reading) {
+  const parsed = (block && (block.src || block.alt != null)) ? block : (parseImageMarkdown(block && block.text) || { alt: '', src: '', size: 'md', align: 'center' });
+  const alt = String(parsed.alt || '');
+  const src = String(parsed.src || '');
+  const size = /^(sm|md|lg)$/.test(parsed.size) ? parsed.size : 'md';
+  const align = /^(left|center|right)$/.test(parsed.align) ? parsed.align : 'center';
+  const safeSrc = /^(https?:\/\/|img:|data:image\/)/i.test(src) ? src : '';
+  let imgTag = '<span class="image-missing">Image manquante</span>';
+  if (/^img:/i.test(safeSrc)) {
+    const imgId = safeSrc.slice(4);
+    imgTag = '<img class="md-block-image md-image-pending" data-image-id="' + escapeHtml(imgId) + '" data-image-src="' + escapeHtml(safeSrc) + '" alt="' + escapeHtml(alt) + '">';
+  } else if (safeSrc) {
+    imgTag = '<img class="md-block-image" src="' + escapeHtml(safeSrc) + '" alt="' + escapeHtml(alt) + '">';
+  }
+  const toolbar = reading ? '' :
+    '<div class="image-toolbar" role="toolbar" aria-label="Gestion de l\'image">' +
+      '<span class="it-label">Image</span>' +
+      '<button type="button" class="it-btn' + (size === 'sm' ? ' is-active' : '') + '" data-img-action="size-sm" title="Petite">S</button>' +
+      '<button type="button" class="it-btn' + (size === 'md' ? ' is-active' : '') + '" data-img-action="size-md" title="Moyenne">M</button>' +
+      '<button type="button" class="it-btn' + (size === 'lg' ? ' is-active' : '') + '" data-img-action="size-lg" title="Grande">L</button>' +
+      '<span class="it-sep"></span>' +
+      '<button type="button" class="it-btn' + (align === 'left' ? ' is-active' : '') + '" data-img-action="align-left" title="Aligner à gauche">Gauche</button>' +
+      '<button type="button" class="it-btn' + (align === 'center' ? ' is-active' : '') + '" data-img-action="align-center" title="Centrer">Centre</button>' +
+      '<button type="button" class="it-btn' + (align === 'right' ? ' is-active' : '') + '" data-img-action="align-right" title="Aligner à droite">Droite</button>' +
+      '<span class="it-sep"></span>' +
+      '<button type="button" class="it-btn" data-img-action="caption">Légende</button>' +
+      '<button type="button" class="it-btn" data-img-action="replace">Remplacer</button>' +
+      '<button type="button" class="it-btn danger" data-img-action="delete">Supprimer</button>' +
+    '</div>';
+  return '<figure class="blk md-image-block book-figure size-' + size + ' align-' + align + '" data-type="image" data-id="' + id + '" data-src="' + escapeHtml(safeSrc) + '" data-alt="' + escapeHtml(alt) + '" data-size="' + size + '" data-align="' + align + '" contenteditable="false">' +
+    '<div class="fig-frame"><div class="book-image">' + imgTag + '</div></div>' +
+    '<figcaption>' + escapeHtml(alt) + '</figcaption>' +
+    toolbar +
+  '</figure>';
+}
+
+function tableBlockHtml(block, id, reading) {
+  const parsed = parseTableMarkdown(block && block.text) || { rows: [['Colonne 1', 'Colonne 2'], ['', '']], aligns: ['left', 'left'] };
+  const rows = parsed.rows;
+  const aligns = parsed.aligns;
+  function cellHtml(tag, text, col) {
+    const align = aligns[col] && aligns[col] !== 'left' ? ' style="text-align:' + aligns[col] + '"' : '';
+    const editable = reading ? '' : ' contenteditable="true"';
+    return '<' + tag + editable + ' data-col="' + col + '"' + align + '>' + escapeHtml(text || '') + '</' + tag + '>';
+  }
+  const header = '<tr>' + rows[0].map(function (cell, col) { return cellHtml('th', cell, col); }).join('') + '</tr>';
+  const body = rows.slice(1).map(function (row) {
+    return '<tr>' + row.map(function (cell, col) { return cellHtml('td', cell, col); }).join('') + '</tr>';
+  }).join('');
+  const toolbar = reading ? '' :
+    '<div class="md-table-toolbar" contenteditable="false" role="toolbar" aria-label="Gestion du tableau">' +
+      '<span class="it-label">Tableau</span>' +
+      '<button type="button" class="it-btn" data-table-action="add-row">+ Ligne</button>' +
+      '<button type="button" class="it-btn" data-table-action="remove-row">− Ligne</button>' +
+      '<button type="button" class="it-btn" data-table-action="add-col">+ Colonne</button>' +
+      '<button type="button" class="it-btn" data-table-action="remove-col">− Colonne</button>' +
+      '<span class="it-sep"></span>' +
+      '<button type="button" class="it-btn danger" data-table-action="delete">Supprimer le tableau</button>' +
+    '</div>';
+  return '<div class="blk md-table-block" data-type="table" data-id="' + id + '" data-aligns="' + escapeHtml(aligns.join(',')) + '"' + (reading ? '' : ' contenteditable="false"') + '>' +
+    toolbar +
+    '<div class="md-table-wrap"><table class="md-table"><thead>' + header + '</thead><tbody>' + body + '</tbody></table></div>' +
+  '</div>';
+}
+
+export function blocksToHtml(blocks, options) {
   const list = Array.isArray(blocks) ? blocks : [];
+  const reading = Boolean(options && options.reading);
   return list.map(function (block, index) {
     const type = block && block.type ? block.type : 'p';
     const id = 'blk-' + index;
     if (type === 'hr') {
       return '<div class="blk md-hr" data-type="hr" data-id="' + id + '" contenteditable="false"><hr></div>';
     }
+    if (type === 'image') return imageBlockHtml(block, id, reading);
+    if (type === 'table') return tableBlockHtml(block, id, reading);
     const tagMap = { p: 'p', h1: 'h1', h2: 'h2', h3: 'h3', h4: 'h4', quote: 'blockquote', li: 'div', oli: 'div' };
     const tag = tagMap[type] || 'p';
     const cls = type === 'li' ? 'blk md-li' : (type === 'oli' ? 'blk md-oli' : 'blk');
@@ -140,7 +364,15 @@ export function tocFromBlocks(blocks) {
 
 export function countWords(blocks) {
   const list = Array.isArray(blocks) ? blocks : [];
-  const text = list.map(function (b) { return b && b.text ? b.text : ''; }).join(' ');
+  const text = list.map(function (b) {
+    if (!b) return '';
+    if (b.type === 'image') return b.alt || '';
+    if (b.type === 'table') {
+      const parsed = parseTableMarkdown(b.text || '');
+      return parsed ? parsed.rows.map(function (row) { return row.join(' '); }).join(' ') : '';
+    }
+    return b.text ? b.text : '';
+  }).join(' ');
   const words = text.trim().match(/\S+/g);
   return words ? words.length : 0;
 }

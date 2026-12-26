@@ -3,7 +3,8 @@
 
 import {
   parseMarkdown, blocksToMarkdown, blocksToHtml, renderInline,
-  detectPrefixTransform, tocFromBlocks, countWords, escapeHtml
+  detectPrefixTransform, tocFromBlocks, countWords, escapeHtml,
+  parseImageMarkdown, formatImageMarkdown, parseTableMarkdown, formatTableMarkdown
 } from './markdown.js';
 import { storage, newId } from './storage.js';
 import { computeStatistics, formatDecimal, escapeRegExp, countWordOccurrences } from './stats.js';
@@ -77,6 +78,13 @@ const state = {
   pendingOpenLinked: false,
   contextWord: null,
   contextRange: null,
+  contextLink: null,
+  images: [],
+  imageCache: {},
+  activeTableCell: null,
+  pendingImageMode: null,
+  pendingImageInsert: null,
+  pendingImageReplace: null,
   prediction: { items: [], index: 0, context: null, suppress: false },
   storageMode: 'localStorage',
   readingReturn: 'editor'
@@ -486,9 +494,27 @@ function nodeInlineToMarkdown(node) {
     if (tag === 's' || tag === 'strike' || tag === 'del') { out += '~~' + nodeInlineToMarkdown(child) + '~~'; return; }
     if (tag === 'code') { out += '`' + child.textContent + '`'; return; }
     if (tag === 'a') { out += '[' + nodeInlineToMarkdown(child) + '](' + (child.getAttribute('href') || '') + ')'; return; }
+    if (tag === 'img') {
+      const imgId = child.getAttribute('data-image-id');
+      const imgSrc = child.getAttribute('data-image-src') || (imgId ? 'img:' + imgId : '') || child.getAttribute('src') || '';
+      out += '![' + (child.getAttribute('alt') || '') + '](' + imgSrc + ')';
+      return;
+    }
     out += nodeInlineToMarkdown(child);
   });
   return out;
+}
+
+function tableElementToMarkdown(block) {
+  const table = block && block.querySelector ? block.querySelector('table') : null;
+  if (!table) return formatTableMarkdown([['Colonne 1', 'Colonne 2'], ['', '']], ['left', 'left']);
+  const rows = Array.from(table.querySelectorAll('tr')).map(function (tr) {
+    return Array.from(tr.children)
+      .filter(function (cell) { return cell.tagName === 'TH' || cell.tagName === 'TD'; })
+      .map(function (cell) { return String(cell.textContent || '').replace(/\u00a0/g, ' ').replace(/\s+/g, ' ').trim(); });
+  }).filter(function (row) { return row.length > 0; });
+  const aligns = String(block.getAttribute('data-aligns') || '').split(',').map(function (s) { return s.trim(); }).filter(Boolean);
+  return formatTableMarkdown(rows, aligns);
 }
 
 function readBlocksFromDom() {
@@ -499,6 +525,22 @@ function readBlocksFromDom() {
     const type = el.getAttribute('data-type') || 'p';
     if (type === 'hr') {
       blocks.push({ type: 'hr', text: '' });
+      return;
+    }
+    if (type === 'image') {
+      blocks.push({
+        type: 'image',
+        text: formatImageMarkdown(
+          el.getAttribute('data-alt') || '',
+          el.getAttribute('data-src') || '',
+          el.getAttribute('data-size') || 'md',
+          el.getAttribute('data-align') || 'center'
+        )
+      });
+      return;
+    }
+    if (type === 'table') {
+      blocks.push({ type: 'table', text: tableElementToMarkdown(el) });
       return;
     }
     let text = nodeInlineToMarkdown(el).replace(/\r/g, '').replace(/\n+$/g, '').replace(/^\n+/g, '');
@@ -570,6 +612,7 @@ function setSourceMode(enabled) {
     const blocks = parseMarkdown(src.value);
     state.sourceMode = false;
     surface.innerHTML = blocksToHtml(blocks.length ? blocks : [{ type: 'p', text: '' }]);
+    hydrateImages(surface);
     src.classList.add('hidden');
     surface.classList.remove('hidden');
     updateSourceUi();
@@ -586,6 +629,7 @@ function renderBlocksIntoEditor(blocks) {
   const surface = $('editor-surface');
   const list = Array.isArray(blocks) && blocks.length ? blocks : [{ type: 'p', text: '' }];
   surface.innerHTML = blocksToHtml(list);
+  hydrateImages(surface);
   updateToc();
 }
 
@@ -1049,7 +1093,8 @@ function collectProofTextDom() {
   const map = [];
   if (!surface) return { text: '', map: map };
   Array.from(surface.children).forEach(function (block) {
-    if (block.getAttribute('data-type') === 'hr') return;
+    const blockType = block.getAttribute('data-type');
+    if (blockType === 'hr' || blockType === 'image' || blockType === 'table') return;
     const walker = document.createTreeWalker(block, NodeFilter.SHOW_TEXT);
     let node = walker.nextNode();
     while (node) {
@@ -1759,6 +1804,13 @@ function openGenericContextMenu(x, y, target) {
     wordInfo = wordAtPoint(x, y);
   }
   state.contextWord = wordInfo;
+  let linkInfo = null;
+  if (state.view === 'editor' && !state.sourceMode && target && target.closest) {
+    const surface = $('editor-surface');
+    const anchor = target.closest('a[href]');
+    if (anchor && surface && surface.contains(anchor)) linkInfo = anchor;
+  }
+  state.contextLink = linkInfo;
   let selectedText = '';
   state.contextRange = null;
   if (state.view === 'editor' && !state.sourceMode && target && target.closest && target.closest('#editor-surface')) {
@@ -1781,6 +1833,11 @@ function openGenericContextMenu(x, y, target) {
     (selectedText ? '<div class="pcm-format-row">' +
       '<button type="button" data-pcm-action="fmt-bold"><strong>G</strong> Gras</button>' +
       '<button type="button" data-pcm-action="fmt-italic"><em>I</em> Italique</button>' +
+      '<button type="button" data-pcm-action="fmt-link">↗ Lien</button>' +
+    '</div>' : '') +
+    (linkInfo ? '<div class="pcm-format-row">' +
+      '<button type="button" data-pcm-action="open-link">Ouvrir le lien</button>' +
+      '<button type="button" data-pcm-action="edit-link">Modifier le lien…</button>' +
     '</div>' : '') +
     (selectedText ? '<div class="pcm-comment-row"><button type="button" class="pcm-suggestion soft" data-pcm-action="add-comment">Commenter la sélection</button></div>' : '') +
     (wordInfo ? synonymsBlockFor(wordInfo.word) : '') +
@@ -2448,7 +2505,7 @@ function updatePredictionBar() {
   if (!node || !surface.contains(node)) { hidePredictionBar(); return; }
   const el = node.nodeType === 3 ? node.parentNode : node;
   const block = el && el.closest ? el.closest('.blk') : null;
-  if (!block || !surface.contains(block) || block.getAttribute('data-type') === 'hr') { hidePredictionBar(); return; }
+  if (!block || !surface.contains(block) || block.getAttribute('data-type') === 'hr' || block.getAttribute('data-type') === 'image' || block.getAttribute('data-type') === 'table') { hidePredictionBar(); return; }
   const range = document.createRange();
   range.selectNodeContents(block);
   try { range.setEnd(sel.focusNode, sel.focusOffset); } catch (e) { hidePredictionBar(); return; }
@@ -2638,10 +2695,10 @@ async function newDocument() {
 // Markdown vivant dans l'editeur
 // ------------------------------------------------------------
 
-const INLINE_MD_RE = /\*\*[^*]+\*\*|__[^_]+__|\*[^*\s][^*]*\*|_[^_\s][^_]*_|~~[^~]+~~|`[^`]+`|\[[^\]]+\]\(https?:\/\/[^\s)]+\)/;
+const INLINE_MD_RE = /\*\*[^*]+\*\*|__[^_]+__|\*[^*\s][^*]*\*|_[^_\s][^_]*_|~~[^~]+~~|`[^`]+`|!?\[[^\]]*\]\((?:https?:\/\/|mailto:|doc:|img:)[^\s)]+\)/;
 
 function autoFormatInline(block) {
-  if (!block || block.dataset.type === 'hr') return;
+  if (!block || block.dataset.type === 'hr' || block.dataset.type === 'image' || block.dataset.type === 'table') return;
   if (!caretAtEnd(block)) return;
   const walker = document.createTreeWalker(block, NodeFilter.SHOW_TEXT);
   let lastText = null;
@@ -2669,6 +2726,7 @@ function autoFormatInline(block) {
   const sel = window.getSelection();
   sel.removeAllRanges();
   sel.addRange(range);
+  hydrateImages(block);
 }
 
 function createBlockAfter(block, type) {
@@ -2687,6 +2745,20 @@ function createBlockAfter(block, type) {
 function handleEditorKeydown(event) {
   const surface = $('editor-surface');
   if (!surface) return;
+  const tableCell = event.target && event.target.closest ? event.target.closest('.md-table th, .md-table td') : null;
+  if (tableCell) {
+    if (event.key === 'Tab') {
+      event.preventDefault();
+      moveTableFocus(tableCell, event.shiftKey ? -1 : 1);
+      return;
+    }
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      moveTableFocusVertical(tableCell, event.shiftKey ? -1 : 1);
+      return;
+    }
+    return;
+  }
   if (state.slashOpen) {
     if (event.key === 'ArrowDown') {
       event.preventDefault();
@@ -2854,9 +2926,43 @@ function handleSurfaceClick(event) {
   if (event.target !== surface) return;
   event.preventDefault();
   const created = ensureSurfaceBlocks();
-  const blocks = Array.from(surface.querySelectorAll('.blk')).filter(function (el) { return el.getAttribute('data-type') !== 'hr'; });
+  const blocks = Array.from(surface.querySelectorAll('.blk')).filter(function (el) { return el.getAttribute('data-type') !== 'hr' && el.getAttribute('data-type') !== 'image' && el.getAttribute('data-type') !== 'table'; });
   const target = created || blocks[blocks.length - 1];
   if (target) focusBlock(target, 'end');
+}
+
+function handleSurfaceDelegatedClick(event) {
+  const surface = $('editor-surface');
+  if (!surface) return;
+  const imgBtn = event.target && event.target.closest ? event.target.closest('[data-img-action]') : null;
+  if (imgBtn && surface.contains(imgBtn)) {
+    event.preventDefault();
+    event.stopPropagation();
+    handleImageAction(imgBtn);
+    return;
+  }
+  const tableBtn = event.target && event.target.closest ? event.target.closest('[data-table-action]') : null;
+  if (tableBtn && surface.contains(tableBtn)) {
+    event.preventDefault();
+    event.stopPropagation();
+    handleTableAction(tableBtn);
+    return;
+  }
+  const anchor = event.target && event.target.closest ? event.target.closest('a[href]') : null;
+  if (anchor && surface.contains(anchor)) {
+    event.preventDefault();
+    openLinkFromElement(anchor);
+  }
+}
+
+function handleEditorDrop(event) {
+  const data = event.dataTransfer;
+  if (!data) return;
+  const files = Array.from(data.files || []).filter(function (file) { return /^image\//i.test(file.type || '') || /\.(png|jpe?g|gif|webp|svg|bmp)$/i.test(file.name || ''); });
+  if (!files.length) return;
+  event.preventDefault();
+  const targetBlock = event.target && event.target.closest ? event.target.closest('.blk') : null;
+  importAndInsertImages(files, { afterBlock: targetBlock || currentBlock() });
 }
 
 // ------------------------------------------------------------
@@ -2875,6 +2981,10 @@ const SLASH_ITEMS = [
   { id: 'hr', label: 'Séparateur', icon: '—', hint: '---', group: 'Bloc', blockType: 'hr' },
   { id: 'bold', label: 'Gras', icon: 'G', hint: '**', group: 'Mise en forme', inlineType: 'bold' },
   { id: 'italic', label: 'Italique', icon: 'I', hint: '*', group: 'Mise en forme', inlineType: 'italic' },
+  { id: 'link', label: 'Lien', icon: '↗', hint: 'document ou web', group: 'Insertion', command: 'insert-link' },
+  { id: 'image', label: 'Image', icon: '▣', hint: 'importer', group: 'Insertion', command: 'insert-image' },
+  { id: 'table', label: 'Tableau', icon: '⊞', hint: 'lignes / colonnes', group: 'Insertion', command: 'insert-table' },
+  { id: 'image-library', label: 'Gérer les images', icon: '▤', hint: 'bibliothèque locale', group: 'Insertion', command: 'image-library' },
   { id: 'new-doc', label: 'Nouveau document', icon: '+', hint: 'Ctrl N', group: 'Action', command: 'new-doc' },
   { id: 'open-library', label: 'Bibliothèque', icon: '▤', hint: 'Ctrl P', group: 'Action', command: 'open-library' },
   { id: 'find-replace', label: 'Rechercher et remplacer', icon: '⌕', hint: 'Ctrl H', group: 'Action', command: 'find-replace' },
@@ -2910,7 +3020,7 @@ function detectSlashTrigger() {
   if (!node || !surface.contains(node)) return null;
   const el = node.nodeType === 3 ? node.parentNode : node;
   const block = el && el.closest ? el.closest('.blk') : null;
-  if (!block || !surface.contains(block) || block.getAttribute('data-type') === 'hr') return null;
+  if (!block || !surface.contains(block) || block.getAttribute('data-type') === 'hr' || block.getAttribute('data-type') === 'image' || block.getAttribute('data-type') === 'table') return null;
   const range = document.createRange();
   range.selectNodeContents(block);
   try { range.setEnd(sel.focusNode, sel.focusOffset); } catch (e) { return null; }
@@ -3107,6 +3217,10 @@ function executeSlashItem(index) {
     updateToc();
     updateSubline();
   }
+  if (item.command === 'insert-image') {
+    openImagePicker('insert', { afterBlock: block });
+    return;
+  }
   if (item.command) runCommand(item.command);
 }
 
@@ -3126,9 +3240,889 @@ function insertPlainText(text) {
 }
 
 function handlePaste(event) {
+  const data = event.clipboardData || window.clipboardData;
+  if (!data) return;
+  const files = [];
+  if (data.files && data.files.length) {
+    Array.from(data.files).forEach(function (file) { files.push(file); });
+  } else if (data.items && data.items.length) {
+    Array.from(data.items).forEach(function (item) {
+      if (item.kind === 'file' && /^image\//i.test(item.type)) {
+        const file = item.getAsFile();
+        if (file) files.push(file);
+      }
+    });
+  }
+  const imageFile = files.find(function (file) { return /^image\//i.test(file.type || ''); });
+  const isTitle = event.currentTarget && event.currentTarget.id === 'doc-title';
+  if (imageFile && !isTitle) {
+    event.preventDefault();
+    importAndInsertImages([imageFile], { afterBlock: currentBlock() });
+    return;
+  }
   event.preventDefault();
-  const text = (event.clipboardData || window.clipboardData).getData('text/plain');
+  const text = data.getData('text/plain');
   insertPlainText(text);
+}
+
+// ------------------------------------------------------------
+// Images locales : import, affichage, gestion et blocs image
+// ------------------------------------------------------------
+
+function imageAltFromName(name) {
+  return String(name || 'Image').replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim() || 'Image';
+}
+
+function formatBytes(size) {
+  const n = Number(size) || 0;
+  if (n >= 1024 * 1024) return (n / (1024 * 1024)).toFixed(1).replace('.', ',') + ' Mo';
+  if (n >= 1024) return Math.round(n / 1024) + ' Ko';
+  return n + ' o';
+}
+
+function readFileAsDataUrl(file) {
+  return new Promise(function (resolve, reject) {
+    const reader = new FileReader();
+    reader.onload = function () { resolve(String(reader.result || '')); };
+    reader.onerror = function () { reject(new Error('Lecture du fichier impossible.')); };
+    reader.readAsDataURL(file);
+  });
+}
+
+function loadImageElement(src) {
+  return new Promise(function (resolve, reject) {
+    const img = new Image();
+    img.onload = function () { resolve(img); };
+    img.onerror = function () { reject(new Error('Image illisible ou format non pris en charge.')); };
+    img.src = src;
+  });
+}
+
+async function prepareImageFile(file) {
+  if (!file || !/^image\//i.test(file.type || '')) throw new Error('Le fichier choisi n’est pas une image.');
+  if (file.size > 20 * 1024 * 1024) throw new Error('Image trop volumineuse (maximum 20 Mo).');
+  const raw = await readFileAsDataUrl(file);
+  let data = raw;
+  let mime = file.type || 'image/png';
+  let width = 0;
+  let height = 0;
+  if (/^image\/(gif|svg\+xml)$/i.test(mime)) {
+    mime = /svg/i.test(mime) ? 'image/svg+xml' : 'image/gif';
+  } else {
+    const img = await loadImageElement(raw);
+    width = img.naturalWidth || img.width || 0;
+    height = img.naturalHeight || img.height || 0;
+    const maxDim = 1600;
+    const scale = Math.min(1, maxDim / Math.max(width || 1, height || 1));
+    if (scale < 1) {
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round(width * scale));
+      canvas.height = Math.max(1, Math.round(height * scale));
+      const ctx = canvas.getContext('2d');
+      if (ctx) ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      const outMime = mime === 'image/png' ? 'image/png' : (mime === 'image/webp' ? 'image/webp' : 'image/jpeg');
+      data = canvas.toDataURL(outMime, 0.86);
+      mime = outMime;
+      width = canvas.width;
+      height = canvas.height;
+    }
+  }
+  const comma = data.indexOf(',');
+  const size = comma >= 0 ? Math.round((data.length - comma - 1) * 3 / 4) : 0;
+  return { data: data, mime: mime, width: width, height: height, size: size };
+}
+
+async function ensureImagesLoaded() {
+  state.images = await storage.listImages();
+  return state.images;
+}
+
+async function loadImageData(id) {
+  if (!id) return '';
+  if (state.imageCache[id]) return state.imageCache[id];
+  const image = await storage.getImage(id);
+  if (image && image.data) {
+    state.imageCache[id] = image.data;
+    return image.data;
+  }
+  return '';
+}
+
+async function hydrateImages(root) {
+  const scope = root || document;
+  const images = Array.from(scope.querySelectorAll('img[data-image-id]'));
+  await Promise.all(images.map(async function (img) {
+    const id = img.getAttribute('data-image-id');
+    const data = await loadImageData(id);
+    const figure = img.closest ? img.closest('.md-image-block') : null;
+    if (data) {
+      img.src = data;
+      img.classList.remove('md-image-pending', 'md-image-missing');
+      if (figure) figure.classList.remove('is-missing');
+    } else {
+      img.removeAttribute('src');
+      img.classList.add('md-image-missing');
+      if (figure) figure.classList.add('is-missing');
+    }
+  }));
+  return images.length;
+}
+
+async function importImageFile(file) {
+  const prepared = await prepareImageFile(file);
+  const id = newId('img');
+  const meta = await storage.saveImage({
+    id: id,
+    name: file.name || 'image',
+    mime: prepared.mime,
+    size: prepared.size,
+    width: prepared.width,
+    height: prepared.height,
+    createdAt: Date.now(),
+    data: prepared.data
+  });
+  state.imageCache[id] = prepared.data;
+  await ensureImagesLoaded();
+  return meta;
+}
+
+function finishBlockEdit() {
+  markDirty();
+  updateSubline();
+  updateToc();
+  invalidateProof();
+  scheduleStatsUpdate();
+}
+
+function insertBlockHtmlList(htmlList, options) {
+  const surface = $('editor-surface');
+  if (!surface) return null;
+  ensureSurfaceBlocks();
+  const opts = options || {};
+  let anchor = opts.afterBlock || currentBlock();
+  if (!anchor || !surface.contains(anchor) || !anchor.classList.contains('blk')) {
+    const blocks = Array.from(surface.querySelectorAll('.blk'));
+    anchor = blocks[blocks.length - 1] || firstEditableBlock() || ensureSurfaceBlocks();
+  }
+  const nodes = (htmlList || []).map(function (html) {
+    const template = document.createElement('template');
+    template.innerHTML = String(html || '').trim();
+    return template.content.firstElementChild;
+  }).filter(Boolean);
+  if (!nodes.length) return null;
+  const inserted = [];
+  if (anchor && anchor.getAttribute('data-type') === 'p' && !anchor.textContent.trim() && !anchor.querySelector('img, table, a') && anchor === surface.lastElementChild) {
+    const first = nodes.shift();
+    anchor.replaceWith(first);
+    anchor = first;
+    inserted.push(first);
+  }
+  nodes.forEach(function (node) {
+    anchor.insertAdjacentElement('afterend', node);
+    anchor = node;
+    inserted.push(node);
+  });
+  const next = document.createElement('div');
+  next.className = 'blk';
+  next.setAttribute('data-type', 'p');
+  next.setAttribute('contenteditable', 'true');
+  anchor.insertAdjacentElement('afterend', next);
+  hydrateImages(surface);
+  finishBlockEdit();
+  return { nodes: inserted, next: next };
+}
+
+function openImagePicker(mode, options) {
+  const opts = options || {};
+  state.pendingImageMode = mode || 'insert';
+  state.pendingImageInsert = { afterBlock: opts.afterBlock || currentBlock() };
+  state.pendingImageReplace = opts.replaceFigure || null;
+  const input = $('image-file-input');
+  if (!input) return;
+  input.value = '';
+  input.click();
+}
+
+async function applyImageMetaToFigure(figure, meta) {
+  if (!figure || !meta) return;
+  figure.setAttribute('data-src', 'img:' + meta.id);
+  figure.classList.remove('is-missing');
+  let img = figure.querySelector('img.md-block-image');
+  const host = figure.querySelector('.book-image');
+  if (!img && host) {
+    img = document.createElement('img');
+    img.className = 'md-block-image';
+    host.innerHTML = '';
+    host.appendChild(img);
+  }
+  if (img) {
+    img.setAttribute('data-image-id', meta.id);
+    img.setAttribute('data-image-src', 'img:' + meta.id);
+    img.setAttribute('alt', figure.getAttribute('data-alt') || '');
+    img.removeAttribute('src');
+    img.classList.add('md-image-pending');
+    img.classList.remove('md-image-missing');
+  }
+  hydrateImages(figure.closest('#editor-surface') || figure);
+  finishBlockEdit();
+}
+
+async function importAndInsertImages(files, options) {
+  const opts = options || {};
+  const imported = [];
+  for (let i = 0; i < files.length; i++) {
+    try {
+      const meta = await importImageFile(files[i]);
+      imported.push(meta);
+    } catch (error) {
+      await infoDialog('Import d’image impossible', String(error && error.message ? error.message : error));
+    }
+  }
+  if (!imported.length) return [];
+  if (opts.replaceFigure && opts.replaceFigure.isConnected) {
+    await applyImageMetaToFigure(opts.replaceFigure, imported[0]);
+    return imported;
+  }
+  if (opts.library) return imported;
+  const htmlList = imported.map(function (meta) {
+    const md = formatImageMarkdown(imageAltFromName(meta.name), 'img:' + meta.id, 'md', 'center');
+    return blocksToHtml([{ type: 'image', text: md }]);
+  });
+  const placed = insertBlockHtmlList(htmlList, { afterBlock: opts.afterBlock || (state.pendingImageInsert && state.pendingImageInsert.afterBlock) });
+  if (placed && placed.next) focusBlock(placed.next, 'start');
+  return imported;
+}
+
+async function handleImageInputChange(event) {
+  const input = event.target;
+  const files = Array.from(input.files || []);
+  input.value = '';
+  const mode = state.pendingImageMode || 'insert';
+  const pending = state.pendingImageInsert || {};
+  const replaceFigure = state.pendingImageReplace;
+  state.pendingImageMode = null;
+  state.pendingImageInsert = null;
+  state.pendingImageReplace = null;
+  if (!files.length) return;
+  if (mode === 'replace' && replaceFigure) {
+    await importAndInsertImages([files[0]], { replaceFigure: replaceFigure, afterBlock: pending.afterBlock });
+  } else if (mode === 'library') {
+    const imported = await importAndInsertImages(files, { library: true });
+    if (imported.length) openImageLibraryModal();
+  } else {
+    await importAndInsertImages(files, { afterBlock: pending.afterBlock });
+  }
+}
+
+function refreshImageToolbar(figure) {
+  if (!figure) return;
+  const size = figure.getAttribute('data-size') || 'md';
+  const align = figure.getAttribute('data-align') || 'center';
+  figure.querySelectorAll('[data-img-action^="size-"]').forEach(function (btn) {
+    btn.classList.toggle('is-active', btn.getAttribute('data-img-action') === 'size-' + size);
+  });
+  figure.querySelectorAll('[data-img-action^="align-"]').forEach(function (btn) {
+    btn.classList.toggle('is-active', btn.getAttribute('data-img-action') === 'align-' + align);
+  });
+}
+
+function handleImageAction(button) {
+  const action = button.getAttribute('data-img-action');
+  const figure = button.closest('.md-image-block');
+  if (!figure) return;
+  if (action === 'size-sm' || action === 'size-md' || action === 'size-lg') {
+    const size = action.slice(5);
+    figure.setAttribute('data-size', size);
+    figure.classList.remove('size-sm', 'size-md', 'size-lg');
+    figure.classList.add('size-' + size);
+    refreshImageToolbar(figure);
+    finishBlockEdit();
+    return;
+  }
+  if (action === 'align-left' || action === 'align-center' || action === 'align-right') {
+    const align = action.slice(6);
+    figure.setAttribute('data-align', align);
+    figure.classList.remove('align-left', 'align-center', 'align-right');
+    figure.classList.add('align-' + align);
+    refreshImageToolbar(figure);
+    finishBlockEdit();
+    return;
+  }
+  if (action === 'caption') {
+    promptDialog('Légende de l’image', 'Texte affiché sous l’image', figure.getAttribute('data-alt') || '', 'Enregistrer').then(function (value) {
+      if (value == null) return;
+      const alt = String(value).trim();
+      figure.setAttribute('data-alt', alt);
+      const caption = figure.querySelector('figcaption');
+      if (caption) caption.textContent = alt;
+      const img = figure.querySelector('img');
+      if (img) img.setAttribute('alt', alt);
+      finishBlockEdit();
+    });
+    return;
+  }
+  if (action === 'replace') {
+    openImagePicker('replace', { replaceFigure: figure });
+    return;
+  }
+  if (action === 'delete') {
+    const surface = $('editor-surface');
+    const next = figure.nextElementSibling;
+    figure.remove();
+    if (next && next.classList.contains('blk')) focusBlock(next, 'start');
+    else if (surface) {
+      let p = surface.querySelector('.blk');
+      if (!p) { p = document.createElement('div'); p.className = 'blk'; p.setAttribute('data-type', 'p'); p.setAttribute('contenteditable', 'true'); surface.appendChild(p); }
+      focusBlock(p, 'start');
+    }
+    finishBlockEdit();
+  }
+}
+
+async function countImageUsage(imageId) {
+  if (!imageId) return 0;
+  const needle = 'img:' + imageId;
+  let count = 0;
+  const all = await storage.listDocs(true);
+  for (let i = 0; i < all.length; i++) {
+    const doc = await storage.loadDoc(all[i].id);
+    if (doc && String(doc.markdown || '').indexOf(needle) !== -1) count += 1;
+  }
+  return count;
+}
+
+async function openImageLibraryModal() {
+  const card = showModal(
+    '<h2>Images</h2>' +
+    '<p>Bibliothèque d’images locale — importez, insérez, renommez ou supprimez vos images, hors ligne.</p>' +
+    '<div class="img-lib-toolbar">' +
+      '<button class="btn btn-accent" id="img-lib-import-btn" type="button">Importer des images…</button>' +
+      '<span class="img-lib-count" id="img-lib-count"></span>' +
+    '</div>' +
+    '<div class="img-lib-grid" id="img-lib-grid"></div>' +
+    '<div class="modal-actions"><button class="btn btn-primary" id="modal-ok-btn" type="button">Fermer</button></div>'
+  );
+  card.classList.add('modal-wide');
+  const grid = card.querySelector('#img-lib-grid');
+  const countEl = card.querySelector('#img-lib-count');
+  async function render() {
+    await ensureImagesLoaded();
+    const images = state.images.slice();
+    countEl.textContent = images.length + (images.length > 1 ? ' images' : ' image');
+    if (!images.length) {
+      grid.innerHTML = '<p class="stats-empty">Aucune image importée. Cliquez sur « Importer des images… » ou déposez une image dans le document.</p>';
+      return;
+    }
+    const cards = [];
+    for (let i = 0; i < images.length; i++) {
+      const meta = images[i];
+      const data = await loadImageData(meta.id);
+      cards.push(
+        '<div class="img-lib-card" data-image-id="' + escapeHtml(meta.id) + '">' +
+          '<div class="img-lib-thumb">' + (data ? '<img src="' + escapeHtml(data) + '" alt="">' : '<span class="stats-empty">Aperçu indisponible</span>') + '</div>' +
+          '<div class="img-lib-meta"><strong title="' + escapeHtml(meta.name) + '">' + escapeHtml(meta.name) + '</strong>' +
+            '<span>' + (meta.width || '?') + ' × ' + (meta.height || '?') + ' · ' + formatBytes(meta.size) + '</span></div>' +
+          '<div class="img-lib-actions">' +
+            '<button class="btn btn-accent" type="button" data-img-lib-action="insert" data-image-id="' + escapeHtml(meta.id) + '">Insérer</button>' +
+            '<button class="btn btn-ghost" type="button" data-img-lib-action="rename" data-image-id="' + escapeHtml(meta.id) + '">Renommer</button>' +
+            '<button class="btn btn-quiet" type="button" data-img-lib-action="delete" data-image-id="' + escapeHtml(meta.id) + '">Supprimer</button>' +
+          '</div>' +
+        '</div>'
+      );
+    }
+    grid.innerHTML = cards.join('');
+  }
+  card.querySelector('#img-lib-import-btn').addEventListener('click', function () {
+    state.pendingImageMode = 'library';
+    const input = $('image-file-input');
+    if (input) { input.value = ''; input.click(); }
+  });
+  grid.addEventListener('click', async function (event) {
+    const btn = event.target.closest('[data-img-lib-action]');
+    if (!btn) return;
+    const action = btn.getAttribute('data-img-lib-action');
+    const id = btn.getAttribute('data-image-id');
+    const meta = state.images.find(function (item) { return item.id === id; });
+    if (action === 'insert') {
+      if (!meta) return;
+      hideModal();
+      const md = formatImageMarkdown(imageAltFromName(meta.name), 'img:' + meta.id, 'md', 'center');
+      const placed = insertBlockHtmlList([blocksToHtml([{ type: 'image', text: md }])], {});
+      if (placed && placed.next) focusBlock(placed.next, 'start');
+    } else if (action === 'rename') {
+      if (!meta) return;
+      const value = await promptDialog('Renommer l’image', 'Nom du fichier', meta.name, 'Renommer');
+      if (value == null) return;
+      const name = String(value).trim();
+      if (!name) return;
+      await storage.updateImageMeta(id, { name: name });
+      await ensureImagesLoaded();
+      await openImageLibraryModal();
+    } else if (action === 'delete') {
+      if (!meta) return;
+      const usage = await countImageUsage(id);
+      const message = usage
+        ? 'Cette image est utilisée dans ' + usage + ' document(s). La supprimer laissera un emplacement vide dans ces documents.'
+        : 'Supprimer définitivement cette image de la bibliothèque locale ?';
+      const ok = await confirmDialog('Supprimer l’image', message, 'Supprimer', true);
+      if (!ok) return;
+      await storage.deleteImage(id);
+      delete state.imageCache[id];
+      await ensureImagesLoaded();
+      hydrateImages($('editor-surface'));
+      await openImageLibraryModal();
+    }
+  });
+  card.querySelector('#modal-ok-btn').addEventListener('click', hideModal);
+  $('modal-overlay').onclick = function (event) { if (event.target === $('modal-overlay')) hideModal(); };
+  await render();
+}
+
+// ------------------------------------------------------------
+// Tableaux : insertion, cellules éditables et gestion
+// ------------------------------------------------------------
+
+function tableCellsInVisualOrder(table) {
+  return Array.from(table.querySelectorAll('th[contenteditable="true"], td[contenteditable="true"]'));
+}
+
+function finishTableMutation(block, focusCell) {
+  if (block) {
+    const table = block.querySelector('table');
+    if (table) {
+      const aligns = String(block.getAttribute('data-aligns') || '').split(',').map(function (s) { return s.trim(); });
+      const cols = table.rows[0] ? table.rows[0].cells.length : 0;
+      while (aligns.length < cols) aligns.push('left');
+      if (aligns.length > cols) aligns.length = cols;
+      block.setAttribute('data-aligns', aligns.join(','));
+      Array.from(table.rows).forEach(function (tr) {
+        Array.from(tr.cells).forEach(function (cell, index) { cell.setAttribute('data-col', String(index)); });
+      });
+    }
+  }
+  if (focusCell && focusCell.isConnected) {
+    state.activeTableCell = focusCell;
+    focusCell.focus();
+    const sel = window.getSelection();
+    if (sel) {
+      const range = document.createRange();
+      range.selectNodeContents(focusCell);
+      range.collapse(false);
+      sel.removeAllRanges();
+      sel.addRange(range);
+    }
+  }
+  finishBlockEdit();
+}
+
+function focusTableCell(cell, collapseAtEnd) {
+  if (!cell) return;
+  state.activeTableCell = cell;
+  cell.focus();
+  const sel = window.getSelection();
+  if (sel) {
+    const range = document.createRange();
+    range.selectNodeContents(cell);
+    range.collapse(!collapseAtEnd);
+    sel.removeAllRanges();
+    sel.addRange(range);
+  }
+}
+
+function addTableRowElement(table, afterRow) {
+  const tbody = table.tBodies[0] || table.createTBody();
+  const cols = table.rows[0] ? table.rows[0].cells.length : 1;
+  const tr = document.createElement('tr');
+  for (let i = 0; i < cols; i++) {
+    const td = document.createElement('td');
+    td.setAttribute('contenteditable', 'true');
+    td.setAttribute('data-col', String(i));
+    tr.appendChild(td);
+  }
+  if (afterRow && afterRow.parentElement && afterRow.parentElement.tagName === 'TBODY') {
+    if (afterRow.nextElementSibling) tbody.insertBefore(tr, afterRow.nextElementSibling);
+    else tbody.appendChild(tr);
+  } else {
+    tbody.appendChild(tr);
+  }
+  return tr;
+}
+
+function moveTableFocus(cell, direction) {
+  const table = cell.closest('table');
+  if (!table) return;
+  const list = tableCellsInVisualOrder(table);
+  const index = list.indexOf(cell);
+  const targetIndex = index + direction;
+  if (targetIndex >= 0 && targetIndex < list.length) {
+    focusTableCell(list[targetIndex], true);
+    return;
+  }
+  if (direction > 0) {
+    const tr = addTableRowElement(table, null);
+    const first = tr.cells[0];
+    finishTableMutation(table.closest('.md-table-block'), first);
+  }
+}
+
+function moveTableFocusVertical(cell, direction) {
+  const table = cell.closest('table');
+  if (!table) return;
+  const row = cell.parentElement;
+  const col = cell.cellIndex;
+  let targetRow = direction > 0 ? row.nextElementSibling : row.previousElementSibling;
+  if (!targetRow && direction > 0) {
+    targetRow = addTableRowElement(table, null);
+    finishTableMutation(table.closest('.md-table-block'), null);
+  }
+  if (!targetRow || !table.contains(targetRow)) return;
+  const targetCell = targetRow.cells[Math.min(col, targetRow.cells.length - 1)];
+  if (targetCell && targetCell.getAttribute('contenteditable') === 'true') focusTableCell(targetCell, true);
+}
+
+function handleTableAction(button) {
+  const action = button.getAttribute('data-table-action');
+  const block = button.closest('.md-table-block');
+  const table = block && block.querySelector('table');
+  if (!block || !table) return;
+  let cell = state.activeTableCell;
+  if (!cell || !cell.isConnected || !table.contains(cell)) cell = table.querySelector('th[contenteditable="true"], td[contenteditable="true"]');
+  if (!cell) return;
+  const row = cell.parentElement;
+  const col = cell.cellIndex;
+  if (action === 'add-row') {
+    const tr = addTableRowElement(table, row);
+    finishTableMutation(block, tr.cells[Math.min(col, tr.cells.length - 1)]);
+    return;
+  }
+  if (action === 'remove-row') {
+    if (!row || !row.parentElement || row.parentElement.tagName !== 'TBODY') {
+      infoDialog('Ligne d’en-tête', 'La ligne d’en-tête ne peut pas être supprimée. Ajoutez ou supprimez des lignes de contenu.');
+      return;
+    }
+    const next = row.nextElementSibling || row.previousElementSibling;
+    const focusCell = next ? next.cells[Math.min(col, next.cells.length - 1)] : null;
+    row.remove();
+    finishTableMutation(block, focusCell);
+    return;
+  }
+  if (action === 'add-col') {
+    const insertAt = Math.min(col + 1, table.rows[0] ? table.rows[0].cells.length : 0);
+    Array.from(table.rows).forEach(function (tr) {
+      const isHeader = tr.parentElement && tr.parentElement.tagName === 'THEAD';
+      const newCell = document.createElement(isHeader ? 'th' : 'td');
+      newCell.setAttribute('contenteditable', 'true');
+      newCell.setAttribute('data-col', String(insertAt));
+      tr.insertBefore(newCell, tr.cells[insertAt] || null);
+    });
+    const aligns = String(block.getAttribute('data-aligns') || '').split(',').map(function (s) { return s.trim(); }).filter(Boolean);
+    while (aligns.length < insertAt) aligns.push('left');
+    aligns.splice(insertAt, 0, 'left');
+    block.setAttribute('data-aligns', aligns.join(','));
+    const focusCell = row && row.isConnected ? row.cells[Math.min(insertAt, row.cells.length - 1)] : null;
+    finishTableMutation(block, focusCell);
+    return;
+  }
+  if (action === 'remove-col') {
+    const colCount = table.rows[0] ? table.rows[0].cells.length : 0;
+    if (colCount <= 1) {
+      infoDialog('Colonne unique', 'Un tableau doit conserver au moins une colonne.');
+      return;
+    }
+    const aligns = String(block.getAttribute('data-aligns') || '').split(',').map(function (s) { return s.trim(); }).filter(Boolean);
+    aligns.splice(col, 1);
+    block.setAttribute('data-aligns', aligns.join(','));
+    Array.from(table.rows).forEach(function (tr) {
+      if (tr.cells[col]) tr.removeChild(tr.cells[col]);
+    });
+    const target = row && row.isConnected ? row.cells[Math.min(col, row.cells.length - 1)] : null;
+    finishTableMutation(block, target);
+    return;
+  }
+  if (action === 'delete') {
+    const surface = $('editor-surface');
+    const next = block.nextElementSibling;
+    block.remove();
+    if (next && next.classList.contains('blk')) focusBlock(next, 'start');
+    else if (surface) {
+      let p = surface.querySelector('.blk');
+      if (!p) { p = document.createElement('div'); p.className = 'blk'; p.setAttribute('data-type', 'p'); p.setAttribute('contenteditable', 'true'); surface.appendChild(p); }
+      focusBlock(p, 'start');
+    }
+    state.activeTableCell = null;
+    finishBlockEdit();
+  }
+}
+
+function openTableDialog() {
+  const card = showModal(
+    '<h2>Insérer un tableau</h2>' +
+    '<p>Choisissez le nombre de lignes (en-tête comprise) et de colonnes. Les cellules restent modifiables directement dans la page.</p>' +
+    '<div class="table-form-grid">' +
+      '<label>Lignes<input class="modal-input" id="table-rows-input" type="number" min="2" max="20" value="3"></label>' +
+      '<label>Colonnes<input class="modal-input" id="table-cols-input" type="number" min="1" max="8" value="3"></label>' +
+    '</div>' +
+    '<p class="form-error hidden" id="table-error"></p>' +
+    '<div class="modal-actions">' +
+      '<button class="btn btn-ghost" id="table-cancel-btn" type="button">Annuler</button>' +
+      '<button class="btn btn-accent" id="table-ok-btn" type="button">Insérer le tableau</button>' +
+    '</div>'
+  );
+  function insert() {
+    const rowsInput = card.querySelector('#table-rows-input');
+    const colsInput = card.querySelector('#table-cols-input');
+    const errorEl = card.querySelector('#table-error');
+    const rowCount = Math.max(2, Math.min(20, parseInt(rowsInput.value, 10) || 3));
+    const colCount = Math.max(1, Math.min(8, parseInt(colsInput.value, 10) || 3));
+    const header = [];
+    for (let c = 0; c < colCount; c++) header.push('Colonne ' + (c + 1));
+    const rows = [header];
+    for (let r = 1; r < rowCount; r++) {
+      const row = [];
+      for (let c = 0; c < colCount; c++) row.push('');
+      rows.push(row);
+    }
+    const aligns = [];
+    for (let c = 0; c < colCount; c++) aligns.push('left');
+    const text = formatTableMarkdown(rows, aligns);
+    hideModal();
+    const placed = insertBlockHtmlList([blocksToHtml([{ type: 'table', text: text }])], { afterBlock: currentBlock() });
+    if (placed && placed.nodes && placed.nodes[0]) {
+      const firstCell = placed.nodes[0].querySelector('th[contenteditable="true"], td[contenteditable="true"]');
+      if (firstCell) {
+        state.activeTableCell = firstCell;
+        firstCell.focus();
+        const sel = window.getSelection();
+        if (sel) { const range = document.createRange(); range.selectNodeContents(firstCell); sel.removeAllRanges(); sel.addRange(range); }
+      }
+    }
+  }
+  card.querySelector('#table-ok-btn').addEventListener('click', insert);
+  card.querySelector('#table-cancel-btn').addEventListener('click', hideModal);
+  card.querySelectorAll('input').forEach(function (input) {
+    input.addEventListener('keydown', function (event) { if (event.key === 'Enter') { event.preventDefault(); insert(); } });
+  });
+  $('modal-overlay').onclick = function (event) { if (event.target === $('modal-overlay')) hideModal(); };
+  setTimeout(function () { const input = card.querySelector('#table-cols-input'); if (input) { input.focus(); input.select(); } }, 20);
+}
+
+// ------------------------------------------------------------
+// Liens : documents internes et adresses externes
+// ------------------------------------------------------------
+
+function normalizeExternalHref(raw) {
+  const value = String(raw == null ? '' : raw).trim();
+  if (!value) return '';
+  if (/^(https?:\/\/|mailto:)/i.test(value)) return value;
+  if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) return 'mailto:' + value;
+  if (/^[a-z][a-z0-9+.-]*:/i.test(value)) return '';
+  return 'https://' + value;
+}
+
+function applyLinkToAnchor(anchor, text, target) {
+  anchor.textContent = text;
+  if (/^doc:/i.test(target)) {
+    anchor.setAttribute('href', target);
+    anchor.setAttribute('data-doc-id', target.slice(4));
+    anchor.classList.add('md-doc-link');
+    anchor.removeAttribute('target');
+    anchor.removeAttribute('rel');
+  } else {
+    anchor.setAttribute('href', target);
+    anchor.removeAttribute('data-doc-id');
+    anchor.classList.remove('md-doc-link');
+    if (/^https?:/i.test(target)) {
+      anchor.setAttribute('target', '_blank');
+      anchor.setAttribute('rel', 'noopener');
+    } else {
+      anchor.removeAttribute('target');
+      anchor.removeAttribute('rel');
+    }
+  }
+}
+
+async function openInternalDocLink(id) {
+  if (!id) return;
+  if (state.current && state.current.id === id) return;
+  const doc = await storage.loadDoc(id);
+  if (!doc || doc.deletedAt != null) {
+    await infoDialog('Document introuvable', 'Le document lié est introuvable ou a été supprimé de la bibliothèque.');
+    return;
+  }
+  await openDoc(id, { focus: true });
+}
+
+function openLinkFromElement(anchor) {
+  if (!anchor) return;
+  const href = anchor.getAttribute('href') || '';
+  const docId = anchor.getAttribute('data-doc-id') || (/^doc:/i.test(href) ? href.slice(4) : '');
+  if (docId) { openInternalDocLink(docId); return; }
+  if (/^https?:\/\//i.test(href)) {
+    window.open(href, '_blank', 'noopener');
+    return;
+  }
+  if (/^mailto:/i.test(href)) window.location.href = href;
+}
+
+function openLinkDialog(options) {
+  const opts = options || {};
+  const surface = $('editor-surface');
+  let anchor = opts.anchor || null;
+  if (!anchor) {
+    try {
+      const sel = window.getSelection();
+      if (sel && sel.rangeCount && surface && surface.contains(sel.anchorNode)) {
+        let node = sel.anchorNode;
+        if (node.nodeType === 3) node = node.parentNode;
+        const found = node && node.closest ? node.closest('a[href]') : null;
+        if (found && surface.contains(found)) anchor = found;
+      }
+    } catch (e) { /* ignore */ }
+  }
+  let range = null;
+  try {
+    const sel = window.getSelection();
+    if (sel && sel.rangeCount && !sel.isCollapsed && surface && surface.contains(sel.anchorNode) && surface.contains(sel.focusNode)) {
+      range = sel.getRangeAt(0).cloneRange();
+    }
+  } catch (e) { range = null; }
+  if (!range && state.contextRange) {
+    try {
+      const r = state.contextRange.cloneRange();
+      if (surface && surface.contains(r.commonAncestorContainer)) range = r;
+    } catch (e) { range = null; }
+  }
+  const initialHref = anchor ? (anchor.getAttribute('href') || '') : '';
+  const initialLabel = anchor ? (anchor.textContent || '') : (range ? range.toString() : '');
+  let initialKind = /^doc:/i.test(initialHref) ? 'doc' : 'external';
+  const initialDocId = /^doc:/i.test(initialHref) ? initialHref.slice(4) : '';
+  const docs = state.docs.filter(function (doc) { return doc.deletedAt == null && (!state.current || doc.id !== state.current.id); });
+  if (initialKind === 'doc' && !docs.length && !initialDocId) initialKind = 'external';
+  const docOptions = docs.map(function (doc) {
+    return '<option value="' + escapeHtml(doc.id) + '"' + (doc.id === initialDocId ? ' selected' : '') + '>' + escapeHtml(doc.title || 'Sans titre') + '</option>';
+  }).join('');
+  const card = showModal(
+    '<h2>' + (anchor ? 'Modifier le lien' : 'Insérer un lien') + '</h2>' +
+    '<p>Lien vers un document de la bibliothèque ou adresse externe (site web, e-mail).</p>' +
+    '<div class="link-kind" role="tablist" aria-label="Type de lien">' +
+      '<button type="button" class="link-kind-btn' + (initialKind === 'external' ? ' is-active' : '') + '" data-link-kind="external">Lien externe</button>' +
+      '<button type="button" class="link-kind-btn' + (initialKind === 'doc' ? ' is-active' : '') + '" data-link-kind="doc"' + (!docs.length ? ' disabled' : '') + '>Document de la bibliothèque</button>' +
+    '</div>' +
+    '<label class="field-label" for="link-text-input">Texte affiché</label>' +
+    '<input class="modal-input" id="link-text-input" type="text" placeholder="Texte du lien…" autocomplete="off" value="' + escapeHtml(initialLabel) + '">' +
+    '<div id="link-external-fields"' + (initialKind === 'external' ? '' : ' class="hidden"') + '>' +
+      '<label class="field-label" for="link-url-input">Adresse (URL ou e-mail)</label>' +
+      '<input class="modal-input" id="link-url-input" type="text" placeholder="https://exemple.fr/…" autocomplete="off" spellcheck="false" value="' + escapeHtml(/^doc:/i.test(initialHref) ? '' : initialHref) + '">' +
+    '</div>' +
+    '<div id="link-doc-fields"' + (initialKind === 'doc' ? '' : ' class="hidden"') + '>' +
+      '<label class="field-label" for="link-doc-select">Document cible</label>' +
+      (docs.length
+        ? '<select class="app-select link-doc-select" id="link-doc-select">' + docOptions + '</select>'
+        : '<p class="stats-empty">Aucun autre document actif dans la bibliothèque.</p>') +
+    '</div>' +
+    '<p class="form-error hidden" id="link-error"></p>' +
+    '<div class="modal-actions">' +
+      '<button class="btn btn-ghost" id="link-cancel-btn" type="button">Annuler</button>' +
+      '<button class="btn btn-accent" id="link-ok-btn" type="button">' + (anchor ? 'Enregistrer le lien' : 'Insérer le lien') + '</button>' +
+    '</div>'
+  );
+  let kind = initialKind;
+  const textInput = card.querySelector('#link-text-input');
+  const urlInput = card.querySelector('#link-url-input');
+  const docSelect = card.querySelector('#link-doc-select');
+  const errorEl = card.querySelector('#link-error');
+  function setKind(next) {
+    if (next === 'doc' && !docs.length) return;
+    kind = next;
+    card.querySelectorAll('[data-link-kind]').forEach(function (btn) {
+      btn.classList.toggle('is-active', btn.getAttribute('data-link-kind') === kind);
+    });
+    card.querySelector('#link-external-fields').classList.toggle('hidden', kind !== 'external');
+    card.querySelector('#link-doc-fields').classList.toggle('hidden', kind !== 'doc');
+    errorEl.classList.add('hidden');
+  }
+  card.querySelectorAll('[data-link-kind]').forEach(function (btn) {
+    btn.addEventListener('click', function () { setKind(btn.getAttribute('data-link-kind')); });
+  });
+  if (docSelect) {
+    docSelect.addEventListener('change', function () {
+      if (!textInput.value.trim()) {
+        const opt = docSelect.options[docSelect.selectedIndex];
+        if (opt) textInput.value = opt.textContent;
+      }
+    });
+  }
+  function submit() {
+    let text = textInput.value.trim();
+    let target = '';
+    if (kind === 'doc') {
+      if (!docSelect || !docSelect.value) {
+        errorEl.textContent = 'Choisissez un document dans la liste.';
+        errorEl.classList.remove('hidden');
+        return;
+      }
+      target = 'doc:' + docSelect.value;
+      if (!text) {
+        const opt = docSelect.options[docSelect.selectedIndex];
+        text = opt ? opt.textContent : 'Document';
+      }
+    } else {
+      const rawUrl = urlInput.value.trim();
+      target = normalizeExternalHref(rawUrl);
+      if (!target) {
+        errorEl.textContent = 'Adresse invalide. Utilisez https://…, mailto:… ou une adresse e-mail.';
+        errorEl.classList.remove('hidden');
+        return;
+      }
+      if (!text) text = rawUrl;
+    }
+    hideModal();
+    if (anchor && anchor.isConnected) {
+      applyLinkToAnchor(anchor, text, target);
+      finishBlockEdit();
+      return;
+    }
+    if (!surface) return;
+    if (!range) {
+      const block = currentBlock() || firstEditableBlock();
+      if (!block) return;
+      range = document.createRange();
+      range.selectNodeContents(block);
+      range.collapse(false);
+    }
+    const link = document.createElement('a');
+    applyLinkToAnchor(link, text, target);
+    try {
+      if (!range.collapsed) {
+        const fragment = range.extractContents();
+        link.appendChild(fragment);
+        range.insertNode(link);
+      } else {
+        range.insertNode(link);
+      }
+      const after = document.createRange();
+      after.setStartAfter(link);
+      after.collapse(true);
+      const sel = window.getSelection();
+      if (sel) { sel.removeAllRanges(); sel.addRange(after); }
+      state.contextRange = null;
+      finishBlockEdit();
+    } catch (e) { /* selection non formatable */ }
+  }
+  card.querySelector('#link-ok-btn').addEventListener('click', submit);
+  card.querySelector('#link-cancel-btn').addEventListener('click', hideModal);
+  [textInput, urlInput].forEach(function (input) {
+    input.addEventListener('keydown', function (event) { if (event.key === 'Enter') { event.preventDefault(); submit(); } });
+  });
+  $('modal-overlay').onclick = function (event) { if (event.target === $('modal-overlay')) hideModal(); };
+  setTimeout(function () {
+    if (initialLabel) {
+      if (initialKind === 'doc' && docSelect) docSelect.focus();
+      else { urlInput.focus(); urlInput.select(); }
+    } else {
+      textInput.focus();
+    }
+  }, 20);
 }
 
 // ------------------------------------------------------------
@@ -3471,7 +4465,10 @@ function openReading() {
   const blocks = currentBlocks();
   $('reading-title').textContent = title;
   $('reading-top-title').textContent = title;
-  $('reading-content').innerHTML = blocksToHtml(blocks);
+  $('reading-content').innerHTML = blocksToHtml(blocks, { reading: true });
+  hydrateImages($('reading-content')).then(function () {
+    if (state.readingPagesEnabled && state.view === 'reading') buildReadingPages();
+  });
   $('reading-words').textContent = countWords(blocks) + ' mots';
   const options = $('reading-options');
   if (options) options.classList.add('hidden');
@@ -3719,12 +4716,19 @@ async function exportAllData() {
     const doc = await storage.loadDoc(meta.id);
     if (doc) docs.push(doc);
   }
+  const imageMetas = await storage.listImages();
+  const images = [];
+  for (let i = 0; i < imageMetas.length; i++) {
+    const full = await storage.getImage(imageMetas[i].id);
+    if (full) images.push(full);
+  }
   const payload = {
     app: 'ScribeMD 8',
-    version: 1,
+    version: 2,
     exportedAt: new Date().toISOString(),
     settings: state.settings,
-    documents: docs
+    documents: docs,
+    images: images
   };
   downloadText('scribemd8-export-' + new Date().toISOString().slice(0, 10) + '.json', JSON.stringify(payload, null, 2), 'application/json');
 }
@@ -3734,10 +4738,16 @@ async function importAllData(file) {
   let payload;
   try { payload = JSON.parse(text); } catch (e) { await infoDialog('Import impossible', 'Le fichier ne contient pas un JSON valide.'); return; }
   const docs = Array.isArray(payload.documents) ? payload.documents : [];
-  if (!docs.length) { await infoDialog('Import terminé', 'Aucun document dans ce fichier.'); return; }
-  const ok = await confirmDialog('Restaurer un export', 'Importer ' + docs.length + ' document(s) depuis ce fichier ? Les documents de même identifiant seront remplacés.', 'Importer', false);
+  const images = Array.isArray(payload.images) ? payload.images : [];
+  if (!docs.length && !images.length) { await infoDialog('Import terminé', 'Aucun document dans ce fichier.'); return; }
+  const ok = await confirmDialog('Restaurer un export', 'Importer ' + docs.length + ' document(s) et ' + images.length + ' image(s) depuis ce fichier ? Les documents de même identifiant seront remplacés.', 'Importer', false);
   if (!ok) return;
   await flushSave();
+  for (const image of images) {
+    if (!image || !image.id || !image.data) continue;
+    try { await storage.saveImage(image); state.imageCache[image.id] = image.data; } catch (e) { /* continue */ }
+  }
+  if (images.length) await ensureImagesLoaded();
   for (const doc of docs) {
     if (!doc || !doc.id) continue;
     const saved = await storage.saveDoc({
@@ -3756,7 +4766,7 @@ async function importAllData(file) {
   } else if (state.docs.length) {
     await openDoc(state.docs[0].id, { skipSave: true });
   }
-  await infoDialog('Import terminé', docs.length + ' document(s) importé(s).');
+  await infoDialog('Import terminé', docs.length + ' document(s) et ' + images.length + ' image(s) importé(s).');
 }
 
 async function importMarkdownFile(file) {
@@ -3847,6 +4857,10 @@ const COMMANDS = [
   { id: 'stats', label: 'Statistiques du document', group: 'Édition', hint: '' },
   { id: 'relecteur', label: 'Relecteur - correcteur local', group: 'Édition', hint: 'Ctrl R' },
   { id: 'dictionary', label: 'Dictionnaire - définitions, étymologie, synonymes', group: 'Édition', hint: 'hors ligne' },
+  { id: 'insert-link', label: 'Insérer un lien (document ou adresse web)', group: 'Édition', hint: '' },
+  { id: 'insert-image', label: 'Insérer une image depuis le disque', group: 'Édition', hint: '' },
+  { id: 'insert-table', label: 'Insérer un tableau', group: 'Édition', hint: '' },
+  { id: 'image-library', label: 'Images - bibliothèque locale', group: 'Édition', hint: '' },
   { id: 'toggle-source', label: 'Code Markdown brut', group: 'Affichage', hint: 'Ctrl Maj M' },
   { id: 'reading', label: 'Mode lecture', group: 'Affichage', hint: 'Ctrl L' },
   { id: 'fullscreen', label: 'Plein écran', group: 'Affichage', hint: 'F11' },
@@ -3951,6 +4965,10 @@ function runCommand(id) {
     case 'stats': openStats(); break;
     case 'relecteur': openProofreadPanel('corrections'); break;
     case 'dictionary': openDictionaryModal(); break;
+    case 'insert-link': openLinkDialog(); break;
+    case 'insert-image': openImagePicker('insert', { afterBlock: currentBlock() }); break;
+    case 'insert-table': openTableDialog(); break;
+    case 'image-library': openImageLibraryModal(); break;
     case 'citations': notYet('Les citations et sources'); break;
     case 'history': openHistoryModal(); break;
     case 'book': notYet('Le projet livre et les chapitres'); break;
@@ -4362,6 +5380,7 @@ function showHelp() {
     '<p><strong>Code Markdown brut :</strong> bouton <code>MD</code> en haut à droite ou <kbd>Ctrl</kbd>+<kbd>Maj</kbd>+<kbd>M</kbd> pour afficher/éditer le Markdown source, puis revenir à l’aperçu (le document reste affiché en encre neutre, sans couleur).</p>' +
     '<p><strong>Relecteur :</strong> bouton ✓ en haut à droite, <kbd>Ctrl</kbd>+<kbd>R</kbd> ou onglet « Relecteur » du panneau de droite. Correcteur local Grammalecte hors ligne : fautes surlignées par couleur (orthographe rouge, grammaire ambre, répétitions bleu), suggestions cliquables, remplacer / ignorer / tout corriger. <strong>Clic droit sur un mot surligné</strong> : propositions à valider directement sur le mot.</p>' +
     '<p><strong>Dictionnaire :</strong> menu Édition → Dictionnaire, palette <kbd>Ctrl</kbd>+<kbd>K</kbd> (« dictionnaire »), clic droit sur un mot → Dictionnaire, ou <code>/dictionnaire</code> dans le texte. Hors ligne : définitions et étymologies (Littré), synonymes, famille de mots et mots proches ; taper un mot et cliquer sur une puce pour naviguer.</p>' +
+    '<p><strong>Liens, images et tableaux :</strong> menu Édition ou <code>/lien</code>, <code>/image</code>, <code>/tableau</code>. Un lien mène vers une adresse externe ou vers un autre document de la bibliothèque (clic pour ouvrir, clic droit pour modifier). Les images s’importent par le disque, le glisser-déposer ou le collage, se gèrent dans <strong>Images — bibliothèque locale</strong> (insérer, renommer, supprimer) et se règlent dans leur barre (taille S/M/L, alignement, légende, remplacer). Les tableaux ont des cellules éditables et une barre pour ajouter/retirer lignes et colonnes ou supprimer le tableau.</p>' +
     '<p><strong>Panneaux :</strong> glissez la bordure verticale entre le document et un panneau pour modifier sa largeur (double-clic ou <kbd>Origine</kbd> pour la largeur par défaut, flèches au clavier). Les boutons de repli dans l’en-tête de chaque panneau, ou le menu Affichage, masquent un panneau ; un onglet sur le bord permet de le réafficher.</p>' +
     '<p><strong>Raccourcis :</strong><br>' +
     '<kbd>Ctrl</kbd>+<kbd>K</kbd> palette de commandes · <kbd>Ctrl</kbd>+<kbd>P</kbd> basculer de document · <kbd>Ctrl</kbd>+<kbd>S</kbd> enregistrer · <kbd>Ctrl</kbd>+<kbd>E</kbd> exporter en .md · <kbd>Ctrl</kbd>+<kbd>L</kbd> mode lecture · <kbd>Ctrl</kbd>+<kbd>N</kbd> nouveau document · <kbd>Ctrl</kbd>+<kbd>,</kbd> réglages (affichage, police, taille) · <kbd>Ctrl</kbd>+<kbd>Maj</kbd>+<kbd>M</kbd> code Markdown brut · <kbd>F1</kbd> aide · <kbd>Échap</kbd> fermer.</p>' +
@@ -4409,9 +5428,27 @@ function bindEvents() {
   const surface = $('editor-surface');
   surface.addEventListener('keydown', handleEditorKeydown);
   surface.addEventListener('input', handleSurfaceInput);
+  surface.addEventListener('mousedown', function (event) {
+    const actionBtn = event.target && event.target.closest ? event.target.closest('[data-img-action], [data-table-action]') : null;
+    if (actionBtn) event.preventDefault();
+    const cell = event.target && event.target.closest ? event.target.closest('.md-table th, .md-table td') : null;
+    if (cell) state.activeTableCell = cell;
+  });
   surface.addEventListener('mousedown', handleSurfaceClick);
+  surface.addEventListener('click', handleSurfaceDelegatedClick);
+  surface.addEventListener('focusin', function (event) {
+    const cell = event.target && event.target.closest ? event.target.closest('.md-table th, .md-table td') : null;
+    if (cell) state.activeTableCell = cell;
+  });
   surface.addEventListener('paste', handlePaste);
   surface.addEventListener('scroll', updateEditorProgress, true);
+  $('editor-scroll').addEventListener('dragover', function (event) {
+    if (event.dataTransfer && Array.from(event.dataTransfer.types || []).indexOf('Files') !== -1) {
+      event.preventDefault();
+      event.dataTransfer.dropEffect = 'copy';
+    }
+  });
+  $('editor-scroll').addEventListener('drop', handleEditorDrop);
   $('editor-scroll').addEventListener('scroll', updateEditorProgress, { passive: true });
   $('editor-scroll').addEventListener('scroll', function () {
     if (state.slashOpen) closeSlashMenu();
@@ -4597,6 +5634,12 @@ function bindEvents() {
         openNewCommentDialog(state.currentCommentTarget || '');
       } else if (action === 'fmt-bold' || action === 'fmt-italic') {
         applySelectionFormat(action === 'fmt-bold' ? 'bold' : 'italic');
+      } else if (action === 'fmt-link') {
+        openLinkDialog();
+      } else if (action === 'open-link') {
+        openLinkFromElement(state.contextLink);
+      } else if (action === 'edit-link') {
+        openLinkDialog({ anchor: state.contextLink });
       }
     });
   }
@@ -4716,6 +5759,21 @@ function bindEvents() {
     event.target.value = '';
     if (file) await importAllData(file);
   });
+  const imageInput = $('image-file-input');
+  if (imageInput) imageInput.addEventListener('change', handleImageInputChange);
+  const readingContent = $('reading-content');
+  if (readingContent) {
+    readingContent.addEventListener('click', function (event) {
+      const anchor = event.target && event.target.closest ? event.target.closest('a[href]') : null;
+      if (!anchor) return;
+      const href = anchor.getAttribute('href') || '';
+      const docId = anchor.getAttribute('data-doc-id') || (/^doc:/i.test(href) ? href.slice(4) : '');
+      if (docId) {
+        event.preventDefault();
+        openInternalDocLink(docId);
+      }
+    });
+  }
   $('export-md-settings-btn').addEventListener('click', exportMarkdown);
   $('open-reading-btn').addEventListener('click', function () { showView('editor'); openReading(); });
   $('settings-back-btn').addEventListener('click', function (event) { event.preventDefault(); closeSettingsDrawer(); });

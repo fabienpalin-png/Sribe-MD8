@@ -2,7 +2,8 @@
 // Run: node tests/prototype.test.mjs
 import {
   escapeHtml, renderInline, detectPrefixTransform, parseMarkdown,
-  blocksToMarkdown, blocksToHtml, tocFromBlocks, countWords
+  blocksToMarkdown, blocksToHtml, tocFromBlocks, countWords,
+  parseImageMarkdown, formatImageMarkdown, parseTableMarkdown, formatTableMarkdown
 } from '../src/js/markdown.js';
 import { computeStatistics, normalizeMarkdownToText, tokenizeWords, splitSentences, countWordOccurrences } from '../src/js/stats.js';
 import { predictCompletions, predictNextWords, currentWordContext, applyCase, isAgreeingCandidate, setDictionary, isDictionaryLoaded, getDictionarySize, isDictionaryWord } from '../src/js/prediction.js';
@@ -28,6 +29,34 @@ check('inline escape before format', renderInline('**<b>**') === '<strong>&lt;b&
 check('inline underscore bold', renderInline('__gras__') === '<strong>gras</strong>');
 check('inline underscore italic', renderInline('_italique_') === '<em>italique</em>');
 check('inline strike', renderInline('~~barré~~') === '<s>barré</s>');
+check('inline doc link', renderInline('[Suite](doc:doc_123)') === '<a href="doc:doc_123" data-doc-id="doc_123" class="md-doc-link">Suite</a>');
+check('inline mailto link', renderInline('[Écrire](mailto:test@example.fr)').includes('href="mailto:test@example.fr"'));
+check('inline internal image', renderInline('![Photo](img:img_1)').includes('data-image-id="img_1"') && renderInline('![Photo](img:img_1)').includes('alt="Photo"'));
+check('inline external image', renderInline('![Photo](https://example.fr/a.png)').includes('src="https://example.fr/a.png"'));
+
+// --- Images et tableaux -------------------------------------------
+check('image markdown format', formatImageMarkdown('Mon été', 'img:img_1', 'lg', 'left') === '![Mon été](img:img_1){size=lg align=left}');
+const imgParsed = parseImageMarkdown('![Paysage](img:img_42){size=sm align=right}');
+check('image markdown parse', imgParsed && imgParsed.alt === 'Paysage' && imgParsed.src === 'img:img_42' && imgParsed.size === 'sm' && imgParsed.align === 'right');
+const imgBlocks = parseMarkdown('![Paysage](img:img_42){size=sm align=right}');
+check('parse image block', imgBlocks.length === 1 && imgBlocks[0].type === 'image' && imgBlocks[0].src === 'img:img_42');
+check('image roundtrip', blocksToMarkdown(imgBlocks) === '![Paysage](img:img_42){size=sm align=right}');
+const imgHtml = blocksToHtml(imgBlocks);
+check('image html', imgHtml.includes('data-type="image"') && imgHtml.includes('contenteditable="false"') && imgHtml.includes('data-img-action="size-sm"') && imgHtml.includes('data-image-id="img_42"'));
+check('image reading hides toolbar', !blocksToHtml(imgBlocks, { reading: true }).includes('image-toolbar'));
+const tableMd = '| Nom | Valeur |\n| :--- | ---: |\n| A | 1 |\n| B | 2 |';
+const parsedTable = parseTableMarkdown(tableMd);
+check('table parse', parsedTable && parsedTable.rows.length === 3 && parsedTable.rows[0][1] === 'Valeur' && parsedTable.rows[2][0] === 'B' && parsedTable.aligns[0] === 'left' && parsedTable.aligns[1] === 'right');
+check('table format', formatTableMarkdown([['Nom', 'Valeur'], ['A', '1']], ['left', 'right']) === '| Nom | Valeur |\n| --- | ---: |\n| A | 1 |');
+const tableBlocks = parseMarkdown('# T\n\n' + tableMd + '\n\nAprès');
+check('parse table block', tableBlocks.length === 3 && tableBlocks[1].type === 'table');
+check('table roundtrip', blocksToMarkdown(tableBlocks) === '# T\n\n' + tableMd + '\n\nAprès');
+const tableHtml = blocksToHtml([tableBlocks[1]]);
+check('table html', tableHtml.includes('data-type="table"') && tableHtml.includes('contenteditable="true"') && tableHtml.includes('data-table-action="add-row"') && tableHtml.includes('<td contenteditable="true" data-col="0">A</td>'));
+const tableReading = blocksToHtml([tableBlocks[1]], { reading: true });
+check('table html reading', !tableReading.includes('data-table-action') && !tableReading.includes('contenteditable'));
+check('table escaped pipe', parseTableMarkdown('| Col |\n| --- |\n| a \\| b |').rows[1][0] === 'a | b');
+check('stats strips table syntax', !normalizeMarkdownToText(tableMd).includes('|') && !normalizeMarkdownToText(tableMd).includes('---') && normalizeMarkdownToText(tableMd).includes('Valeur'));
 
 // --- Transformations a la frappe ----------------------------------
 check('prefix h1', JSON.stringify(detectPrefixTransform('# ')) === JSON.stringify({ type: 'h1', rest: '' }));
@@ -180,6 +209,14 @@ await storage.setPinned(id, true);
 check('pin true', (await storage.listDocs(false))[0].pinned === true);
 await storage.setSetting('ui_theme', 'dark');
 check('settings roundtrip', (await storage.getSetting('ui_theme', 'light')) === 'dark');
+const imgMeta = await storage.saveImage({ id: 'img_test_1', name: 'Photo.png', mime: 'image/png', size: 120, width: 10, height: 8, createdAt: 1234, data: 'data:image/png;base64,AAAA' });
+check('image save', imgMeta.id === 'img_test_1' && imgMeta.name === 'Photo.png');
+check('image list', (await storage.listImages()).some(i => i.id === 'img_test_1'));
+check('image get data', (await storage.getImage('img_test_1')).data.startsWith('data:image/png'));
+await storage.updateImageMeta('img_test_1', { name: 'Renommee.png' });
+check('image rename', (await storage.getImage('img_test_1')).name === 'Renommee.png');
+await storage.deleteImage('img_test_1');
+check('image delete', (await storage.listImages()).length === 0 && (await storage.getImage('img_test_1')) === null);
 await storage.deleteDoc(id);
 check('delete removes doc', (await storage.loadDoc(id)) === null);
 

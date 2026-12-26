@@ -4,6 +4,7 @@
 
 const LS_DOCS = 'scribemd8_docs_v1';
 const LS_SETTINGS = 'scribemd8_settings_v1';
+const LS_IMAGES = 'scribemd8_images_v1';
 
 function hasTauri() {
   try {
@@ -28,6 +29,35 @@ function readLocalDocs() {
 
 function writeLocalDocs(docs) {
   try { localStorage.setItem(LS_DOCS, JSON.stringify(docs)); } catch (e) { /* plein */ }
+}
+
+function readLocalImages() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(LS_IMAGES) || '{}');
+    return raw && typeof raw === 'object' ? raw : {};
+  } catch (e) {
+    return {};
+  }
+}
+
+function writeLocalImages(images) {
+  try {
+    localStorage.setItem(LS_IMAGES, JSON.stringify(images));
+  } catch (e) {
+    throw new Error('Espace de stockage local insuffisant pour enregistrer cette image.');
+  }
+}
+
+function imageMetaOnly(image) {
+  return {
+    id: image.id,
+    name: image.name || 'image',
+    mime: image.mime || '',
+    size: image.size || 0,
+    width: image.width || 0,
+    height: image.height || 0,
+    createdAt: image.createdAt || 0
+  };
 }
 
 function previewOf(markdown) {
@@ -196,6 +226,85 @@ export const storage = {
       raw[key] = String(value);
       localStorage.setItem(LS_SETTINGS, JSON.stringify(raw));
     } catch (e) { /* stockage indisponible */ }
+  },
+
+  async listImages() {
+    if (hasTauri()) {
+      const raw = await this.getSetting('images_index_v1', '[]');
+      try {
+        const list = JSON.parse(raw);
+        return Array.isArray(list) ? list.map(imageMetaOnly).sort(function (a, b) { return (b.createdAt || 0) - (a.createdAt || 0); }) : [];
+      } catch (e) {
+        return [];
+      }
+    }
+    return Object.values(readLocalImages())
+      .map(imageMetaOnly)
+      .sort(function (a, b) { return (b.createdAt || 0) - (a.createdAt || 0); });
+  },
+
+  async getImage(id) {
+    if (!id) return null;
+    if (hasTauri()) {
+      const list = await this.listImages();
+      const meta = list.find(function (item) { return item.id === id; });
+      if (!meta) return null;
+      const data = await this.getSetting('image_data_' + id, '');
+      return Object.assign({}, meta, { data: data || '' });
+    }
+    const image = readLocalImages()[id];
+    return image ? Object.assign({}, image) : null;
+  },
+
+  async saveImage(image) {
+    if (!image || !image.id) throw new Error('Image invalide.');
+    const record = Object.assign({}, image, { data: image.data || '' });
+    if (hasTauri()) {
+      await this.setSetting('image_data_' + record.id, record.data);
+      const list = await this.listImages();
+      const meta = imageMetaOnly(record);
+      const index = list.findIndex(function (item) { return item.id === meta.id; });
+      if (index >= 0) list[index] = meta;
+      else list.push(meta);
+      await this.setSetting('images_index_v1', JSON.stringify(list));
+      return meta;
+    }
+    const map = readLocalImages();
+    map[record.id] = record;
+    writeLocalImages(map);
+    return imageMetaOnly(record);
+  },
+
+  async updateImageMeta(id, patch) {
+    if (!id || !patch) return null;
+    const allowed = ['name', 'mime', 'size', 'width', 'height', 'createdAt'];
+    if (hasTauri()) {
+      const list = await this.listImages();
+      const item = list.find(function (entry) { return entry.id === id; });
+      if (!item) return null;
+      allowed.forEach(function (key) { if (Object.prototype.hasOwnProperty.call(patch, key)) item[key] = patch[key]; });
+      await this.setSetting('images_index_v1', JSON.stringify(list));
+      return imageMetaOnly(item);
+    }
+    const map = readLocalImages();
+    if (!map[id]) return null;
+    allowed.forEach(function (key) { if (Object.prototype.hasOwnProperty.call(patch, key)) map[id][key] = patch[key]; });
+    writeLocalImages(map);
+    return imageMetaOnly(map[id]);
+  },
+
+  async deleteImage(id) {
+    if (!id) return;
+    if (hasTauri()) {
+      const list = await this.listImages();
+      const next = list.filter(function (item) { return item.id !== id; });
+      await this.setSetting('images_index_v1', JSON.stringify(next));
+      await this.setSetting('image_data_' + id, '');
+      return;
+    }
+    const map = readLocalImages();
+    delete map[id];
+    writeLocalImages(map);
   }
 };
 

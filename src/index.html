@@ -410,7 +410,7 @@
 
       <div class="mm-acc">
         <div class="mm-acc-head" data-acc="edit">Édition
-          <span class="mm-acc-count">6</span>
+          <span class="mm-acc-count">10</span>
           <svg class="acc-chev" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 4.5 13 10l-5 5.5"/></svg>
         </div>
         <div class="mm-acc-panel hidden" data-acc-panel="edit">
@@ -420,6 +420,10 @@
           <button class="mm-item app-menu-item" data-cmd="stats" type="button">Statistiques</button>
           <button class="mm-item app-menu-item" data-cmd="relecteur" type="button">Relecteur <span class="key">Ctrl R</span></button>
           <button class="mm-item app-menu-item" data-cmd="dictionary" type="button">Dictionnaire <span class="key">définitions, étymologie…</span></button>
+          <button class="mm-item app-menu-item" data-cmd="insert-link" type="button">Insérer un lien… <span class="key">document ou web</span></button>
+          <button class="mm-item app-menu-item" data-cmd="insert-image" type="button">Insérer une image…</button>
+          <button class="mm-item app-menu-item" data-cmd="insert-table" type="button">Insérer un tableau…</button>
+          <button class="mm-item app-menu-item" data-cmd="image-library" type="button">Images — bibliothèque locale</button>
         </div>
       </div>
 
@@ -515,6 +519,7 @@
     <!-- Entrées fichiers cachées -->
     <input type="file" id="import-md-input" accept=".md,.markdown,.txt,text/markdown,text/plain" class="hidden">
     <input type="file" id="import-data-input" accept=".json,application/json" class="hidden">
+    <input type="file" id="image-file-input" accept="image/*" multiple class="hidden">
   </div>
 
   <script type="module" src="js/app.js"></script>

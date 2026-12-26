@@ -75,11 +75,26 @@ La version 7 reste intacte dans `MD7/` ; la maquette validée est dans `maquette
   **étymologie** (Littré, 12 000 mots courants, `src/js/lexique.js`), **synonymes** (thésaurus
   local), **famille / dérivés** et **mots proches / paronymes** cliquables ; recherche insensible
   aux accents et suggestions de mots proches si le mot est absent du lexique.
+- **Liens** (menu Édition → Insérer un lien…, palette, `/lien` ou clic droit sur une sélection →
+  Lien) : vers une **adresse externe** (https, e-mail ; normalisation automatique) ou vers un
+  **document de la bibliothèque** (`[titre](doc:<id>)`). Clic pour ouvrir (document cible ou
+  nouvel onglet), clic droit sur un lien pour l'ouvrir ou le modifier.
+- **Images locales** : import par le disque (menu Édition → Insérer une image…, `/image`),
+  glisser-déposer dans l'éditeur ou collage ; redimensionnement automatique (max 1 600 px),
+  stockage local (`img:<id>`, plus de données binaires dans le Markdown). Chaque image a une
+  barre de gestion : taille S/M/L, alignement gauche/centre/droite, légende, remplacer, supprimer.
+  La fenêtre **Images — bibliothèque locale** liste les images importées (insérer, renommer,
+  supprimer avec avertissement si utilisée) et permet d'en importer d'autres.
+- **Tableaux Markdown** (menu Édition → Insérer un tableau…, `/tableau`) : syntaxe GFM
+  `| … |` rendue en tableau éditable dans la page ; barre de gestion pour ajouter/retirer une
+  ligne ou une colonne et supprimer le tableau ; `Tab` et `Entrée` déplacent le curseur entre
+  les cellules (une ligne est créée après la dernière).
 - **Mode lecture** plein écran (`Ctrl+L`, `Échap` pour quitter), sans lettrine : bouton `Aa`
   pour régler en direct **typographie**, **taille** et **interligne**, et bouton **Pages**
   optionnel (une page à la fois, Précédent/Suivant, flèches ← →, numéro de page).
 - **Stockage local** : SQLite via Rust (`scribemd8.sqlite` dans le dossier de données de
-  l'application) en mode Tauri ; repli `localStorage` dans le navigateur (aperçu).
+  l'application) en mode Tauri ; repli `localStorage` dans le navigateur (aperçu). Les images
+  importées font partie de l'export/restauration complet des données (JSON).
 
 ## Lancer l'aperçu navigateur
 
