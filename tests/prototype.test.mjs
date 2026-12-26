@@ -5,7 +5,7 @@ import {
   blocksToMarkdown, blocksToHtml, tocFromBlocks, countWords
 } from '../src/js/markdown.js';
 import { computeStatistics, normalizeMarkdownToText, tokenizeWords, splitSentences } from '../src/js/stats.js';
-import { predictCompletions, predictNextWords, currentWordContext, applyCase, isAgreeingCandidate } from '../src/js/prediction.js';
+import { predictCompletions, predictNextWords, currentWordContext, applyCase, isAgreeingCandidate, setDictionary, isDictionaryLoaded, getDictionarySize } from '../src/js/prediction.js';
 
 let failures = 0;
 let total = 0;
@@ -109,19 +109,23 @@ check('stats empty', emptyStats.totalWords === 0 && emptyStats.totalSentences ==
 check('prediction context completion', currentWordContext('bonjour att').kind === 'completion' && currentWordContext('bonjour att').prefix === 'att');
 check('prediction context next', currentWordContext('bonjour ').kind === 'next' && currentWordContext('bonjour ').previous === 'bonjour');
 check('prediction context none', currentWordContext('').kind === 'none');
-check('prediction min prefix', predictCompletions('a', '', [], 3).length === 0);
-const comp = predictCompletions('att', '', [], 3);
-check('prediction common attention', comp.length > 0 && comp.length <= 3 && comp[0].toLowerCase() === 'attention');
-check('prediction doc priority', predictCompletions('att', 'attention attention attention', [], 3)[0].toLowerCase() === 'attention');
-check('prediction learned', predictCompletions('aty', '', ['atypique'], 3)[0] === 'atypique');
-check('prediction case', predictCompletions('Att', '', [], 1)[0].startsWith('Att') && applyCase('ATT', 'attention') === 'ATTENTION');
-check('prediction next bigram', predictNextWords('bonjour', 'bonjour monde bonjour monde bonjour ami', 3)[0] === 'monde');
-check('prediction next fallback', predictNextWords('le', '', 3).includes('monde'));
-check('prediction next empty', predictNextWords('', 'monde', 3).length === 0);
+check('prediction empty without dictionary', !isDictionaryLoaded() && predictCompletions('att', 3).length === 0);
+const dictMod = await import('../src/js/dictionary.js');
+const dictWords = dictMod.DICTIONARY_TEXT.split('\n');
+setDictionary(dictWords);
+check('dictionary loaded', isDictionaryLoaded() && getDictionarySize() > 300000);
+check('dictionary words present', dictWords.includes('attention') && dictWords.includes('écrire') && dictWords.includes('écrivent') && dictWords.includes('manges'));
+check('prediction min prefix', predictCompletions('a', 3).length === 0);
+const comp = predictCompletions('att', 3);
+check('prediction dictionary attention', comp.length > 0 && comp.length <= 3 && comp[0].toLowerCase() === 'attention');
+check('prediction dictionary word', predictCompletions('écr', 3).some(w => w.toLowerCase() === 'écrire' || w.toLowerCase() === 'écriture'));
+check('prediction case', predictCompletions('Att', 1)[0].startsWith('Att') && applyCase('ATT', 'attention') === 'ATTENTION');
+check('prediction no learned words', predictCompletions('zzzz', 3).length === 0);
+check('prediction next fallback', predictNextWords('le', 3).includes('monde'));
+check('prediction next empty', predictNextWords('', 3).length === 0);
 check('prediction agreement', isAgreeingCandidate('une', 'page') === true && isAgreeingCandidate('une', 'monde') === false && isAgreeingCandidate('le', 'monde') === true && isAgreeingCandidate('le', 'page') === false);
-check('prediction next respects gender', !predictNextWords('une', 'une monde une monde', 3).includes('monde') && predictNextWords('une', 'une monde une monde', 3).length > 0);
-check('prediction next rejects wrong doc bigram', predictNextWords('les', 'les page les page', 3).every(w => w !== 'page'));
-check('prediction next keeps right doc bigram', predictNextWords('les', 'les pages les pages', 3)[0] === 'pages');
+check('prediction next respects gender', !predictNextWords('une', 3).includes('monde') && predictNextWords('une', 3).includes('page'));
+check('prediction next plural', predictNextWords('les', 3).length > 0 && predictNextWords('les', 3).every(w => ['mots', 'phrases', 'pages', 'outils', 'livres', 'gens'].includes(w.toLowerCase())));
 
 // --- Storage fallback (localStorage) ------------------------------
 const mem = {};

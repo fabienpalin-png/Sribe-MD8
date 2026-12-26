@@ -7,7 +7,7 @@ import {
 } from './markdown.js';
 import { storage, newId } from './storage.js';
 import { computeStatistics, formatDecimal, escapeRegExp } from './stats.js';
-import { predictCompletions, predictNextWords, currentWordContext } from './prediction.js';
+import { predictCompletions, predictNextWords, currentWordContext, setDictionary, isDictionaryLoaded } from './prediction.js';
 
 const $ = function (id) { return document.getElementById(id); };
 
@@ -25,8 +25,7 @@ const state = {
     width: 41,
     theme: 'light',
     panels: true,
-    prediction: true,
-    learnedWords: []
+    prediction: true
   },
   panelSide: true,
   panelToc: true,
@@ -116,10 +115,6 @@ async function loadSettings() {
   s.theme = await storage.getSetting('ui_theme', 'light');
   s.panels = (await storage.getSetting('ui_panels', 'true')) !== 'false';
   s.prediction = (await storage.getSetting('ui_prediction', 'true')) !== 'false';
-  try {
-    const learned = JSON.parse(await storage.getSetting('ui_learned_words', '[]'));
-    s.learnedWords = Array.isArray(learned) ? learned.filter(function (w) { return typeof w === 'string'; }).slice(0, 400) : [];
-  } catch (e) { s.learnedWords = []; }
   state.excludeStopwords = (await storage.getSetting('ui_stats_stopwords', 'true')) !== 'false';
   state.panelSide = s.panels;
   state.panelToc = s.panels;
@@ -1073,12 +1068,19 @@ function applyAllProofFixes() {
 // Prédiction de mots pendant la frappe (complétion + mot suivant)
 // ------------------------------------------------------------
 
-function editorPlainText() {
-  const surface = $('editor-surface');
-  if (!surface) return '';
-  return Array.from(surface.children)
-    .map(function (block) { return (block.textContent || '').replace(/\u200b/g, ' '); })
-    .join('\n');
+let dictionaryPromise = null;
+
+function ensureDictionary() {
+  if (isDictionaryLoaded()) return Promise.resolve();
+  if (!dictionaryPromise) {
+    dictionaryPromise = import('./dictionary.js').then(function (mod) {
+      const words = String(mod.DICTIONARY_TEXT || '').split('\n');
+      setDictionary(words);
+    }).catch(function () {
+      dictionaryPromise = null;
+    });
+  }
+  return dictionaryPromise;
 }
 
 function renderPredictionBar() {
@@ -1159,27 +1161,22 @@ function updatePredictionBar() {
   const before = range.toString();
   const ctx = currentWordContext(before);
   if (ctx.kind === 'none') { hidePredictionBar(); return; }
-  const docText = editorPlainText();
+  if (!isDictionaryLoaded()) {
+    hidePredictionBar();
+    ensureDictionary().then(function () {
+      if (state.settings.prediction && state.view === 'editor' && !state.sourceMode) updatePredictionBar();
+    });
+    return;
+  }
   const items = ctx.kind === 'completion'
-    ? predictCompletions(ctx.prefix, docText, state.settings.learnedWords, 3)
-    : predictNextWords(ctx.previous, docText, 3);
+    ? predictCompletions(ctx.prefix, 3)
+    : predictNextWords(ctx.previous, 3);
   if (!items.length) { hidePredictionBar(); return; }
   state.prediction.items = items;
   state.prediction.context = ctx;
   state.prediction.index = 0;
   renderPredictionBar();
   positionPredictionBar(range);
-}
-
-function learnPredictionWord(word) {
-  const lower = String(word || '').trim().toLocaleLowerCase('fr-FR');
-  if (lower.length < 2) return;
-  const list = state.settings.learnedWords;
-  if (!list.includes(lower)) {
-    list.push(lower);
-    if (list.length > 400) list.shift();
-    storage.setSetting('ui_learned_words', JSON.stringify(list));
-  }
 }
 
 function acceptPrediction(index) {
@@ -1210,7 +1207,6 @@ function acceptPrediction(index) {
       range.collapse(false);
     }
   }
-  learnPredictionWord(chosen);
   setTimeout(function () { state.prediction.suppress = false; }, 0);
 }
 
@@ -1218,7 +1214,9 @@ async function togglePrediction() {
   await saveSetting('prediction', !state.settings.prediction);
   applySettings();
   if (!state.settings.prediction) hidePredictionBar();
-  else updatePredictionBar();
+  else {
+    ensureDictionary().then(function () { updatePredictionBar(); });
+  }
 }
 
 function currentScrollPercent() {
@@ -2894,6 +2892,7 @@ async function init() {
   await loadSettings();
   applySettings();
   bindEvents();
+  if (state.settings.prediction) ensureDictionary();
   const chipTitle = $('storage-chip-title');
   const chipText = $('storage-chip-text');
   const hint = $('storage-mode-hint');

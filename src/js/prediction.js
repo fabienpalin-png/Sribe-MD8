@@ -133,81 +133,80 @@ export function applyCase(prefix, word) {
   return w;
 }
 
-export function predictCompletions(prefix, docText, learnedWords, limit) {
-  const max = limit || 3;
-  const rawPrefix = String(prefix || '');
-  if (rawPrefix.length < 2) return [];
-  const lowerPrefix = rawPrefix.toLocaleLowerCase('fr-FR');
-  const vocab = new Map();
+let DICTIONARY = [];
+let DICTIONARY_SET = new Set();
+let COMMON_RANKED = [];
 
-  COMMON_WORDS.forEach(function (word, index) {
+export function setDictionary(words) {
+  const list = Array.from(new Set((Array.isArray(words) ? words : []).map(function (w) {
+    return String(w || '').trim().toLocaleLowerCase('fr-FR');
+  }).filter(Boolean))).sort();
+  DICTIONARY = list;
+  DICTIONARY_SET = new Set(list);
+  const seen = new Set();
+  COMMON_RANKED = [];
+  COMMON_WORDS.forEach(function (word) {
     const lower = word.toLocaleLowerCase('fr-FR');
-    const score = COMMON_WORDS.length - index;
-    const entry = vocab.get(lower);
-    if (!entry || score > entry.score) vocab.set(lower, { word: lower, score: score });
+    if (seen.has(lower) || !DICTIONARY_SET.has(lower)) return;
+    seen.add(lower);
+    COMMON_RANKED.push(lower);
   });
-
-  const docWords = extractWords(docText);
-  const docCounts = new Map();
-  docWords.forEach(function (raw) {
-    const lower = raw.toLocaleLowerCase('fr-FR');
-    if (lower.length < 2) return;
-    docCounts.set(lower, (docCounts.get(lower) || 0) + 1);
-  });
-  docCounts.forEach(function (count, lower) {
-    const entry = vocab.get(lower) || { word: lower, score: 0 };
-    entry.score += count * 120;
-    vocab.set(lower, entry);
-  });
-
-  (Array.isArray(learnedWords) ? learnedWords : []).forEach(function (raw) {
-    const lower = String(raw || '').toLocaleLowerCase('fr-FR');
-    if (lower.length < 2) return;
-    const entry = vocab.get(lower) || { word: lower, score: 0 };
-    entry.score += 60;
-    vocab.set(lower, entry);
-  });
-
-  const results = [];
-  vocab.forEach(function (entry, lower) {
-    if (lower === lowerPrefix) return;
-    if (lower.indexOf(lowerPrefix) !== 0) return;
-    results.push({ lower: lower, word: entry.word, score: entry.score });
-  });
-  results.sort(function (a, b) {
-    if (b.score !== a.score) return b.score - a.score;
-    if (a.lower.length !== b.lower.length) return a.lower.length - b.lower.length;
-    return a.lower.localeCompare(b.lower, 'fr');
-  });
-  return results.slice(0, max).map(function (entry) { return applyCase(rawPrefix, entry.lower); });
 }
 
-export function predictNextWords(previousWord, docText, limit) {
+export function isDictionaryLoaded() {
+  return DICTIONARY.length > 0;
+}
+
+export function getDictionarySize() {
+  return DICTIONARY.length;
+}
+
+export function predictCompletions(prefix, limit) {
+  const max = limit || 3;
+  const rawPrefix = String(prefix || '');
+  if (rawPrefix.length < 2 || !DICTIONARY.length) return [];
+  const lowerPrefix = rawPrefix.toLocaleLowerCase('fr-FR');
+  const results = [];
+  const seen = new Set();
+
+  // 1) Mots fréquents du dictionnaire, par priorité de fréquence.
+  for (let i = 0; i < COMMON_RANKED.length && results.length < max; i++) {
+    const word = COMMON_RANKED[i];
+    if (word !== lowerPrefix && word.indexOf(lowerPrefix) === 0) {
+      results.push(word);
+      seen.add(word);
+    }
+  }
+
+  // 2) Reste du dictionnaire par recherche dichotomique sur la liste triée.
+  if (results.length < max) {
+    let lo = 0;
+    let hi = DICTIONARY.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (DICTIONARY[mid] < lowerPrefix) lo = mid + 1;
+      else hi = mid;
+    }
+    for (let i = lo; i < DICTIONARY.length && results.length < max; i++) {
+      const word = DICTIONARY[i];
+      if (word.indexOf(lowerPrefix) !== 0) break;
+      if (word === lowerPrefix || seen.has(word)) continue;
+      results.push(word);
+      seen.add(word);
+    }
+  }
+  return results.map(function (word) { return applyCase(rawPrefix, word); });
+}
+
+export function predictNextWords(previousWord, limit) {
   const max = limit || 3;
   const prevRaw = String(previousWord || '').trim();
-  if (!prevRaw) return [];
+  if (!prevRaw || !DICTIONARY.length) return [];
   const prev = prevRaw.toLocaleLowerCase('fr-FR');
-  const counts = new Map();
-  const words = extractWords(docText);
-
-  // Bigrammes appris dans le document.
-  for (let i = 0; i < words.length - 1; i++) {
-    if (words[i].toLocaleLowerCase('fr-FR') !== prev) continue;
-    const nextLower = words[i + 1].toLocaleLowerCase('fr-FR');
-    counts.set(nextLower, (counts.get(nextLower) || 0) + 1);
-  }
-
-  const out = [];
-  if (counts.size) {
-    Array.from(counts.entries())
-      .filter(function (entry) { return isAgreeingCandidate(prev, entry[0]); })
-      .sort(function (a, b) { return b[1] - a[1] || a[0].localeCompare(b[0], 'fr'); })
-      .slice(0, max)
-      .forEach(function (entry) { out.push(applyCase(prevRaw, entry[0])); });
-    if (out.length) return out;
-  }
-
-  const fallback = (COMMON_NEXT[prev] || []).filter(function (w) { return isAgreeingCandidate(prev, w); });
+  const fallback = (COMMON_NEXT[prev] || []).filter(function (w) {
+    const lower = String(w).toLocaleLowerCase('fr-FR');
+    return DICTIONARY_SET.has(lower) && isAgreeingCandidate(prev, lower);
+  });
   return fallback.slice(0, max).map(function (w) { return applyCase(prevRaw, w); });
 }
 
