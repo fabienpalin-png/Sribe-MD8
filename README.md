@@ -59,6 +59,9 @@ La version 7 reste intacte dans `MD7/` ; la maquette validée est dans `maquette
   **Synonymes** : le clic droit sur un mot (normal ou surligné) propose jusqu'à 12 synonymes
   hors ligne (thésaurus `mythes-fr`, `src/js/synonyms.js`, ~36 000 entrées) ; un clic remplace
   le mot dans le document.
+  **Commentaires** : sélectionner un passage → clic droit → « Commenter la sélection » ;
+  onglet Commentaires du relecteur (surlignage ambre du passage, voir le passage, résoudre /
+  rouvrir, supprimer), stockés localement par document.
   **Dictionnaire du document** : bouton « Ajouter au dictionnaire » sur un mot inconnu ou
   bouton « Dictionnaire du document (N) » pour ajouter/retirer des mots propre au document
   (stockés localement par document) ; ces mots ne sont plus signalés et servent aussi à la
