@@ -36,10 +36,11 @@ La version 7 reste intacte dans `MD7/` ; la maquette validée est dans `maquette
   ou menu Écriture) : complétion du mot en cours à partir d'un **dictionnaire français hors
   ligne** (`src/js/dictionary.js`, ~346 000 mots — aucun mot appris ni déduit du document) et
   proposition du mot suivant ; les propositions après un déterminant respectent l'accord en
-  genre et en nombre (`le/la/les/un/une/des/mon/ma…`). `Tab` complète le mot proposé ;
-  `Espace` valide le mot en cours s'il est incomplet ou inconnu (ex. `bonjou` → `bonjour `)
-  et reste un espace normal si le mot tapé est déjà valide ; pour un mot suivant, `Tab` ou
-  clic insère le mot avec l'espace, `↑`/`↓` choisit, `Échap` masque.
+  genre et en nombre (`le/la/les/un/une/des/mon/ma…`). **Espace valide la proposition
+  sélectionnée** (ex. `bonjou` + Espace → `bonjour `) et `↑`/`↓` permet de choisir parmi
+  les propositions avant de valider ; **`Tab` ignore la proposition** sans modifier le texte
+  tapé ; le clic accepte aussi, `Échap` masque. Aucune complétion n'est proposée pour un mot
+  déjà complet du dictionnaire (l'espace reste alors un espace normal).
 - **Relecteur local Grammalecte** (hors ligne, moteur embarqué dans `src/grammar/`) : bouton ✓
   dans l'en-tête, `Ctrl+R`, menu Édition ou onglet « Relecteur » du panneau de droite. Fautes
   surlignées par couleur (orthographe en rouge, grammaire en ambre, répétitions en bleu) avec

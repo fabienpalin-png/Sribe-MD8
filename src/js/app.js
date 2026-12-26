@@ -1302,7 +1302,7 @@ function renderPredictionBar() {
     state.prediction.items.map(function (word, index) {
       return '<button type="button" class="prediction-item' + (index === state.prediction.index ? ' is-selected' : '') + '" data-prediction-index="' + index + '" role="option" aria-selected="' + (index === state.prediction.index ? 'true' : 'false') + '">' + escapeHtml(word) + '</button>';
     }).join('') +
-    '<span class="prediction-key">Tab / Espace</span>';
+    '<span class="prediction-key">Espace valider · Tab ignorer</span>';
   bar.classList.remove('hidden');
 }
 
@@ -1373,6 +1373,11 @@ function updatePredictionBar() {
     ensureDictionary().then(function () {
       if (state.settings.prediction && state.view === 'editor' && !state.sourceMode) updatePredictionBar();
     });
+    return;
+  }
+  if (ctx.kind === 'completion' && isDictionaryWord(ctx.prefix)) {
+    // Mot deja complet : pas de proposition de completion, l'espace reste normal.
+    hidePredictionBar();
     return;
   }
   const items = ctx.kind === 'completion'
@@ -1620,21 +1625,16 @@ function handleEditorKeydown(event) {
   }
   if (state.prediction.items.length && !state.slashOpen) {
     if (event.key === 'Tab') {
+      // Tab ignore la proposition : le texte tape reste tel quel.
       event.preventDefault();
-      acceptPrediction(state.prediction.index, false);
+      hidePredictionBar();
       return;
     }
     if (event.key === ' ' && !event.shiftKey && !event.ctrlKey && !event.metaKey && !event.altKey) {
-      const ctx = state.prediction.context;
-      // Espace valide le mot incomplet ou inconnu (autocorrection) ; si le mot
-      // tape est deja un mot valide du dictionnaire, l'espace reste un espace normal.
-      if (ctx && ctx.kind === 'completion' && !isDictionaryWord(ctx.prefix)) {
-        event.preventDefault();
-        acceptPrediction(state.prediction.index, true);
-        return;
-      }
-      hidePredictionBar();
-      // laisser l'espace normal s'inserer
+      // Espace valide la proposition selectionnee (fleches pour choisir).
+      event.preventDefault();
+      acceptPrediction(state.prediction.index, true);
+      return;
     }
     if (event.key === 'ArrowDown') {
       event.preventDefault();
@@ -2779,6 +2779,7 @@ function showHelp() {
     '<div class="modal-help">' +
     '<p><strong>Markdown vivant :</strong> tapez <code># </code>, <code>## </code>, <code>&gt; </code>, <code>- </code> puis espace pour transformer le bloc ; <code>---</code> puis Entrée pour un séparateur ; <code>**gras**</code>, <code>*italique*</code>, <code>`code`</code> se forment pendant la frappe.</p>' +
     '<p><strong>Menu slash :</strong> tapez <code>/</code> dans le texte pour ouvrir la liste des commandes au niveau du curseur (Titre 1/2/3/4, Citation, Liste à puces, Liste numérotée, Séparateur, actions). Continuez à taper pour filtrer, <kbd>↑</kbd><kbd>↓</kbd> pour choisir, <kbd>Entrée</kbd> pour valider, <kbd>Échap</kbd> pour fermer.</p>' +
+    '<p><strong>Prédiction de mots :</strong> <kbd>Espace</kbd> valide la proposition sélectionnée, <kbd>↑</kbd>/<kbd>↓</kbd> change de proposition, <kbd>Tab</kbd> ignore la proposition sans modifier le texte, <kbd>Échap</kbd> masque la barre.</p>' +
     '<p><strong>Code Markdown brut :</strong> bouton <code>MD</code> en haut à droite ou <kbd>Ctrl</kbd>+<kbd>Maj</kbd>+<kbd>M</kbd> pour afficher/éditer le Markdown source, puis revenir à l’aperçu (le document reste affiché en encre neutre, sans couleur).</p>' +
     '<p><strong>Relecteur :</strong> bouton ✓ en haut à droite, <kbd>Ctrl</kbd>+<kbd>R</kbd> ou onglet « Relecteur » du panneau de droite. Correcteur local Grammalecte hors ligne : fautes surlignées par couleur (orthographe rouge, grammaire ambre, répétitions bleu), suggestions cliquables, remplacer / ignorer / tout corriger. <strong>Clic droit sur un mot surligné</strong> : propositions à valider directement sur le mot.</p>' +
     '<p><strong>Raccourcis :</strong><br>' +
