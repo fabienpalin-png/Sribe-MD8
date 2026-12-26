@@ -4845,3 +4845,89 @@ html.dark .stats-card { background: rgba(255, 255, 255, .025); }
   .editor-head-stats { font-size: 9px; gap: 4px; }
   .editor-head-stats span:nth-of-type(n+4) { display: none; }
 }
+
+/* ============================================================
+   Tiroir latéral « Écriture et apparence » (aperçu en direct)
+   ============================================================ */
+
+.settings-drawer {
+  position: absolute;
+  top: 58px;
+  right: 0;
+  bottom: 0;
+  width: 344px;
+  z-index: 160;
+  display: flex;
+  flex-direction: column;
+  background: var(--paper);
+  border-left: 1px solid var(--line);
+  box-shadow: -20px 0 42px -26px rgba(35, 27, 17, .5);
+}
+.settings-drawer-head {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 15px 15px 12px 17px;
+  border-bottom: 1px solid var(--line-soft);
+  background: linear-gradient(180deg, rgba(255, 252, 246, .5), rgba(240, 233, 221, .35));
+}
+html.dark .settings-drawer-head { background: var(--paper-soft); }
+.settings-drawer-head .eyebrow { margin: 0 0 4px; font-size: 9px; }
+.settings-drawer-head h2 {
+  margin: 0 0 2px;
+  font-family: var(--serif);
+  font-size: 19px;
+  font-weight: 600;
+  letter-spacing: -.01em;
+}
+.settings-drawer-head p { margin: 0; font-size: 10.5px; color: var(--muted); }
+.settings-close {
+  width: 28px;
+  height: 28px;
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: rgba(255, 252, 246, .65);
+  color: var(--muted);
+  cursor: pointer;
+}
+.settings-close:hover { background: #fffdf8; color: var(--ink); }
+.settings-close svg { width: 14px; height: 14px; }
+.settings-drawer-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 14px 14px 28px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line) transparent;
+}
+.settings-drawer-body .setting-card + .setting-card { margin-top: 0; }
+.settings-drawer .setting-row { padding: 9px 0; gap: 12px; }
+.settings-drawer .setting-row .label strong { font-size: 12px; }
+.settings-drawer .setting-row .label span { font-size: 10px; }
+.settings-drawer .app-range { min-width: 0; flex: 0 0 auto; }
+.settings-drawer .app-range input[type="range"] { width: 88px; }
+.settings-drawer .setting-card { padding: 13px 13px 11px; }
+.settings-drawer .setting-card h2 { font-size: 16px; margin-bottom: 3px; }
+
+.icon-btn.is-active { background: var(--paper-soft); color: var(--ink); }
+
+.editor-shell.settings-open .editor-layout { grid-template-columns: 218px minmax(0, 1fr) 344px; }
+.editor-shell.settings-open .editor-layout.no-side { grid-template-columns: minmax(0, 1fr) 344px; }
+.editor-shell.settings-open #doc-toc { display: none; }
+
+@media (max-width: 1100px) {
+  .settings-drawer { width: 312px; }
+  .editor-shell.settings-open .editor-layout { grid-template-columns: 190px minmax(0, 1fr) 312px; }
+}
+@media (max-width: 960px) {
+  .settings-drawer { width: min(344px, 94vw); }
+  .editor-shell.settings-open .editor-layout { grid-template-columns: minmax(0, 1fr); }
+}

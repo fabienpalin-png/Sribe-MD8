@@ -28,8 +28,10 @@ La version 7 reste intacte dans `MD7/` ; la maquette validée est dans `maquette
 - **Bibliothèque locale** : créer, ouvrir, rechercher, renommer, dupliquer, épingler, exporter
   `.md`, mettre à la corbeille, restaurer, supprimer définitivement ; import de fichier `.md`.
 - **Palette de commandes** `Ctrl+K`, bascule de documents `Ctrl+P`, menu en accordéons courts.
-- **Réglages** : sauvegarde auto, panneaux, police (dont OpenDyslexic), taille, interligne,
-  largeur, thème clair/sombre ; export/restauration de toutes les données (JSON).
+- **Réglages en tiroir latéral** (bouton en-tête ou `Ctrl+,`) : le panneau s'ouvre à droite
+  sans masquer le document ; sauvegarde auto, panneaux, police (dont OpenDyslexic), taille,
+  interligne, largeur, thème clair/sombre s'appliquent **en direct** pendant qu'on règle ;
+  export/restauration de toutes les données (JSON).
 - **Mode lecture** plein écran (`Ctrl+L`, `Échap` pour quitter).
 - **Stockage local** : SQLite via Rust (`scribemd8.sqlite` dans le dossier de données de
   l'application) en mode Tauri ; repli `localStorage` dans le navigateur (aperçu).

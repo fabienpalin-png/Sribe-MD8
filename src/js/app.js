@@ -1314,11 +1314,12 @@ function showLibrary(trash) {
 
 function showView(view) {
   closeSlashMenu();
+  closeSettingsDrawer();
+  if (view === 'settings') { openSettingsDrawer(); return; }
   state.view = view;
   const views = {
     editor: $('editor-shell'),
     library: $('library-view'),
-    settings: $('settings-view'),
     reading: $('reading-view')
   };
   Object.keys(views).forEach(function (key) {
@@ -1327,11 +1328,40 @@ function showView(view) {
   });
   closeMenu();
   if (view === 'library') renderLibrary();
-  if (view === 'settings') applySettings();
   if (view === 'editor') {
     const scroller = $('editor-scroll');
     if (scroller) scroller.scrollTop = scroller.scrollTop;
   }
+}
+
+function openSettingsDrawer() {
+  closeMenu();
+  closeSlashMenu();
+  if (state.view !== 'editor') showView('editor');
+  const drawer = $('settings-drawer');
+  if (!drawer) return;
+  drawer.classList.remove('hidden');
+  const shell = $('editor-shell');
+  if (shell) shell.classList.add('settings-open');
+  const btn = $('settings-open-btn');
+  if (btn) btn.classList.add('is-active');
+  applySettings();
+}
+
+function closeSettingsDrawer() {
+  const drawer = $('settings-drawer');
+  if (drawer) drawer.classList.add('hidden');
+  const shell = $('editor-shell');
+  if (shell) shell.classList.remove('settings-open');
+  const btn = $('settings-open-btn');
+  if (btn) btn.classList.remove('is-active');
+}
+
+function toggleSettingsDrawer() {
+  const drawer = $('settings-drawer');
+  if (!drawer) return;
+  if (drawer.classList.contains('hidden')) openSettingsDrawer();
+  else closeSettingsDrawer();
 }
 
 // ------------------------------------------------------------
@@ -1647,7 +1677,7 @@ function runCommand(id) {
     case 'fullscreen': toggleFullscreen(); break;
     case 'toggle-panels': togglePanels(); break;
     case 'theme': toggleTheme(); break;
-    case 'settings': showView('settings'); break;
+    case 'settings': openSettingsDrawer(); break;
     case 'backup': showBackupSettings(); break;
     case 'help': showHelp(); break;
     case 'about': showAbout(); break;
@@ -1673,7 +1703,7 @@ function toggleFullscreen() {
 }
 
 function showBackupSettings() {
-  showView('settings');
+  openSettingsDrawer();
   setTimeout(function () {
     const card = $('storage-card');
     if (card) card.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -2072,7 +2102,7 @@ function bindEvents() {
 
   // Menu / palette
   $('menu-btn').addEventListener('click', function (event) { event.stopPropagation(); toggleMenu(); });
-  $('settings-open-btn').addEventListener('click', function () { closeMenu(); showView('settings'); });
+  $('settings-open-btn').addEventListener('click', function () { toggleSettingsDrawer(); });
   $('palette-open-btn').addEventListener('click', function () { openPalette('commands'); });
   bindMenuAccordions();
   document.addEventListener('click', function (event) {
@@ -2116,7 +2146,7 @@ function bindEvents() {
   $('library-new-doc-btn').addEventListener('click', newDocument);
   $('import-md-btn').addEventListener('click', function () { $('import-md-input').click(); });
   $('library-back-editor').addEventListener('click', function (event) { event.preventDefault(); showView('editor'); });
-  $('library-settings-link').addEventListener('click', function (event) { event.preventDefault(); showView('settings'); });
+  $('library-settings-link').addEventListener('click', function (event) { event.preventDefault(); openSettingsDrawer(); });
   $('library-help-link').addEventListener('click', function (event) { event.preventDefault(); showHelp(); });
 
   // Import / export fichiers
@@ -2134,7 +2164,7 @@ function bindEvents() {
   });
   $('export-md-settings-btn').addEventListener('click', exportMarkdown);
   $('open-reading-btn').addEventListener('click', function () { showView('editor'); openReading(); });
-  $('settings-back-btn').addEventListener('click', function (event) { event.preventDefault(); showView('editor'); });
+  $('settings-back-btn').addEventListener('click', function (event) { event.preventDefault(); closeSettingsDrawer(); });
 
   // Reglages
   $('set-autosave').addEventListener('change', function (event) { saveSetting('autosave', event.target.checked); });
@@ -2159,7 +2189,7 @@ function bindEvents() {
     const key = String(event.key || '').toLowerCase();
     const mod = event.ctrlKey || event.metaKey;
     if (mod && event.shiftKey && key === 'm') { event.preventDefault(); if (state.view !== 'editor') showView('editor'); setSourceMode(!state.sourceMode); return; }
-    if (mod && key === ',') { event.preventDefault(); if (state.view === 'settings') showView('editor'); else showView('settings'); return; }
+    if (mod && key === ',') { event.preventDefault(); toggleSettingsDrawer(); return; }
     if (mod && key === 'k') { event.preventDefault(); openPalette('commands'); return; }
     if (mod && key === 'p') { event.preventDefault(); openPalette('docs'); return; }
     if (mod && key === 's') { event.preventDefault(); state.dirty = true; saveCurrent(); return; }
@@ -2176,8 +2206,9 @@ function bindEvents() {
       if (!$('modal-overlay').classList.contains('hidden')) { hideModal(); return; }
       if (!$('palette-overlay').classList.contains('hidden')) { closePalette(); return; }
       if (!$('main-menu').classList.contains('hidden')) { closeMenu(); return; }
+      if (!$('settings-drawer').classList.contains('hidden')) { closeSettingsDrawer(); return; }
       if (state.view === 'reading') { exitReading(); return; }
-      if (state.view === 'settings' || state.view === 'library') { showView('editor'); return; }
+      if (state.view === 'library') { showView('editor'); return; }
     }
   });
 
