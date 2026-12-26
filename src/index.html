@@ -29,6 +29,12 @@
             <span class="dot"></span>
             <span class="label">Prêt</span>
           </span>
+          <button class="icon-btn" id="proofread-btn" type="button" aria-label="Relecteur — corriger l’orthographe et la grammaire" title="Relecteur — correcteur local (Ctrl+R)">
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M4 10.5 8 14.5 16 5.5"/>
+              <path d="M15.5 3.5v3M14 5h3" stroke-width="1.3"/>
+            </svg>
+          </button>
           <button class="icon-btn" id="settings-open-btn" type="button" aria-label="Affichage, police, taille — configuration" title="Affichage, police, taille — Réglages (Ctrl+,)">
             <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true">
               <path d="M4 6h12M4 10h12M4 14h12"/>
@@ -89,6 +95,7 @@
             <div class="side-tabs" id="right-panel-tabs" role="tablist" aria-label="Panneau de droite">
               <button type="button" class="side-tab is-active" data-right-tab="toc" role="tab" aria-selected="true">Sommaire</button>
               <button type="button" class="side-tab" data-right-tab="stats" role="tab" aria-selected="false">Statistiques</button>
+              <button type="button" class="side-tab" data-right-tab="proof" role="tab" aria-selected="false">Relecteur</button>
             </div>
             <button class="panel-fold" id="fold-toc-btn" type="button" aria-label="Replier le panneau" title="Replier">
               <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 4.5 13 10l-5 5.5"/></svg>
@@ -105,6 +112,10 @@
 
           <div class="right-panel-body hidden" id="stats-panel">
             <div id="stats-content"></div>
+          </div>
+
+          <div class="right-panel-body hidden" id="proof-panel">
+            <div id="proof-content"></div>
           </div>
         </aside>
       </div>
@@ -344,7 +355,7 @@
           <button class="mm-item app-menu-item" data-cmd="redo" type="button">Rétablir <span class="key">Ctrl Y</span></button>
           <button class="mm-item app-menu-item" data-cmd="find-replace" type="button">Rechercher et remplacer… <span class="key">Ctrl H</span></button>
           <button class="mm-item app-menu-item" data-cmd="stats" type="button">Statistiques</button>
-          <button class="mm-item app-menu-item is-soon" data-cmd="relecteur" type="button">Relecteur <span class="key">à venir</span></button>
+          <button class="mm-item app-menu-item" data-cmd="relecteur" type="button">Relecteur <span class="key">Ctrl R</span></button>
         </div>
       </div>
 

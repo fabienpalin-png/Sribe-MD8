@@ -44,6 +44,18 @@ const state = {
   lastStats: null,
   currentHighlightTerm: '',
   statsTimer: null,
+  proofBusy: false,
+  proofAnalyzed: false,
+  proofStale: false,
+  proofMatches: [],
+  proofIgnored: new Set(),
+  proofMap: null,
+  proofText: '',
+  proofSource: 'dom',
+  proofError: '',
+  proofCurrentIndex: -1,
+  proofTimer: null,
+  proofGeneration: 0,
   storageMode: 'localStorage',
   readingReturn: 'editor'
 };
@@ -332,6 +344,7 @@ function setSourceMode(enabled) {
   const surface = $('editor-surface');
   const src = $('source-editor');
   clearRepeatHighlight(false);
+  invalidateProof();
   if (want) {
     closeSlashMenu();
     src.value = blocksToMarkdown(readBlocksFromDom());
@@ -379,6 +392,7 @@ function renderDoc(current) {
   $('editor-surface').classList.remove('hidden');
   $('doc-title').textContent = doc.title || 'Sans titre';
   document.title = (doc.title || 'Sans titre') + ' — ScribeMD 8';
+  resetProofState();
   renderBlocksIntoEditor(parseMarkdown(doc.markdown || ''));
   updateSubline();
   updateToc();
@@ -386,6 +400,7 @@ function renderDoc(current) {
   updateEditorProgress();
   updateSourceUi();
   if (state.rightPanelTab === 'stats') renderStatsPanel();
+  if (state.rightPanelTab === 'proof') renderProofPanel();
   setSaveLabel('Prêt', 'idle');
 }
 
@@ -424,7 +439,7 @@ function updateToc() {
 // ------------------------------------------------------------
 
 function setRightPanelTab(tab) {
-  state.rightPanelTab = tab === 'stats' ? 'stats' : 'toc';
+  state.rightPanelTab = tab === 'stats' ? 'stats' : (tab === 'proof' ? 'proof' : 'toc');
   const tabs = document.querySelectorAll('#right-panel-tabs .side-tab');
   tabs.forEach(function (btn) {
     const active = btn.getAttribute('data-right-tab') === state.rightPanelTab;
@@ -433,9 +448,26 @@ function setRightPanelTab(tab) {
   });
   const tocPanel = $('toc-panel');
   const statsPanel = $('stats-panel');
+  const proofPanel = $('proof-panel');
   if (tocPanel) tocPanel.classList.toggle('hidden', state.rightPanelTab !== 'toc');
   if (statsPanel) statsPanel.classList.toggle('hidden', state.rightPanelTab !== 'stats');
+  if (proofPanel) proofPanel.classList.toggle('hidden', state.rightPanelTab !== 'proof');
+  const shell = $('editor-shell');
+  if (shell) shell.classList.toggle('proof-open', state.rightPanelTab === 'proof');
+  const proofBtn = $('proofread-btn');
+  if (proofBtn) proofBtn.classList.toggle('is-active', state.rightPanelTab === 'proof');
   if (state.rightPanelTab === 'stats') renderStatsPanel();
+  if (state.rightPanelTab === 'proof') {
+    clearStatsHighlightOnly();
+    renderProofPanel();
+    applyProofHighlights();
+  } else {
+    clearProofHighlights();
+  }
+}
+
+function clearStatsHighlightOnly() {
+  if (state.currentHighlightTerm) clearRepeatHighlight(false);
 }
 
 function scheduleStatsUpdate() {
@@ -637,6 +669,391 @@ function highlightInDocument(term, wholeWord, kind) {
       scroller.scrollTop += rect.top - 180;
     }
   } catch (e) { /* position ignoree */ }
+}
+
+// ------------------------------------------------------------
+// Relecteur : correcteur local Grammalecte (hors ligne)
+// ------------------------------------------------------------
+
+function resetProofState() {
+  clearTimeout(state.proofTimer);
+  clearProofHighlights();
+  state.proofGeneration += 1;
+  state.proofBusy = false;
+  state.proofAnalyzed = false;
+  state.proofStale = false;
+  state.proofMatches = [];
+  state.proofIgnored = new Set();
+  state.proofMap = null;
+  state.proofText = '';
+  state.proofSource = 'dom';
+  state.proofError = '';
+  state.proofCurrentIndex = -1;
+}
+
+function collectProofTextDom() {
+  const surface = $('editor-surface');
+  const chars = [];
+  const map = [];
+  if (!surface) return { text: '', map: map };
+  Array.from(surface.children).forEach(function (block) {
+    if (block.getAttribute('data-type') === 'hr') return;
+    const walker = document.createTreeWalker(block, NodeFilter.SHOW_TEXT);
+    let node = walker.nextNode();
+    while (node) {
+      const parent = node.parentElement;
+      if (!parent || !parent.closest || !parent.closest('code, a')) {
+        const value = node.nodeValue || '';
+        for (let i = 0; i < value.length; i++) {
+          if (value[i] === '\u200b') continue;
+          chars.push(value[i]);
+          map.push({ node: node, offset: i });
+        }
+      }
+      node = walker.nextNode();
+    }
+    chars.push('\n');
+    map.push(null);
+  });
+  return { text: chars.join(''), map: map };
+}
+
+function rangeForMatch(match) {
+  const map = state.proofMap;
+  if (!map || !match) return null;
+  let start = null;
+  let end = null;
+  const from = Math.max(0, match.offset);
+  const to = Math.min(map.length, match.offset + match.length);
+  for (let i = from; i < to; i++) {
+    const info = map[i];
+    if (!info) continue;
+    if (!start) start = info;
+    end = info;
+  }
+  if (!start || !end) return null;
+  try {
+    const range = document.createRange();
+    range.setStart(start.node, start.offset);
+    range.setEnd(end.node, end.offset + 1);
+    return range;
+  } catch (e) {
+    return null;
+  }
+}
+
+function clearProofHighlights() {
+  if (window.CSS && CSS.highlights && typeof CSS.highlights.delete === 'function') {
+    try {
+      CSS.highlights.delete('md-proof');
+      CSS.highlights.delete('md-proof-current');
+    } catch (e) { /* ignore */ }
+  }
+}
+
+function applyProofHighlights() {
+  if (!window.CSS || !CSS.highlights || typeof Highlight === 'undefined') return;
+  clearProofHighlights();
+  if (state.rightPanelTab !== 'proof' || !state.proofAnalyzed || state.proofSource !== 'dom' || !state.proofMap) return;
+  const all = new Highlight();
+  const current = new Highlight();
+  let allCount = 0;
+  let currentCount = 0;
+  state.proofMatches.forEach(function (match, index) {
+    if (state.proofIgnored.has(index)) return;
+    const range = rangeForMatch(match);
+    if (!range) return;
+    all.add(range);
+    allCount += 1;
+    if (index === state.proofCurrentIndex) {
+      current.add(range);
+      currentCount += 1;
+    }
+  });
+  try {
+    if (allCount > 0) CSS.highlights.set('md-proof', all);
+    if (currentCount > 0) CSS.highlights.set('md-proof-current', current);
+  } catch (e) { /* ignore */ }
+}
+
+function proofVisibleMatches() {
+  return state.proofMatches
+    .map(function (match, index) { return { match: match, index: index }; })
+    .filter(function (entry) { return !state.proofIgnored.has(entry.index); });
+}
+
+function renderProofPanel() {
+  const host = $('proof-content');
+  if (!host) return;
+  if (state.proofBusy) {
+    host.innerHTML = '<div class="stats-card"><div class="proof-status">Analyse en cours…</div>' +
+      '<p class="stats-hint">Correcteur local Grammalecte — premier chargement environ 9 Mo, une seule fois, puis hors ligne.</p></div>';
+    return;
+  }
+  if (state.proofError) {
+    host.innerHTML = '<div class="stats-card"><h3>Relecteur</h3>' +
+      '<p class="stats-empty">' + escapeHtml(state.proofError) + '</p>' +
+      '<div class="card-actions"><button class="btn btn-ghost" data-proof-action="run" type="button">Réessayer</button></div></div>';
+    return;
+  }
+  if (!state.proofAnalyzed) {
+    host.innerHTML = '<div class="stats-card"><h3>Relecteur</h3>' +
+      '<p class="stats-hint">' + (state.proofStale ? 'Le document a été modifié.' : 'Correcteur orthographe et grammaire local (Grammalecte). Fonctionne hors ligne, rien n’est envoyé.') + '</p>' +
+      '<div class="card-actions"><button class="btn btn-accent" data-proof-action="run" type="button">' + (state.proofStale ? 'Relancer l’analyse' : 'Analyser le document') + '</button></div></div>';
+    return;
+  }
+  const visible = proofVisibleMatches();
+  if (!visible.length) {
+    host.innerHTML = '<div class="stats-card"><div class="proof-empty">Aucune faute détectée.</div>' +
+      '<p class="stats-hint">Correcteur local Grammalecte · hors ligne · rien n’est envoyé.</p>' +
+      '<div class="card-actions"><button class="btn btn-ghost" data-proof-action="run" type="button">Relancer l’analyse</button></div></div>';
+    return;
+  }
+  const cards = visible.map(function (entry) {
+    const match = entry.match;
+    const index = entry.index;
+    const from = Math.max(0, match.offset - 26);
+    const to = Math.min(state.proofText.length, match.offset + match.length + 26);
+    const before = state.proofText.slice(from, match.offset).replace(/\n/g, ' ');
+    const hit = state.proofText.slice(match.offset, match.offset + match.length).replace(/\n/g, ' ');
+    const after = state.proofText.slice(match.offset + match.length, to).replace(/\n/g, ' ');
+    const isSpell = match.rule === 'SPELL' || /mot inconnu/i.test(match.message || '');
+    const suggestions = (match.replacements || []).slice(0, 4).map(function (rep, ri) {
+      return '<button type="button" class="proof-suggestion' + (ri > 0 ? ' soft' : '') + '" data-proof-action="replace" data-proof-index="' + index + '" data-suggestion-index="' + ri + '">' + escapeHtml(rep) + '</button>';
+    }).join('');
+    return '<div class="proof-card' + (state.proofCurrentIndex === index ? ' is-current' : '') + '" data-proof-card="' + index + '">' +
+      '<div class="proof-card-top">' +
+        '<span class="proof-badge' + (isSpell ? ' spell' : '') + '">' + (isSpell ? 'Orthographe' : 'Grammaire') + '</span>' +
+        '<span class="proof-rule">' + escapeHtml(match.rule || '') + '</span>' +
+      '</div>' +
+      '<p class="proof-quote">…' + escapeHtml(before) + '<mark>' + escapeHtml(hit) + '</mark>' + escapeHtml(after) + '…</p>' +
+      '<p class="proof-msg">' + escapeHtml(match.message || '') + '</p>' +
+      (suggestions ? '<div class="proof-suggestions">' + suggestions + '</div>' : '') +
+      '<div class="proof-actions">' +
+        ((match.replacements && match.replacements.length) ? '<button type="button" class="proof-btn primary" data-proof-action="replace" data-proof-index="' + index + '" data-suggestion-index="0">Remplacer</button>' : '') +
+        '<button type="button" class="proof-btn" data-proof-action="ignore" data-proof-index="' + index + '">Ignorer</button>' +
+      '</div>' +
+    '</div>';
+  }).join('');
+  const fixable = visible.filter(function (entry) { return entry.match.replacements && entry.match.replacements.length; }).length;
+  host.innerHTML =
+    '<div class="proof-summary"><span>' + visible.length + ' proposition' + (visible.length > 1 ? 's' : '') + ' · local · hors ligne</span>' +
+      '<button type="button" class="proof-btn" data-proof-action="run">Relancer</button></div>' +
+    '<div class="proof-list">' + cards + '</div>' +
+    '<div class="proof-foot">' +
+      (fixable ? '<button type="button" class="btn btn-accent" data-proof-action="fix-all">Tout corriger (' + fixable + ')</button>' : '') +
+      '<button type="button" class="btn btn-ghost" data-proof-action="ignore-all">Ignorer tout</button>' +
+    '</div>';
+}
+
+async function runProofread() {
+  if (state.proofBusy) return;
+  clearTimeout(state.proofTimer);
+  let text, map, source;
+  if (state.sourceMode) {
+    text = $('source-editor').value;
+    map = null;
+    source = 'raw';
+  } else {
+    const collected = collectProofTextDom();
+    text = collected.text;
+    map = collected.map;
+    source = 'dom';
+  }
+  const gen = ++state.proofGeneration;
+  state.proofMap = map;
+  state.proofText = text;
+  state.proofSource = source;
+  state.proofIgnored = new Set();
+  state.proofCurrentIndex = -1;
+  state.proofError = '';
+  state.proofStale = false;
+  if (!text.trim()) {
+    state.proofMatches = [];
+    state.proofAnalyzed = true;
+    state.proofBusy = false;
+    renderProofPanel();
+    applyProofHighlights();
+    return;
+  }
+  state.proofBusy = true;
+  state.proofAnalyzed = false;
+  state.proofMatches = [];
+  renderProofPanel();
+  try {
+    const grammar = await import('./grammar.js');
+    const matches = await grammar.checkLocally(text);
+    if (gen !== state.proofGeneration) return;
+    state.proofMatches = matches || [];
+    state.proofAnalyzed = true;
+  } catch (error) {
+    if (gen !== state.proofGeneration) return;
+    state.proofError = 'Correcteur local indisponible : ' + (error && error.message ? error.message : String(error));
+    state.proofAnalyzed = false;
+  }
+  state.proofBusy = false;
+  renderProofPanel();
+  applyProofHighlights();
+}
+
+function scheduleProofread(delay) {
+  clearTimeout(state.proofTimer);
+  state.proofTimer = setTimeout(function () {
+    if (state.rightPanelTab === 'proof' && !state.proofBusy) runProofread();
+  }, typeof delay === 'number' ? delay : 900);
+}
+
+function invalidateProof() {
+  const wasActive = state.proofAnalyzed || state.proofMatches.length > 0;
+  clearTimeout(state.proofTimer);
+  clearProofHighlights();
+  state.proofAnalyzed = false;
+  state.proofStale = true;
+  state.proofMatches = [];
+  state.proofIgnored = new Set();
+  state.proofMap = null;
+  state.proofText = '';
+  state.proofCurrentIndex = -1;
+  if (state.rightPanelTab === 'proof') {
+    if (wasActive || state.proofStale) renderProofPanel();
+    scheduleProofread(900);
+  }
+}
+
+function openProofreadPanel() {
+  closeMenu();
+  closeSlashMenu();
+  closeSettingsDrawer();
+  if (state.view !== 'editor') showView('editor');
+  state.panelToc = true;
+  applyPanels();
+  setRightPanelTab('proof');
+  if (!state.proofAnalyzed || state.proofStale) runProofread();
+  else {
+    renderProofPanel();
+    applyProofHighlights();
+  }
+}
+
+function scrollToProofMatch(index) {
+  state.proofCurrentIndex = index;
+  renderProofPanel();
+  applyProofHighlights();
+  const match = state.proofMatches[index];
+  if (!match || state.proofSource !== 'dom') return;
+  const range = rangeForMatch(match);
+  if (!range) return;
+  try {
+    const rect = range.getBoundingClientRect();
+    const scroller = $('editor-scroll');
+    if (!scroller) return;
+    const sr = scroller.getBoundingClientRect();
+    if (rect.top < sr.top + 70 || rect.bottom > sr.bottom - 90) {
+      scroller.scrollTop += rect.top - sr.top - sr.height / 2;
+    }
+  } catch (e) { /* position ignoree */ }
+}
+
+function ignoreProofMatch(index) {
+  state.proofIgnored.add(index);
+  if (state.proofCurrentIndex === index) state.proofCurrentIndex = -1;
+  renderProofPanel();
+  applyProofHighlights();
+}
+
+function ignoreAllProofMatches() {
+  state.proofMatches.forEach(function (match, index) { state.proofIgnored.add(index); });
+  state.proofCurrentIndex = -1;
+  renderProofPanel();
+  applyProofHighlights();
+}
+
+function replaceProofMatchInDom(match, replacement) {
+  if (state.proofSource === 'raw') {
+    const src = $('source-editor');
+    src.value = src.value.slice(0, match.offset) + replacement + src.value.slice(match.offset + match.length);
+    resizeSourceEditor();
+    return true;
+  }
+  const range = rangeForMatch(match);
+  if (!range) return false;
+  try {
+    range.deleteContents();
+    range.insertNode(document.createTextNode(replacement));
+    if (range.startContainer && range.startContainer.normalize) {
+      const parent = range.startContainer.nodeType === 3 ? range.startContainer.parentNode : range.startContainer;
+      if (parent && parent.normalize) parent.normalize();
+    }
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+
+function applyProofReplacement(index, suggestionIndex) {
+  const match = state.proofMatches[index];
+  if (!match || !match.replacements || match.replacements[suggestionIndex] == null) return;
+  const replacement = String(match.replacements[suggestionIndex]);
+  const ok = replaceProofMatchInDom(match, replacement);
+  if (!ok) return;
+  updateToc();
+  updateSubline();
+  markDirty();
+  state.proofAnalyzed = false;
+  state.proofMatches = [];
+  state.proofIgnored = new Set();
+  state.proofCurrentIndex = -1;
+  state.proofStale = false;
+  runProofread();
+}
+
+function applyAllProofFixes() {
+  const entries = proofVisibleMatches().filter(function (entry) {
+    return entry.match.replacements && entry.match.replacements.length;
+  });
+  if (!entries.length) return;
+  // Une seule correction par passage : ignore les propositions qui se chevauchent.
+  const sorted = entries.slice().sort(function (a, b) {
+    if (a.match.offset !== b.match.offset) return a.match.offset - b.match.offset;
+    return a.index - b.index;
+  });
+  const chosen = [];
+  sorted.forEach(function (entry) {
+    if (!chosen.length) { chosen.push(entry); return; }
+    const prev = chosen[chosen.length - 1];
+    const prevEnd = prev.match.offset + prev.match.length;
+    const gap = entry.match.offset - prevEnd;
+    if (gap <= 3) {
+      // Propositions voisines ou chevauchantes (ex. « au » + « milieux ») :
+      // on garde la plus précise (la plus longue) pour ne pas produire un mélange faux.
+      if (entry.match.length > prev.match.length) chosen[chosen.length - 1] = entry;
+      return;
+    }
+    chosen.push(entry);
+  });
+  chosen.sort(function (a, b) { return b.match.offset - a.match.offset; });
+  entries.length = 0;
+  chosen.forEach(function (entry) { entries.push(entry); });
+  let applied = 0;
+  entries.forEach(function (entry) {
+    const replacement = String(entry.match.replacements[0]);
+    if (state.proofSource === 'raw') {
+      const src = $('source-editor');
+      src.value = src.value.slice(0, entry.match.offset) + replacement + src.value.slice(entry.match.offset + entry.match.length);
+    } else {
+      if (replaceProofMatchInDom(entry.match, replacement)) applied += 1;
+    }
+  });
+  if (state.proofSource === 'raw') resizeSourceEditor();
+  updateToc();
+  updateSubline();
+  markDirty();
+  state.proofAnalyzed = false;
+  state.proofMatches = [];
+  state.proofIgnored = new Set();
+  state.proofCurrentIndex = -1;
+  state.proofStale = false;
+  runProofread();
 }
 
 function currentScrollPercent() {
@@ -921,6 +1338,7 @@ function handleSurfaceInput() {
   if (block) autoFormatInline(block);
   updateSlashFromCaret();
   clearRepeatHighlight(false);
+  invalidateProof();
   scheduleStatsUpdate();
   updateToc();
   const doc = state.current;
@@ -1572,7 +1990,7 @@ const COMMANDS = [
   { id: 'redo', label: 'Rétablir', group: 'Édition', hint: 'Ctrl Y' },
   { id: 'find-replace', label: 'Rechercher et remplacer…', group: 'Édition', hint: 'Ctrl H' },
   { id: 'stats', label: 'Statistiques du document', group: 'Édition', hint: '' },
-  { id: 'relecteur', label: 'Relecteur', group: 'Édition', hint: 'à venir' },
+  { id: 'relecteur', label: 'Relecteur — correcteur local', group: 'Édition', hint: 'Ctrl R' },
   { id: 'toggle-source', label: 'Code Markdown brut', group: 'Affichage', hint: 'Ctrl Maj M' },
   { id: 'reading', label: 'Mode lecture', group: 'Affichage', hint: 'Ctrl L' },
   { id: 'fullscreen', label: 'Plein écran', group: 'Affichage', hint: 'F11' },
@@ -1668,7 +2086,7 @@ function runCommand(id) {
     case 'redo': execEditorCommand('redo'); break;
     case 'find-replace': openFindReplace(); break;
     case 'stats': openStats(); break;
-    case 'relecteur': notYet('Le relecteur local (Grammalecte)'); break;
+    case 'relecteur': openProofreadPanel(); break;
     case 'citations': notYet('Les citations et sources'); break;
     case 'history': notYet('L’historique des versions'); break;
     case 'book': notYet('Le projet livre et les chapitres'); break;
@@ -1948,6 +2366,7 @@ function showHelp() {
     '<p><strong>Markdown vivant :</strong> tapez <code># </code>, <code>## </code>, <code>&gt; </code>, <code>- </code> puis espace pour transformer le bloc ; <code>---</code> puis Entrée pour un séparateur ; <code>**gras**</code>, <code>*italique*</code>, <code>`code`</code> se forment pendant la frappe.</p>' +
     '<p><strong>Menu slash :</strong> tapez <code>/</code> dans le texte pour ouvrir la liste des commandes au niveau du curseur (Titre 1/2/3/4, Citation, Liste à puces, Liste numérotée, Séparateur, actions). Continuez à taper pour filtrer, <kbd>↑</kbd><kbd>↓</kbd> pour choisir, <kbd>Entrée</kbd> pour valider, <kbd>Échap</kbd> pour fermer.</p>' +
     '<p><strong>Code Markdown brut :</strong> bouton <code>MD</code> en haut à droite ou <kbd>Ctrl</kbd>+<kbd>Maj</kbd>+<kbd>M</kbd> pour afficher/éditer le Markdown source, puis revenir à l’aperçu (le document reste affiché en encre neutre, sans couleur).</p>' +
+    '<p><strong>Relecteur :</strong> bouton ✓ en haut à droite, <kbd>Ctrl</kbd>+<kbd>R</kbd> ou onglet « Relecteur » du panneau de droite. Correcteur local Grammalecte hors ligne : fautes soulignées discrètement, suggestions cliquables, remplacer / ignorer / tout corriger.</p>' +
     '<p><strong>Raccourcis :</strong><br>' +
     '<kbd>Ctrl</kbd>+<kbd>K</kbd> palette de commandes · <kbd>Ctrl</kbd>+<kbd>P</kbd> basculer de document · <kbd>Ctrl</kbd>+<kbd>S</kbd> enregistrer · <kbd>Ctrl</kbd>+<kbd>E</kbd> exporter en .md · <kbd>Ctrl</kbd>+<kbd>L</kbd> mode lecture · <kbd>Ctrl</kbd>+<kbd>N</kbd> nouveau document · <kbd>Ctrl</kbd>+<kbd>,</kbd> réglages (affichage, police, taille) · <kbd>Ctrl</kbd>+<kbd>Maj</kbd>+<kbd>M</kbd> code Markdown brut · <kbd>F1</kbd> aide · <kbd>Échap</kbd> fermer.</p>' +
     '<p><strong>Stockage :</strong> vos documents restent sur cet appareil (SQLite dans l’application, repli localStorage dans le navigateur).</p>' +
@@ -2078,6 +2497,7 @@ function bindEvents() {
   const sourceEditor = $('source-editor');
   sourceEditor.addEventListener('input', function () {
     clearRepeatHighlight(false);
+    invalidateProof();
     scheduleStatsUpdate();
     resizeSourceEditor();
     updateToc();
@@ -2103,7 +2523,27 @@ function bindEvents() {
   // Menu / palette
   $('menu-btn').addEventListener('click', function (event) { event.stopPropagation(); toggleMenu(); });
   $('settings-open-btn').addEventListener('click', function () { toggleSettingsDrawer(); });
+  $('proofread-btn').addEventListener('click', function () { openProofreadPanel(); });
   $('palette-open-btn').addEventListener('click', function () { openPalette('commands'); });
+  $('proof-content').addEventListener('click', function (event) {
+    const card = event.target.closest('[data-proof-card]');
+    const actionBtn = event.target.closest('[data-proof-action]');
+    if (actionBtn) {
+      const action = actionBtn.getAttribute('data-proof-action');
+      const index = parseInt(actionBtn.getAttribute('data-proof-index'), 10);
+      const suggestionIndex = parseInt(actionBtn.getAttribute('data-suggestion-index'), 10) || 0;
+      if (action === 'run') runProofread();
+      else if (action === 'replace') applyProofReplacement(index, suggestionIndex);
+      else if (action === 'ignore') ignoreProofMatch(index);
+      else if (action === 'ignore-all') ignoreAllProofMatches();
+      else if (action === 'fix-all') applyAllProofFixes();
+      return;
+    }
+    if (card) {
+      const index = parseInt(card.getAttribute('data-proof-card'), 10);
+      if (!isNaN(index)) scrollToProofMatch(index);
+    }
+  });
   bindMenuAccordions();
   document.addEventListener('click', function (event) {
     const menu = $('main-menu');
@@ -2197,6 +2637,7 @@ function bindEvents() {
     if (mod && key === 'n') { event.preventDefault(); newDocument(); return; }
     if (mod && key === 'l') { event.preventDefault(); if (state.view === 'reading') exitReading(); else openReading(); return; }
     if (mod && key === 'h') { event.preventDefault(); if (state.view !== 'editor') showView('editor'); openFindReplace(); return; }
+    if (mod && key === 'r') { event.preventDefault(); openProofreadPanel(); return; }
     if (mod && key === 'z') { return; /* laisse le navigateur annuler dans le texte */
     }
     if (event.key === 'F1') { event.preventDefault(); showHelp(); return; }

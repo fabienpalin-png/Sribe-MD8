@@ -32,6 +32,11 @@ La version 7 reste intacte dans `MD7/` ; la maquette validée est dans `maquette
   sans masquer le document ; sauvegarde auto, panneaux, police (dont OpenDyslexic), taille,
   interligne, largeur, thème clair/sombre s'appliquent **en direct** pendant qu'on règle ;
   export/restauration de toutes les données (JSON).
+- **Relecteur local Grammalecte** (hors ligne, moteur embarqué dans `src/grammar/`) : bouton ✓
+  dans l'en-tête, `Ctrl+R`, menu Édition ou onglet « Relecteur » du panneau de droite. Fautes
+  soulignées discrètement (surlignage neutre, sans couleur), liste des propositions avec
+  catégorie, message et suggestions cliquables : remplacer, ignorer, tout corriger ;
+  l'analyse se relance automatiquement après modification quand l'onglet est ouvert.
 - **Mode lecture** plein écran (`Ctrl+L`, `Échap` pour quitter).
 - **Stockage local** : SQLite via Rust (`scribemd8.sqlite` dans le dossier de données de
   l'application) en mode Tauri ; repli `localStorage` dans le navigateur (aperçu).
