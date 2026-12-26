@@ -23,11 +23,14 @@ La version 7 reste intacte dans `MD7/` ; la maquette validée est dans `maquette
 - **Panneau de droite à bascule Sommaire / Statistiques** : mots, phrases, mots différents,
   diversité lexicale, caractères, longueur moyenne des phrases ; **répétitions** (mots-outils
   exclus par défaut, bascule possible), clic sur un mot ou une phrase pour surligner ses
-  occurrences dans le document (surlignage neutre, sans couleur).
+  occurrences dans le document (surlignage bleu).
 - **Bascule de documents** à gauche, sauvegarde automatique silencieuse, compteur de mots.
 - **Bibliothèque locale** : créer, ouvrir, rechercher, renommer, dupliquer, épingler, exporter
   `.md`, mettre à la corbeille, restaurer, supprimer définitivement ; import de fichier `.md`.
 - **Palette de commandes** `Ctrl+K`, bascule de documents `Ctrl+P`, menu en accordéons courts.
+- **Historique des versions local** (Menu → Documents → Historique des versions) : versions
+  automatiques (toutes les 60 s max) et versions nommées manuelles (30 max par document),
+  aperçu Markdown, restauration avec création préalable d'une version « Avant restauration ».
 - **Réglages en tiroir latéral** (bouton en-tête ou `Ctrl+,`) : le panneau s'ouvre à droite
   sans masquer le document ; sauvegarde auto, panneaux, police (dont OpenDyslexic), taille,
   interligne, largeur, thème clair/sombre s'appliquent **en direct** pendant qu'on règle ;
