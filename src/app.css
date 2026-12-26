@@ -5058,6 +5058,40 @@ html.dark .proof-card { background: rgba(255, 255, 255, .03); }
   font-size: 13px;
   color: var(--moss);
 }
+.proof-dict-row { display: flex; justify-content: flex-end; }
+.proof-dict-row .proof-btn { font-size: 9px; }
+.doc-dict-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  max-height: 170px;
+  overflow-y: auto;
+  margin: 6px 0 12px;
+}
+.doc-dict-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: rgba(255, 253, 248, .65);
+  font-size: 11px;
+  color: var(--ink-soft);
+}
+.doc-dict-chip button {
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1;
+  padding: 0;
+  cursor: pointer;
+}
+.doc-dict-chip button:hover { color: var(--accent-strong); }
+.doc-dict-add { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; }
+.doc-dict-add .modal-input { flex: 1; margin-bottom: 0; }
+.doc-dict-add .btn { height: 36px; padding: 0 12px; flex: 0 0 auto; }
 
 /* Surlignage neutre des fautes dans le document (aucune couleur) */
 ::highlight(md-proof) {

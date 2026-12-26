@@ -161,7 +161,7 @@ export function getDictionarySize() {
   return DICTIONARY.length;
 }
 
-export function predictCompletions(prefix, limit) {
+export function predictCompletions(prefix, limit, extraWords) {
   const max = limit || 3;
   const rawPrefix = String(prefix || '');
   if (rawPrefix.length < 2 || !DICTIONARY.length) return [];
@@ -169,10 +169,20 @@ export function predictCompletions(prefix, limit) {
   const results = [];
   const seen = new Set();
 
+  // 0) Dictionnaire propre au document (mots ajoutés explicitement).
+  (Array.isArray(extraWords) ? extraWords : []).forEach(function (raw) {
+    const lower = String(raw || '').trim().toLocaleLowerCase('fr-FR');
+    if (results.length >= max || !lower || lower === lowerPrefix) return;
+    if (lower.indexOf(lowerPrefix) === 0 && !seen.has(lower)) {
+      results.push(lower);
+      seen.add(lower);
+    }
+  });
+
   // 1) Mots fréquents du dictionnaire, par priorité de fréquence.
   for (let i = 0; i < COMMON_RANKED.length && results.length < max; i++) {
     const word = COMMON_RANKED[i];
-    if (word !== lowerPrefix && word.indexOf(lowerPrefix) === 0) {
+    if (!seen.has(word) && word !== lowerPrefix && word.indexOf(lowerPrefix) === 0) {
       results.push(word);
       seen.add(word);
     }

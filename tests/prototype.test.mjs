@@ -121,6 +121,7 @@ check('prediction dictionary attention', comp.length > 0 && comp.length <= 3 && 
 check('prediction dictionary word', predictCompletions('écr', 3).some(w => w.toLowerCase() === 'écrire' || w.toLowerCase() === 'écriture'));
 check('prediction case', predictCompletions('Att', 1)[0].startsWith('Att') && applyCase('ATT', 'attention') === 'ATTENTION');
 check('prediction no learned words', predictCompletions('zzzz', 3).length === 0);
+check('prediction doc dictionary word', predictCompletions('zor', 3, ['Zorglub'])[0] === 'zorglub');
 check('prediction next fallback', predictNextWords('le', 3).includes('monde'));
 check('prediction next empty', predictNextWords('', 3).length === 0);
 check('prediction agreement', isAgreeingCandidate('une', 'page') === true && isAgreeingCandidate('une', 'monde') === false && isAgreeingCandidate('le', 'monde') === true && isAgreeingCandidate('le', 'page') === false);

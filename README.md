@@ -43,6 +43,10 @@ La version 7 reste intacte dans `MD7/` ; la maquette validée est dans `maquette
   soulignées discrètement (surlignage neutre, sans couleur), liste des propositions avec
   catégorie, message et suggestions cliquables : remplacer, ignorer, tout corriger ;
   l'analyse se relance automatiquement après modification quand l'onglet est ouvert.
+  **Dictionnaire du document** : bouton « Ajouter au dictionnaire » sur un mot inconnu ou
+  bouton « Dictionnaire du document (N) » pour ajouter/retirer des mots propre au document
+  (stockés localement par document) ; ces mots ne sont plus signalés et servent aussi à la
+  prédiction.
 - **Mode lecture** plein écran (`Ctrl+L`, `Échap` pour quitter).
 - **Stockage local** : SQLite via Rust (`scribemd8.sqlite` dans le dossier de données de
   l'application) en mode Tauri ; repli `localStorage` dans le navigateur (aperçu).

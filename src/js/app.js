@@ -58,6 +58,7 @@ const state = {
   proofCurrentIndex: -1,
   proofTimer: null,
   proofGeneration: 0,
+  docDictionary: [],
   prediction: { items: [], index: 0, context: null, suppress: false },
   storageMode: 'localStorage',
   readingReturn: 'editor'
@@ -683,6 +684,64 @@ function highlightInDocument(term, wholeWord, kind) {
 // Relecteur : correcteur local Grammalecte (hors ligne)
 // ------------------------------------------------------------
 
+function normalizeDictWord(value) {
+  const raw = String(value == null ? '' : value).normalize('NFC').trim().toLocaleLowerCase('fr-FR');
+  const cleaned = raw.replace(/^[^\p{L}\p{M}'-]+|[^\p{L}\p{M}'-]+$/gu, '');
+  return cleaned;
+}
+
+async function loadDocDictionary(id) {
+  try {
+    const raw = await storage.getSetting('doc_dict_' + id, '[]');
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    const seen = new Set();
+    const out = [];
+    parsed.forEach(function (word) {
+      const clean = normalizeDictWord(word);
+      if (clean && !seen.has(clean)) { seen.add(clean); out.push(clean); }
+    });
+    return out;
+  } catch (e) {
+    return [];
+  }
+}
+
+async function persistDocDictionary() {
+  if (!state.current) return;
+  const seen = new Set();
+  const out = [];
+  state.docDictionary.forEach(function (word) {
+    const clean = normalizeDictWord(word);
+    if (clean && !seen.has(clean)) { seen.add(clean); out.push(clean); }
+  });
+  out.sort(function (a, b) { return a.localeCompare(b, 'fr'); });
+  state.docDictionary = out;
+  await storage.setSetting('doc_dict_' + state.current.id, JSON.stringify(out));
+}
+
+async function addWordToDocumentDictionary(word) {
+  const clean = normalizeDictWord(word);
+  if (!clean) return false;
+  if (!state.docDictionary.includes(clean)) {
+    state.docDictionary.push(clean);
+    await persistDocDictionary();
+  }
+  if (state.rightPanelTab === 'proof' && state.proofAnalyzed) runProofread();
+  return true;
+}
+
+async function removeWordFromDocumentDictionary(word) {
+  const clean = normalizeDictWord(word);
+  state.docDictionary = state.docDictionary.filter(function (w) { return w !== clean; });
+  await persistDocDictionary();
+  if (state.rightPanelTab === 'proof' && state.proofAnalyzed) runProofread();
+}
+
+function isSpellMatch(match) {
+  return Boolean(match) && (match.rule === 'SPELL' || /mot inconnu/i.test(match.message || ''));
+}
+
 function resetProofState() {
   clearTimeout(state.proofTimer);
   clearProofHighlights();
@@ -790,29 +849,34 @@ function proofVisibleMatches() {
     .filter(function (entry) { return !state.proofIgnored.has(entry.index); });
 }
 
+function proofDictButtonHtml() {
+  return '<div class="proof-dict-row"><button type="button" class="proof-btn" data-proof-action="open-dictionary">Dictionnaire du document (' + state.docDictionary.length + ')</button></div>';
+}
+
 function renderProofPanel() {
   const host = $('proof-content');
   if (!host) return;
+  const dictBtn = proofDictButtonHtml();
   if (state.proofBusy) {
-    host.innerHTML = '<div class="stats-card"><div class="proof-status">Analyse en cours…</div>' +
+    host.innerHTML = dictBtn + '<div class="stats-card"><div class="proof-status">Analyse en cours…</div>' +
       '<p class="stats-hint">Correcteur local Grammalecte — premier chargement environ 9 Mo, une seule fois, puis hors ligne.</p></div>';
     return;
   }
   if (state.proofError) {
-    host.innerHTML = '<div class="stats-card"><h3>Relecteur</h3>' +
+    host.innerHTML = dictBtn + '<div class="stats-card"><h3>Relecteur</h3>' +
       '<p class="stats-empty">' + escapeHtml(state.proofError) + '</p>' +
       '<div class="card-actions"><button class="btn btn-ghost" data-proof-action="run" type="button">Réessayer</button></div></div>';
     return;
   }
   if (!state.proofAnalyzed) {
-    host.innerHTML = '<div class="stats-card"><h3>Relecteur</h3>' +
+    host.innerHTML = dictBtn + '<div class="stats-card"><h3>Relecteur</h3>' +
       '<p class="stats-hint">' + (state.proofStale ? 'Le document a été modifié.' : 'Correcteur orthographe et grammaire local (Grammalecte). Fonctionne hors ligne, rien n’est envoyé.') + '</p>' +
       '<div class="card-actions"><button class="btn btn-accent" data-proof-action="run" type="button">' + (state.proofStale ? 'Relancer l’analyse' : 'Analyser le document') + '</button></div></div>';
     return;
   }
   const visible = proofVisibleMatches();
   if (!visible.length) {
-    host.innerHTML = '<div class="stats-card"><div class="proof-empty">Aucune faute détectée.</div>' +
+    host.innerHTML = dictBtn + '<div class="stats-card"><div class="proof-empty">Aucune faute détectée.</div>' +
       '<p class="stats-hint">Correcteur local Grammalecte · hors ligne · rien n’est envoyé.</p>' +
       '<div class="card-actions"><button class="btn btn-ghost" data-proof-action="run" type="button">Relancer l’analyse</button></div></div>';
     return;
@@ -825,7 +889,7 @@ function renderProofPanel() {
     const before = state.proofText.slice(from, match.offset).replace(/\n/g, ' ');
     const hit = state.proofText.slice(match.offset, match.offset + match.length).replace(/\n/g, ' ');
     const after = state.proofText.slice(match.offset + match.length, to).replace(/\n/g, ' ');
-    const isSpell = match.rule === 'SPELL' || /mot inconnu/i.test(match.message || '');
+    const isSpell = isSpellMatch(match);
     const suggestions = (match.replacements || []).slice(0, 4).map(function (rep, ri) {
       return '<button type="button" class="proof-suggestion' + (ri > 0 ? ' soft' : '') + '" data-proof-action="replace" data-proof-index="' + index + '" data-suggestion-index="' + ri + '">' + escapeHtml(rep) + '</button>';
     }).join('');
@@ -839,12 +903,13 @@ function renderProofPanel() {
       (suggestions ? '<div class="proof-suggestions">' + suggestions + '</div>' : '') +
       '<div class="proof-actions">' +
         ((match.replacements && match.replacements.length) ? '<button type="button" class="proof-btn primary" data-proof-action="replace" data-proof-index="' + index + '" data-suggestion-index="0">Remplacer</button>' : '') +
+        (isSpell ? '<button type="button" class="proof-btn" data-proof-action="add-dict" data-proof-index="' + index + '">Ajouter au dictionnaire</button>' : '') +
         '<button type="button" class="proof-btn" data-proof-action="ignore" data-proof-index="' + index + '">Ignorer</button>' +
       '</div>' +
     '</div>';
   }).join('');
   const fixable = visible.filter(function (entry) { return entry.match.replacements && entry.match.replacements.length; }).length;
-  host.innerHTML =
+  host.innerHTML = dictBtn +
     '<div class="proof-summary"><span>' + visible.length + ' proposition' + (visible.length > 1 ? 's' : '') + ' · local · hors ligne</span>' +
       '<button type="button" class="proof-btn" data-proof-action="run">Relancer</button></div>' +
     '<div class="proof-list">' + cards + '</div>' +
@@ -892,7 +957,12 @@ async function runProofread() {
     const grammar = await import('./grammar.js');
     const matches = await grammar.checkLocally(text);
     if (gen !== state.proofGeneration) return;
-    state.proofMatches = matches || [];
+    const dictSet = new Set(state.docDictionary);
+    state.proofMatches = (matches || []).filter(function (match) {
+      if (!isSpellMatch(match)) return true;
+      const flagged = text.slice(match.offset, match.offset + match.length).toLocaleLowerCase('fr-FR');
+      return !dictSet.has(flagged);
+    });
     state.proofAnalyzed = true;
   } catch (error) {
     if (gen !== state.proofGeneration) return;
@@ -926,6 +996,52 @@ function invalidateProof() {
     if (wasActive || state.proofStale) renderProofPanel();
     scheduleProofread(900);
   }
+}
+
+function openDocumentDictionary() {
+  const card = showModal(
+    '<h2>Dictionnaire du document</h2>' +
+    '<p>Mots acceptés pour ce document, en plus du dictionnaire français. Ils ne sont plus signalés par le relecteur et servent aussi à la prédiction.</p>' +
+    '<div class="doc-dict-list" id="doc-dict-list"></div>' +
+    '<div class="doc-dict-add">' +
+      '<input class="modal-input" id="doc-dict-input" type="text" placeholder="Ajouter un mot…" autocomplete="off" spellcheck="false">' +
+      '<button class="btn btn-accent" id="doc-dict-add-btn" type="button">Ajouter</button>' +
+    '</div>' +
+    '<div class="modal-actions"><button class="btn btn-primary" id="modal-ok-btn" type="button">Fermer</button></div>'
+  );
+  const list = card.querySelector('#doc-dict-list');
+  const input = card.querySelector('#doc-dict-input');
+  function refresh() {
+    if (!state.docDictionary.length) {
+      list.innerHTML = '<p class="stats-empty">Aucun mot personnalisé pour ce document.</p>';
+      return;
+    }
+    list.innerHTML = state.docDictionary.map(function (word) {
+      return '<span class="doc-dict-chip">' + escapeHtml(word) + '<button type="button" data-dict-remove="' + escapeHtml(word) + '" aria-label="Retirer ' + escapeHtml(word) + '">×</button></span>';
+    }).join('');
+  }
+  async function addFromInput() {
+    const value = input.value;
+    if (!normalizeDictWord(value)) return;
+    await addWordToDocumentDictionary(value);
+    input.value = '';
+    refresh();
+    input.focus();
+  }
+  card.querySelector('#doc-dict-add-btn').addEventListener('click', addFromInput);
+  input.addEventListener('keydown', function (event) {
+    if (event.key === 'Enter') { event.preventDefault(); addFromInput(); }
+  });
+  list.addEventListener('click', async function (event) {
+    const btn = event.target.closest('[data-dict-remove]');
+    if (!btn) return;
+    await removeWordFromDocumentDictionary(btn.getAttribute('data-dict-remove'));
+    refresh();
+  });
+  card.querySelector('#modal-ok-btn').addEventListener('click', hideModal);
+  $('modal-overlay').onclick = function (event) { if (event.target === $('modal-overlay')) hideModal(); };
+  refresh();
+  setTimeout(function () { input.focus(); }, 20);
 }
 
 function openProofreadPanel() {
@@ -1169,7 +1285,7 @@ function updatePredictionBar() {
     return;
   }
   const items = ctx.kind === 'completion'
-    ? predictCompletions(ctx.prefix, 3)
+    ? predictCompletions(ctx.prefix, 3, state.docDictionary)
     : predictNextWords(ctx.previous, 3);
   if (!items.length) { hidePredictionBar(); return; }
   state.prediction.items = items;
@@ -1312,6 +1428,7 @@ async function openDoc(id, options) {
   const doc = await storage.loadDoc(id);
   if (!doc) return;
   state.current = doc;
+  state.docDictionary = await loadDocDictionary(doc.id);
   state.dirty = false;
   state.trashView = false;
   showView('editor');
@@ -2746,6 +2863,11 @@ function bindEvents() {
       else if (action === 'ignore') ignoreProofMatch(index);
       else if (action === 'ignore-all') ignoreAllProofMatches();
       else if (action === 'fix-all') applyAllProofFixes();
+      else if (action === 'open-dictionary') openDocumentDictionary();
+      else if (action === 'add-dict') {
+        const match = state.proofMatches[index];
+        if (match) addWordToDocumentDictionary(state.proofText.slice(match.offset, match.offset + match.length));
+      }
       return;
     }
     if (card) {
