@@ -28,6 +28,9 @@ La version 7 reste intacte dans `MD7/` ; la maquette validée est dans `maquette
 - **Bibliothèque locale** : créer, ouvrir, rechercher, renommer, dupliquer, épingler, exporter
   `.md`, mettre à la corbeille, restaurer, supprimer définitivement ; import de fichier `.md`.
 - **Palette de commandes** `Ctrl+K`, bascule de documents `Ctrl+P`, menu en accordéons courts.
+- **Fichiers `.md` liés au disque** : ouvrir un fichier (dialogue natif Tauri ou File System Access
+  API dans l'aperçu), l'enregistrer (`Ctrl+S` si lié) ou sous un autre nom, indicateur
+  « Fichier : nom.md » dans l'en-tête ; le document reste aussi sauvegardé localement.
 - **Historique des versions local** (Menu → Documents → Historique des versions) : versions
   automatiques (toutes les 60 s max) et versions nommées manuelles (30 max par document),
   aperçu Markdown, restauration avec création préalable d'une version « Avant restauration ».
