@@ -10,6 +10,9 @@ La version 7 reste intacte dans `MD7/` ; la maquette validée est dans `maquette
 - **Éditeur Markdown vivant** : `# `, `## `, `### `, `> `, `- ` puis espace transforment le bloc
   en direct ; `---` + Entrée crée un séparateur ; `**gras**`, `*italique*`, `` `code` ``,
   `[lien](https://…)` se forment pendant la frappe ; collage en texte brut.
+- **Menu slash au curseur** : taper `/` dans le texte ouvre un menu flottant au niveau du curseur
+  (Titre 1/2/3, Citation, Liste, Séparateur, actions) ; filtrer en continuant à taper, `↑↓`
+  choisir, `Entrée` valider, `Échap` fermer.
 - **Sommaire cliquable** à droite (généré depuis les titres), panneaux repliables.
 - **Bascule de documents** à gauche, sauvegarde automatique silencieuse, compteur de mots.
 - **Bibliothèque locale** : créer, ouvrir, rechercher, renommer, dupliquer, épingler, exporter

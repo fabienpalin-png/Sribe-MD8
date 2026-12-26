@@ -32,6 +32,11 @@ const state = {
   paletteMode: 'commands',
   paletteItems: [],
   paletteIndex: 0,
+  slashOpen: false,
+  slashQuery: '',
+  slashBlock: null,
+  slashItems: [],
+  slashIndex: 0,
   storageMode: 'localStorage',
   readingReturn: 'editor'
 };
@@ -471,6 +476,33 @@ function createBlockAfter(block, type) {
 function handleEditorKeydown(event) {
   const surface = $('editor-surface');
   if (!surface) return;
+  if (state.slashOpen) {
+    if (event.key === 'ArrowDown') {
+      event.preventDefault();
+      state.slashIndex = Math.min(state.slashItems.length - 1, state.slashIndex + 1);
+      renderSlashMenu();
+      return;
+    }
+    if (event.key === 'ArrowUp') {
+      event.preventDefault();
+      state.slashIndex = Math.max(0, state.slashIndex - 1);
+      renderSlashMenu();
+      return;
+    }
+    if (event.key === 'Enter' || event.key === 'Tab') {
+      event.preventDefault();
+      executeSlashItem(state.slashIndex);
+      return;
+    }
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      closeSlashMenu();
+      return;
+    }
+    if (event.key === ' ') {
+      closeSlashMenu();
+    }
+  }
   const block = currentBlock();
   if (!block) return;
 
@@ -557,6 +589,7 @@ function ensureSurfaceBlocks() {
 function handleSurfaceInput() {
   const created = ensureSurfaceBlocks();
   if (created) focusBlock(created, 'end');
+  updateSlashFromCaret();
   updateToc();
   const doc = state.current;
   if (doc) {
@@ -574,6 +607,191 @@ function handleSurfaceClick(event) {
   const blocks = Array.from(surface.querySelectorAll('.blk')).filter(function (el) { return el.getAttribute('data-type') !== 'hr'; });
   const target = created || blocks[blocks.length - 1];
   if (target) focusBlock(target, 'end');
+}
+
+// ------------------------------------------------------------
+// Menu slash : taper "/" ouvre un menu flottant au curseur
+// ------------------------------------------------------------
+
+const SLASH_ITEMS = [
+  { id: 'p', label: 'Texte normal', icon: '¶', hint: 'bloc', group: 'Bloc', blockType: 'p' },
+  { id: 'h1', label: 'Titre 1', icon: 'H1', hint: '#', group: 'Bloc', blockType: 'h1' },
+  { id: 'h2', label: 'Titre 2', icon: 'H2', hint: '##', group: 'Bloc', blockType: 'h2' },
+  { id: 'h3', label: 'Titre 3', icon: 'H3', hint: '###', group: 'Bloc', blockType: 'h3' },
+  { id: 'quote', label: 'Citation', icon: '»', hint: '>', group: 'Bloc', blockType: 'quote' },
+  { id: 'li', label: 'Liste à puces', icon: '•', hint: '-', group: 'Bloc', blockType: 'li' },
+  { id: 'hr', label: 'Séparateur', icon: '—', hint: '---', group: 'Bloc', blockType: 'hr' },
+  { id: 'new-doc', label: 'Nouveau document', icon: '+', hint: 'Ctrl N', group: 'Action', command: 'new-doc' },
+  { id: 'open-library', label: 'Bibliothèque', icon: '▤', hint: 'Ctrl P', group: 'Action', command: 'open-library' },
+  { id: 'find-replace', label: 'Rechercher et remplacer', icon: '⌕', hint: 'Ctrl H', group: 'Action', command: 'find-replace' },
+  { id: 'stats', label: 'Statistiques', icon: '∑', hint: '', group: 'Action', command: 'stats' },
+  { id: 'reading', label: 'Mode lecture', icon: 'Aa', hint: 'Ctrl L', group: 'Action', command: 'reading' },
+  { id: 'settings', label: 'Écriture et apparence', icon: '⚙', hint: '', group: 'Action', command: 'settings' }
+];
+
+function slashItemsFor(query) {
+  const q = normalizeText(query || '');
+  if (!q) return SLASH_ITEMS.slice();
+  return SLASH_ITEMS.filter(function (item) {
+    return normalizeText(item.label + ' ' + item.group + ' ' + item.id).indexOf(q) !== -1;
+  });
+}
+
+function detectSlashTrigger() {
+  const surface = $('editor-surface');
+  const sel = window.getSelection();
+  if (!surface || !sel || !sel.rangeCount || !sel.isCollapsed) return null;
+  const node = sel.anchorNode;
+  if (!node || !surface.contains(node)) return null;
+  const el = node.nodeType === 3 ? node.parentNode : node;
+  const block = el && el.closest ? el.closest('.blk') : null;
+  if (!block || !surface.contains(block) || block.getAttribute('data-type') === 'hr') return null;
+  const range = document.createRange();
+  range.selectNodeContents(block);
+  try { range.setEnd(sel.focusNode, sel.focusOffset); } catch (e) { return null; }
+  const before = range.toString();
+  const match = before.match(/(^|\s)\/([a-zA-ZÀ-ÿ0-9]*)$/);
+  if (!match) return null;
+  return { block: block, query: match[2] };
+}
+
+function positionSlashMenu(block) {
+  const menu = $('slash-menu');
+  if (!menu || !state.slashOpen) return;
+  const sel = window.getSelection();
+  let rect = null;
+  if (sel && sel.rangeCount) {
+    const r = sel.getRangeAt(0).getBoundingClientRect();
+    if (r && (r.width || r.height || r.top || r.left)) rect = r;
+  }
+  if (!rect && block) rect = block.getBoundingClientRect();
+  if (!rect) return;
+  const margin = 10;
+  const menuW = menu.offsetWidth || 256;
+  const menuH = menu.offsetHeight || 300;
+  let left = Math.min(window.innerWidth - menuW - margin, Math.max(margin, rect.left));
+  let top = rect.bottom + 6;
+  if (top + menuH > window.innerHeight - margin) top = Math.max(margin, rect.top - menuH - 6);
+  menu.style.left = Math.round(left) + 'px';
+  menu.style.top = Math.round(top) + 'px';
+}
+
+function renderSlashMenu() {
+  const menu = $('slash-menu');
+  if (!menu) return;
+  if (!state.slashOpen) { menu.classList.add('hidden'); return; }
+  state.slashItems = slashItemsFor(state.slashQuery);
+  if (state.slashIndex >= state.slashItems.length) state.slashIndex = Math.max(0, state.slashItems.length - 1);
+  if (!state.slashItems.length) {
+    menu.innerHTML = '<div class="slash-empty">Aucune commande pour « ' + escapeHtml(state.slashQuery) + ' ».</div>';
+  } else {
+    let html = '';
+    let lastGroup = '';
+    state.slashItems.forEach(function (item, index) {
+      if (item.group !== lastGroup) {
+        if (lastGroup) html += '</div>';
+        html += '<div class="slash-group"><div class="slash-group-title">' + escapeHtml(item.group) + '</div>';
+        lastGroup = item.group;
+      }
+      html += '<button type="button" class="slash-item' + (index === state.slashIndex ? ' is-selected' : '') + '" data-slash-index="' + index + '" role="option" aria-selected="' + (index === state.slashIndex ? 'true' : 'false') + '">' +
+        '<span class="slash-icon">' + escapeHtml(item.icon) + '</span>' +
+        '<span>' + escapeHtml(item.label) + '</span>' +
+        (item.hint ? '<span class="hint">' + escapeHtml(item.hint) + '</span>' : '') + '</button>';
+    });
+    html += '</div>';
+    html += '<div class="slash-foot"><span>↑↓ choisir</span><span>Entrée valider · Échap fermer</span></div>';
+    menu.innerHTML = html;
+  }
+  menu.classList.remove('hidden');
+  positionSlashMenu(state.slashBlock || currentBlock());
+}
+
+function updateSlashFromCaret() {
+  const trigger = detectSlashTrigger();
+  if (!trigger) {
+    if (state.slashOpen) closeSlashMenu();
+    return;
+  }
+  state.slashOpen = true;
+  state.slashBlock = trigger.block;
+  state.slashQuery = trigger.query;
+  if (!state.slashItems.length || state.slashIndex >= slashItemsFor(state.slashQuery).length) state.slashIndex = 0;
+  renderSlashMenu();
+}
+
+function closeSlashMenu() {
+  state.slashOpen = false;
+  state.slashQuery = '';
+  state.slashBlock = null;
+  state.slashItems = [];
+  state.slashIndex = 0;
+  const menu = $('slash-menu');
+  if (menu) {
+    menu.classList.add('hidden');
+    menu.innerHTML = '';
+  }
+}
+
+function stripSlashQuery(block, query) {
+  if (!block) return;
+  const text = block.textContent || '';
+  const token = '/' + (query || '');
+  const index = text.lastIndexOf(token);
+  if (index >= 0) {
+    block.textContent = text.slice(0, index) + text.slice(index + token.length);
+    setCaret(block, 'end');
+  }
+}
+
+function applySlashBlockType(block, type) {
+  if (!block) return;
+  if (type === 'hr') {
+    if ((block.textContent || '').trim() === '') {
+      block.dataset.type = 'hr';
+      block.classList.add('md-hr');
+      block.setAttribute('contenteditable', 'false');
+      block.innerHTML = '<hr>';
+      createBlockAfter(block, 'p');
+    } else {
+      const sep = document.createElement('div');
+      sep.className = 'blk md-hr';
+      sep.setAttribute('data-type', 'hr');
+      sep.setAttribute('contenteditable', 'false');
+      sep.innerHTML = '<hr>';
+      block.insertAdjacentElement('afterend', sep);
+      createBlockAfter(sep, 'p');
+    }
+    updateToc();
+    markDirty();
+    return;
+  }
+  block.dataset.type = type;
+  block.classList.toggle('md-li', type === 'li');
+  block.setAttribute('contenteditable', 'true');
+  if (!(block.textContent || '').trim()) setCaret(block, 'start');
+  else setCaret(block, 'end');
+  updateToc();
+  markDirty();
+  updateSubline();
+}
+
+function executeSlashItem(index) {
+  const item = state.slashItems[index];
+  if (!item) return;
+  const block = state.slashBlock;
+  const query = state.slashQuery;
+  closeSlashMenu();
+  if (block && block.isConnected) {
+    stripSlashQuery(block, query);
+    if (item.blockType) {
+      applySlashBlockType(block, item.blockType);
+      return;
+    }
+    markDirty();
+    updateToc();
+    updateSubline();
+  }
+  if (item.command) runCommand(item.command);
 }
 
 function insertPlainText(text) {
@@ -744,6 +962,7 @@ function showLibrary(trash) {
 // ------------------------------------------------------------
 
 function showView(view) {
+  closeSlashMenu();
   state.view = view;
   const views = {
     editor: $('editor-shell'),
@@ -911,6 +1130,7 @@ function closeMenu() {
 }
 
 function toggleMenu() {
+  closeSlashMenu();
   const menu = $('main-menu');
   if (!menu) return;
   const hidden = menu.classList.toggle('hidden');
@@ -1028,6 +1248,7 @@ function renderPalette(query) {
 }
 
 function openPalette(mode) {
+  closeSlashMenu();
   state.paletteMode = mode || 'commands';
   state.paletteIndex = 0;
   const overlay = $('palette-overlay');
@@ -1289,6 +1510,7 @@ function showHelp() {
     '<h2>Aide et raccourcis</h2>' +
     '<div class="modal-help">' +
     '<p><strong>Markdown vivant :</strong> tapez <code># </code>, <code>## </code>, <code>&gt; </code>, <code>- </code> puis espace pour transformer le bloc ; <code>---</code> puis Entrée pour un séparateur ; <code>**gras**</code>, <code>*italique*</code>, <code>`code`</code> se forment pendant la frappe.</p>' +
+    '<p><strong>Menu slash :</strong> tapez <code>/</code> dans le texte pour ouvrir la liste des commandes au niveau du curseur (Titre 1/2/3, Citation, Liste, Séparateur, actions). Continuez à taper pour filtrer, <kbd>↑</kbd><kbd>↓</kbd> pour choisir, <kbd>Entrée</kbd> pour valider, <kbd>Échap</kbd> pour fermer.</p>' +
     '<p><strong>Raccourcis :</strong><br>' +
     '<kbd>Ctrl</kbd>+<kbd>K</kbd> palette de commandes · <kbd>Ctrl</kbd>+<kbd>P</kbd> basculer de document · <kbd>Ctrl</kbd>+<kbd>S</kbd> enregistrer · <kbd>Ctrl</kbd>+<kbd>E</kbd> exporter en .md · <kbd>Ctrl</kbd>+<kbd>L</kbd> mode lecture · <kbd>Ctrl</kbd>+<kbd>N</kbd> nouveau document · <kbd>F1</kbd> aide · <kbd>Échap</kbd> fermer.</p>' +
     '<p><strong>Stockage :</strong> vos documents restent sur cet appareil (SQLite dans l’application, repli localStorage dans le navigateur).</p>' +
@@ -1340,6 +1562,22 @@ function bindEvents() {
   surface.addEventListener('paste', handlePaste);
   surface.addEventListener('scroll', updateEditorProgress, true);
   $('editor-scroll').addEventListener('scroll', updateEditorProgress, { passive: true });
+  $('editor-scroll').addEventListener('scroll', function () { if (state.slashOpen) closeSlashMenu(); }, { passive: true });
+
+  // Menu slash au curseur
+  const slashMenu = $('slash-menu');
+  if (slashMenu) {
+    slashMenu.addEventListener('mousedown', function (event) { event.preventDefault(); });
+    slashMenu.addEventListener('click', function (event) {
+      const item = event.target.closest('[data-slash-index]');
+      if (!item) return;
+      event.preventDefault();
+      executeSlashItem(parseInt(item.getAttribute('data-slash-index'), 10));
+    });
+  }
+  document.addEventListener('mousedown', function (event) {
+    if (state.slashOpen && !slashMenu.contains(event.target)) closeSlashMenu();
+  });
 
   // Panneaux
   $('open-library-btn').addEventListener('click', function () { showLibrary(false); });
@@ -1469,6 +1707,7 @@ function bindEvents() {
     if (event.key === 'F1') { event.preventDefault(); showHelp(); return; }
     if (event.key === 'F11') { event.preventDefault(); toggleFullscreen(); return; }
     if (event.key === 'Escape') {
+      if (state.slashOpen) { closeSlashMenu(); return; }
       if (!$('modal-overlay').classList.contains('hidden')) { hideModal(); return; }
       if (!$('palette-overlay').classList.contains('hidden')) { closePalette(); return; }
       if (!$('main-menu').classList.contains('hidden')) { closeMenu(); return; }
