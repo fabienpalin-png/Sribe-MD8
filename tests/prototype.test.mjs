@@ -3,7 +3,8 @@
 import {
   escapeHtml, renderInline, detectPrefixTransform, parseMarkdown,
   blocksToMarkdown, blocksToHtml, tocFromBlocks, countWords,
-  parseImageMarkdown, formatImageMarkdown, parseTableMarkdown, formatTableMarkdown
+  parseImageMarkdown, formatImageMarkdown, parseTableMarkdown, formatTableMarkdown,
+  slugifyHeading, headingAnchors
 } from '../src/js/markdown.js';
 import { computeStatistics, normalizeMarkdownToText, tokenizeWords, splitSentences, countWordOccurrences } from '../src/js/stats.js';
 import { predictCompletions, predictNextWords, currentWordContext, applyCase, isAgreeingCandidate, setDictionary, isDictionaryLoaded, getDictionarySize, isDictionaryWord } from '../src/js/prediction.js';
@@ -30,6 +31,7 @@ check('inline underscore bold', renderInline('__gras__') === '<strong>gras</stro
 check('inline underscore italic', renderInline('_italique_') === '<em>italique</em>');
 check('inline strike', renderInline('~~barré~~') === '<s>barré</s>');
 check('inline doc link', renderInline('[Suite](doc:doc_123)') === '<a href="doc:doc_123" data-doc-id="doc_123" class="md-doc-link">Suite</a>');
+check('inline doc link anchor', renderInline('[Suite](doc:doc_123#mon-titre)').includes('href="doc:doc_123#mon-titre"') && renderInline('[Suite](doc:doc_123#mon-titre)').includes('data-doc-anchor="mon-titre"'));
 check('inline mailto link', renderInline('[Écrire](mailto:test@example.fr)').includes('href="mailto:test@example.fr"'));
 check('inline internal image', renderInline('![Photo](img:img_1)').includes('data-image-id="img_1"') && renderInline('![Photo](img:img_1)').includes('alt="Photo"'));
 check('inline external image', renderInline('![Photo](https://example.fr/a.png)').includes('src="https://example.fr/a.png"'));
@@ -37,7 +39,14 @@ check('inline external image', renderInline('![Photo](https://example.fr/a.png)'
 // --- Images et tableaux -------------------------------------------
 check('image markdown format', formatImageMarkdown('Mon été', 'img:img_1', 'lg', 'left') === '![Mon été](img:img_1){size=lg align=left}');
 const imgParsed = parseImageMarkdown('![Paysage](img:img_42){size=sm align=right}');
-check('image markdown parse', imgParsed && imgParsed.alt === 'Paysage' && imgParsed.src === 'img:img_42' && imgParsed.size === 'sm' && imgParsed.align === 'right');
+check('image markdown parse', imgParsed && imgParsed.alt === 'Paysage' && imgParsed.src === 'img:img_42' && imgParsed.size === 'sm' && imgParsed.align === 'right' && imgParsed.color === 'color');
+check('image markdown color', formatImageMarkdown('Photo', 'img:img_1', 'md', 'center', 'bw') === '![Photo](img:img_1){color=bw}' && parseImageMarkdown('![Photo](img:img_1){color=bw}').color === 'bw');
+check('image html color class', blocksToHtml([{ type: 'image', text: '![Photo](img:img_1){size=lg color=bw}' }]).includes('color-bw') && blocksToHtml([{ type: 'image', text: '![Photo](img:img_1){size=lg color=bw}' }]).includes('data-img-color'));
+check('heading slug accents', slugifyHeading('Été à Paris !') === 'ete-a-paris');
+const headingList = parseMarkdown('# Titre\n\n## Sous-titre\n\n## Sous-titre');
+const headingInfos = headingAnchors(headingList);
+check('heading anchors unique', headingInfos.length === 3 && headingInfos[1].anchor === 'sous-titre' && headingInfos[2].anchor === 'sous-titre-2');
+check('heading html anchor attr', blocksToHtml(headingList).includes('data-anchor="titre"') && blocksToHtml(headingList).includes('data-anchor="sous-titre-2"'));
 const imgBlocks = parseMarkdown('![Paysage](img:img_42){size=sm align=right}');
 check('parse image block', imgBlocks.length === 1 && imgBlocks[0].type === 'image' && imgBlocks[0].src === 'img:img_42');
 check('image roundtrip', blocksToMarkdown(imgBlocks) === '![Paysage](img:img_42){size=sm align=right}');

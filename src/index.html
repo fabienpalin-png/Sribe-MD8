@@ -125,6 +125,7 @@
               <button type="button" class="side-tab is-active" data-right-tab="toc" role="tab" aria-selected="true">Sommaire</button>
               <button type="button" class="side-tab" data-right-tab="stats" role="tab" aria-selected="false">Stats</button>
               <button type="button" class="side-tab" data-right-tab="proof" role="tab" aria-selected="false">Relecteur</button>
+              <button type="button" class="side-tab" data-right-tab="dictionary" role="tab" aria-selected="false" title="Dictionnaire">Dictionnaire</button>
               <button type="button" class="side-tab" data-right-tab="tools" role="tab" aria-selected="false" title="Outils">Outils</button>
             </div>
             <button class="panel-fold" id="fold-toc-btn" type="button" aria-label="Masquer le panneau de droite" title="Masquer le panneau (bordure à gauche pour le rouvrir)">
@@ -134,6 +135,16 @@
 
           <div class="right-panel-body" id="toc-panel">
             <nav class="toc-list" id="toc-list" aria-label="Titres du document"></nav>
+            <div class="toc-find">
+              <div class="toc-find-title">Rechercher et remplacer</div>
+              <input class="modal-input" id="fr-find" type="text" placeholder="Rechercher…" autocomplete="off" aria-label="Rechercher dans le document">
+              <input class="modal-input" id="fr-replace" type="text" placeholder="Remplacer par…" autocomplete="off" aria-label="Remplacer par">
+              <div class="toc-find-actions">
+                <button class="btn btn-ghost" id="fr-count-btn" type="button">Compter</button>
+                <button class="btn btn-accent" id="fr-all-btn" type="button">Tout remplacer</button>
+              </div>
+              <p id="fr-result" class="tool-status"></p>
+            </div>
             <div class="toc-progress">
               <div class="bar"><i id="toc-progress-bar"></i></div>
               <span id="toc-progress-text">0 mot</span>
@@ -153,19 +164,19 @@
             <div id="comments-content" class="hidden"></div>
           </div>
 
+          <div class="right-panel-body hidden" id="dictionary-panel">
+            <div class="dict-search">
+              <input class="modal-input" id="dict-input" type="text" placeholder="Rechercher un mot…" autocomplete="off" spellcheck="false">
+              <button class="btn btn-accent" id="dict-search-btn" type="button">Chercher</button>
+            </div>
+            <div class="dict-content" id="dict-content"></div>
+          </div>
+
           <div class="right-panel-body hidden" id="tools-panel">
             <div class="tools-launcher" id="tools-launcher">
-              <button class="tool-launch" type="button" data-tool-view="dictionary">
-                <strong>Dictionnaire</strong>
-                <span>Définitions, étymologie, synonymes, famille et mots proches.</span>
-              </button>
               <button class="tool-launch" type="button" data-tool-view="insert">
                 <strong>Insérer</strong>
                 <span>Lien vers un document ou une adresse externe ; tableau éditable.</span>
-              </button>
-              <button class="tool-launch" type="button" data-tool-view="find">
-                <strong>Rechercher</strong>
-                <span>Compter et remplacer dans le document en cours.</span>
               </button>
               <button class="tool-launch" type="button" data-tool-view="help">
                 <strong>Aide</strong>
@@ -180,14 +191,6 @@
             <div class="tool-view-head hidden" id="tools-view-head">
               <button class="tool-back-btn" id="tools-back-btn" type="button">← Outils</button>
               <strong id="tools-view-title"></strong>
-            </div>
-
-            <div class="tool-view hidden" id="tool-dictionary">
-              <div class="dict-search">
-                <input class="modal-input" id="dict-input" type="text" placeholder="Rechercher un mot…" autocomplete="off" spellcheck="false">
-                <button class="btn btn-accent" id="dict-search-btn" type="button">Chercher</button>
-              </div>
-              <div class="dict-content" id="dict-content"></div>
             </div>
 
             <div class="tool-view hidden" id="tool-insert">
@@ -207,6 +210,8 @@
                 <div id="link-doc-fields" class="hidden">
                   <label class="field-label" for="link-doc-select">Document cible</label>
                   <select class="app-select link-doc-select" id="link-doc-select"></select>
+                  <label class="field-label" for="link-doc-anchor">Ancre vers un titre</label>
+                  <select class="app-select link-doc-select" id="link-doc-anchor"></select>
                 </div>
                 <p class="form-error hidden" id="link-error"></p>
                 <div class="tool-actions">
@@ -229,21 +234,38 @@
                 </div>
                 <p class="tool-status hidden" id="table-status"></p>
               </section>
-            </div>
 
-            <div class="tool-view hidden" id="tool-find">
-              <section class="tool-card">
-                <h3>Rechercher et remplacer</h3>
-                <p class="tool-hint">Dans le document en cours. Le remplacement agit sur le texte Markdown des blocs.</p>
-                <label class="field-label" for="fr-find">Rechercher</label>
-                <input class="modal-input" id="fr-find" type="text" placeholder="Rechercher…" autocomplete="off">
-                <label class="field-label" for="fr-replace">Remplacer par</label>
-                <input class="modal-input" id="fr-replace" type="text" placeholder="Remplacer par…" autocomplete="off">
-                <p id="fr-result" class="tool-status"></p>
-                <div class="tool-actions">
-                  <button class="btn btn-ghost" id="fr-count-btn" type="button">Compter</button>
-                  <button class="btn btn-accent" id="fr-all-btn" type="button">Tout remplacer</button>
+              <section class="tool-card" id="image-tool-card">
+                <h3>Insérer une image</h3>
+                <p class="tool-hint">Choisissez une image du disque, sa taille, son alignement et sa couleur. Elle est copiée dans la bibliothèque locale.</p>
+                <div class="table-form-grid">
+                  <label>Taille
+                    <select class="app-select" id="image-insert-size">
+                      <option value="sm">Petite (S)</option>
+                      <option value="md" selected>Moyenne (M)</option>
+                      <option value="lg">Grande (L)</option>
+                    </select>
+                  </label>
+                  <label>Couleur
+                    <select class="app-select" id="image-insert-color">
+                      <option value="color" selected>Couleur</option>
+                      <option value="bw">Noir et blanc</option>
+                      <option value="sepia">Sépia</option>
+                    </select>
+                  </label>
                 </div>
+                <label class="field-label" for="image-insert-align">Alignement</label>
+                <select class="app-select link-doc-select" id="image-insert-align">
+                  <option value="left">Gauche</option>
+                  <option value="center" selected>Centrer</option>
+                  <option value="right">Droite</option>
+                </select>
+                <p class="form-error hidden" id="image-insert-error"></p>
+                <div class="tool-actions">
+                  <button class="btn btn-accent" id="image-insert-btn" type="button">Choisir une image…</button>
+                  <button class="btn btn-ghost" id="image-open-library-btn" type="button">Bibliothèque d’images</button>
+                </div>
+                <p class="tool-status hidden" id="image-tool-status"></p>
               </section>
             </div>
 

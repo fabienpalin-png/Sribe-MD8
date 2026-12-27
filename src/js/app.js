@@ -4,7 +4,8 @@
 import {
   parseMarkdown, blocksToMarkdown, blocksToHtml, renderInline,
   detectPrefixTransform, tocFromBlocks, countWords, escapeHtml,
-  parseImageMarkdown, formatImageMarkdown, parseTableMarkdown, formatTableMarkdown
+  parseImageMarkdown, formatImageMarkdown, parseTableMarkdown, formatTableMarkdown,
+  headingAnchors
 } from './markdown.js';
 import { storage, newId } from './storage.js';
 import { computeStatistics, formatDecimal, escapeRegExp, countWordOccurrences } from './stats.js';
@@ -91,6 +92,7 @@ const state = {
   pendingImageMode: null,
   pendingImageInsert: null,
   pendingImageReplace: null,
+  pendingImageOptions: null,
   pendingImageDeleteId: '',
   prediction: { items: [], index: 0, context: null, suppress: false },
   storageMode: 'localStorage',
@@ -669,7 +671,8 @@ function readBlocksFromDom() {
           el.getAttribute('data-alt') || '',
           el.getAttribute('data-src') || '',
           el.getAttribute('data-size') || 'md',
-          el.getAttribute('data-align') || 'center'
+          el.getAttribute('data-align') || 'center',
+          el.getAttribute('data-color') || 'color'
         )
       });
       return;
@@ -834,29 +837,28 @@ function updateToc() {
 // ------------------------------------------------------------
 
 const TOOL_VIEW_TITLES = {
-  dictionary: 'Dictionnaire',
   insert: 'Insérer',
-  find: 'Rechercher et remplacer',
   help: 'Aide',
   about: 'À propos'
 };
 
 function setRightPanelTab(tab) {
-  state.rightPanelTab = (tab === 'stats' || tab === 'proof' || tab === 'tools') ? tab : 'toc';
+  const valid = ['toc', 'stats', 'proof', 'dictionary', 'tools'];
+  state.rightPanelTab = valid.indexOf(tab) !== -1 ? tab : 'toc';
   const tabs = document.querySelectorAll('#right-panel-tabs .side-tab');
   tabs.forEach(function (btn) {
     const active = btn.getAttribute('data-right-tab') === state.rightPanelTab;
     btn.classList.toggle('is-active', active);
     btn.setAttribute('aria-selected', active ? 'true' : 'false');
   });
-  ['toc', 'stats', 'proof', 'tools'].forEach(function (name) {
+  ['toc', 'stats', 'proof', 'dictionary', 'tools'].forEach(function (name) {
     const panel = $(name + '-panel');
     if (panel) panel.classList.toggle('hidden', state.rightPanelTab !== name);
   });
   const shell = $('editor-shell');
   if (shell) {
     shell.classList.toggle('proof-open', state.rightPanelTab === 'proof');
-    shell.classList.toggle('tool-open', state.rightPanelTab === 'tools');
+    shell.classList.toggle('tool-open', state.rightPanelTab === 'tools' || state.rightPanelTab === 'dictionary');
   }
   applyPanelWidths();
   const proofBtn = $('proofread-btn');
@@ -870,6 +872,12 @@ function setRightPanelTab(tab) {
     clearCommentHighlights();
   }
   if (state.rightPanelTab === 'tools') applyToolView();
+  if (state.rightPanelTab === 'dictionary') {
+    ensureLexique();
+    ensureSynonyms();
+    const input = $('dict-input');
+    renderDictionaryEntry(input && input.value ? input.value : '');
+  }
 }
 
 function showRightPanel(tab) {
@@ -890,7 +898,7 @@ function applyToolView() {
   const launcher = $('tools-launcher');
   const head = $('tools-view-head');
   const title = $('tools-view-title');
-  const views = ['dictionary', 'insert', 'find', 'help', 'about'];
+  const views = ['insert', 'help', 'about'];
   const active = state.toolView || '';
   if (launcher) launcher.classList.toggle('hidden', Boolean(active));
   if (head) head.classList.toggle('hidden', !active);
@@ -900,16 +908,8 @@ function applyToolView() {
   });
   if (title) title.textContent = TOOL_VIEW_TITLES[active] || '';
   if (!active) return;
-  if (active === 'dictionary') {
-    ensureLexique();
-    ensureSynonyms();
-    const input = $('dict-input');
-    renderDictionaryEntry(input && input.value ? input.value : '');
-  } else if (active === 'insert') {
+  if (active === 'insert') {
     prepareInsertPanel();
-  } else if (active === 'find') {
-    const input = $('fr-find');
-    if (input) setTimeout(function () { input.focus(); input.select(); }, 30);
   } else if (active === 'help') {
     renderHelpTool();
   }
@@ -2446,7 +2446,7 @@ function renderDictionaryEntry(word) {
 }
 
 function openDictionaryModal(initialWord) {
-  openToolView('dictionary');
+  showRightPanel('dictionary');
   const input = $('dict-input');
   if (!input) return;
   if (initialWord != null && String(initialWord).trim()) {
@@ -3597,6 +3597,11 @@ function openImagePicker(mode, options) {
   const opts = options || {};
   state.pendingImageMode = mode || 'insert';
   state.pendingImageInsert = { afterBlock: opts.afterBlock || currentBlock() };
+  state.pendingImageOptions = {
+    size: opts.size || 'md',
+    align: opts.align || 'center',
+    color: opts.color || 'color'
+  };
   state.pendingImageReplace = opts.replaceFigure || null;
   const input = $('image-file-input');
   if (!input) return;
@@ -3645,8 +3650,11 @@ async function importAndInsertImages(files, options) {
     return imported;
   }
   if (opts.library) return imported;
+  const size = /^(sm|md|lg)$/.test(opts.size || '') ? opts.size : 'md';
+  const align = /^(left|center|right)$/.test(opts.align || '') ? opts.align : 'center';
+  const color = /^(color|bw|sepia)$/.test(opts.color || '') ? opts.color : 'color';
   const htmlList = imported.map(function (meta) {
-    const md = formatImageMarkdown(imageAltFromName(meta.name), 'img:' + meta.id, 'md', 'center');
+    const md = formatImageMarkdown(imageAltFromName(meta.name), 'img:' + meta.id, size, align, color);
     return blocksToHtml([{ type: 'image', text: md }]);
   });
   const placed = insertBlockHtmlList(htmlList, { afterBlock: opts.afterBlock || (state.pendingImageInsert && state.pendingImageInsert.afterBlock) });
@@ -3660,10 +3668,12 @@ async function handleImageInputChange(event) {
   input.value = '';
   const mode = state.pendingImageMode || 'insert';
   const pending = state.pendingImageInsert || {};
+  const imageOptions = state.pendingImageOptions || {};
   const replaceFigure = state.pendingImageReplace;
   state.pendingImageMode = null;
   state.pendingImageInsert = null;
   state.pendingImageReplace = null;
+  state.pendingImageOptions = null;
   if (!files.length) return;
   if (mode === 'replace' && replaceFigure) {
     await importAndInsertImages([files[0]], { replaceFigure: replaceFigure, afterBlock: pending.afterBlock });
@@ -3671,7 +3681,17 @@ async function handleImageInputChange(event) {
     const imported = await importAndInsertImages(files, { library: true });
     if (imported.length) openImageLibraryModal();
   } else {
-    await importAndInsertImages(files, { afterBlock: pending.afterBlock });
+    const imported = await importAndInsertImages(files, {
+      afterBlock: pending.afterBlock,
+      size: imageOptions.size,
+      align: imageOptions.align,
+      color: imageOptions.color
+    });
+    const statusEl = $('image-tool-status');
+    if (imported.length && statusEl) {
+      statusEl.textContent = 'Image importée et insérée.';
+      statusEl.classList.remove('hidden');
+    }
   }
 }
 
@@ -3679,12 +3699,25 @@ function refreshImageToolbar(figure) {
   if (!figure) return;
   const size = figure.getAttribute('data-size') || 'md';
   const align = figure.getAttribute('data-align') || 'center';
+  const color = figure.getAttribute('data-color') || 'color';
   figure.querySelectorAll('[data-img-action^="size-"]').forEach(function (btn) {
     btn.classList.toggle('is-active', btn.getAttribute('data-img-action') === 'size-' + size);
   });
   figure.querySelectorAll('[data-img-action^="align-"]').forEach(function (btn) {
     btn.classList.toggle('is-active', btn.getAttribute('data-img-action') === 'align-' + align);
   });
+  const colorSelect = figure.querySelector('[data-img-color]');
+  if (colorSelect) colorSelect.value = color;
+}
+
+function setImageColor(figure, color) {
+  if (!figure) return;
+  const next = /^(color|bw|sepia)$/.test(color || '') ? color : 'color';
+  figure.setAttribute('data-color', next);
+  figure.classList.remove('color-color', 'color-bw', 'color-sepia');
+  figure.classList.add('color-' + next);
+  refreshImageToolbar(figure);
+  finishBlockEdit();
 }
 
 function handleImageAction(button) {
@@ -4047,8 +4080,14 @@ function normalizeExternalHref(raw) {
 function applyLinkToAnchor(anchor, text, target) {
   anchor.textContent = text;
   if (/^doc:/i.test(target)) {
+    const rest = target.slice(4);
+    const hashIndex = rest.indexOf('#');
+    const docId = hashIndex >= 0 ? rest.slice(0, hashIndex) : rest;
+    const docAnchor = hashIndex >= 0 ? rest.slice(hashIndex + 1) : '';
     anchor.setAttribute('href', target);
-    anchor.setAttribute('data-doc-id', target.slice(4));
+    anchor.setAttribute('data-doc-id', docId);
+    if (docAnchor) anchor.setAttribute('data-doc-anchor', docAnchor);
+    else anchor.removeAttribute('data-doc-anchor');
     anchor.classList.add('md-doc-link');
     anchor.removeAttribute('target');
     anchor.removeAttribute('rel');
@@ -4066,22 +4105,46 @@ function applyLinkToAnchor(anchor, text, target) {
   }
 }
 
-async function openInternalDocLink(id) {
+function scrollToHeadingAnchor(anchor) {
+  if (!anchor) return;
+  const surface = $('editor-surface');
+  if (!surface) return;
+  const safe = String(anchor).replace(/\\/g, '\\\\').replace(/"/g, '\\"');
+  const target = surface.querySelector('.blk[data-anchor="' + safe + '"]');
+  if (!target) return;
+  target.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  target.classList.add('is-anchor-target');
+  setTimeout(function () { target.classList.remove('is-anchor-target'); }, 2400);
+  if (target.getAttribute('contenteditable') !== 'false') focusBlock(target, 'start');
+}
+
+async function openInternalDocLink(id, anchor) {
   if (!id) return;
-  if (state.current && state.current.id === id) return;
+  if (state.current && state.current.id === id) {
+    if (anchor) scrollToHeadingAnchor(anchor);
+    return;
+  }
   const doc = await storage.loadDoc(id);
   if (!doc || doc.deletedAt != null) {
     await infoDialog('Document introuvable', 'Le document lié est introuvable ou a été supprimé de la bibliothèque.');
     return;
   }
-  await openDoc(id, { focus: true });
+  await openDoc(id, { focus: !anchor });
+  if (anchor) scrollToHeadingAnchor(anchor);
 }
 
 function openLinkFromElement(anchor) {
   if (!anchor) return;
   const href = anchor.getAttribute('href') || '';
-  const docId = anchor.getAttribute('data-doc-id') || (/^doc:/i.test(href) ? href.slice(4) : '');
-  if (docId) { openInternalDocLink(docId); return; }
+  let rawDoc = /^doc:/i.test(href) ? href.slice(4) : '';
+  let docAnchor = anchor.getAttribute('data-doc-anchor') || '';
+  if (!rawDoc) rawDoc = anchor.getAttribute('data-doc-id') || '';
+  if (rawDoc.indexOf('#') >= 0) {
+    if (!docAnchor) docAnchor = rawDoc.slice(rawDoc.indexOf('#') + 1);
+    rawDoc = rawDoc.slice(0, rawDoc.indexOf('#'));
+  }
+  const docId = anchor.getAttribute('data-doc-id') || rawDoc;
+  if (docId) { openInternalDocLink(docId, docAnchor); return; }
   if (/^https?:\/\//i.test(href)) {
     window.open(href, '_blank', 'noopener');
     return;
@@ -4104,6 +4167,30 @@ function refreshLinkDocOptions(selectedId) {
   }
   const docKindBtn = document.querySelector('#tool-insert [data-link-kind="doc"]');
   if (docKindBtn) docKindBtn.disabled = !docs.length;
+}
+
+async function refreshLinkAnchorOptions(docId, selectedAnchor) {
+  const select = $('link-doc-anchor');
+  if (!select) return;
+  select.disabled = false;
+  select.innerHTML = '<option value="">Début du document</option>';
+  if (!docId) return;
+  const doc = await storage.loadDoc(docId);
+  const currentDocSelect = $('link-doc-select');
+  if (!currentDocSelect || currentDocSelect.value !== docId) return;
+  if (!doc) return;
+  const anchors = headingAnchors(parseMarkdown(doc.markdown || ''));
+  if (!anchors.length) {
+    select.innerHTML = '<option value="">Aucun titre dans ce document</option>';
+    select.disabled = true;
+    return;
+  }
+  select.disabled = false;
+  select.innerHTML = '<option value="">Début du document</option>' + anchors.map(function (item) {
+    const indent = item.level > 1 ? '— '.repeat(item.level - 1) : '';
+    return '<option value="' + escapeHtml(item.anchor) + '"' + (item.anchor === selectedAnchor ? ' selected' : '') + '>' +
+      escapeHtml(indent + (item.text || item.anchor)) + '</option>';
+  }).join('');
 }
 
 function currentLinkPanelKind() {
@@ -4130,6 +4217,7 @@ function setLinkPanelKind(kind) {
 function prepareInsertPanel() {
   const select = $('link-doc-select');
   refreshLinkDocOptions(select ? select.value : '');
+  refreshLinkAnchorOptions(select ? select.value : '', '');
   if (currentLinkPanelKind() === 'doc' && (!select || select.disabled)) setLinkPanelKind('external');
   const err = $('link-error');
   if (err) err.classList.add('hidden');
@@ -4153,6 +4241,7 @@ function resetLinkPanel() {
   const status = $('link-status');
   if (status) { status.textContent = ''; status.classList.add('hidden'); }
   refreshLinkDocOptions('');
+  refreshLinkAnchorOptions('', '');
   setLinkPanelKind('external');
 }
 
@@ -4187,11 +4276,15 @@ function openLinkDialog(options) {
   const initialHref = anchor ? (anchor.getAttribute('href') || '') : '';
   const initialLabel = anchor ? (anchor.textContent || '') : (range ? range.toString() : '');
   let kind = /^doc:/i.test(initialHref) ? 'doc' : 'external';
-  const initialDocId = /^doc:/i.test(initialHref) ? initialHref.slice(4) : '';
+  const initialRest = /^doc:/i.test(initialHref) ? initialHref.slice(4) : '';
+  const initialHash = initialRest.indexOf('#');
+  const initialDocId = initialHash >= 0 ? initialRest.slice(0, initialHash) : initialRest;
+  const initialAnchor = initialHash >= 0 ? initialRest.slice(initialHash + 1) : (anchor ? (anchor.getAttribute('data-doc-anchor') || '') : '');
   state.panelLinkAnchor = anchor;
   state.panelLinkRange = range ? range.cloneRange() : null;
   openToolView('insert');
   refreshLinkDocOptions(initialDocId);
+  refreshLinkAnchorOptions(initialDocId, initialAnchor);
   if (kind === 'doc') {
     const select = $('link-doc-select');
     if (!select || select.disabled) kind = 'external';
@@ -4242,7 +4335,9 @@ function submitLinkPanel() {
       showError('Choisissez un document dans la liste.');
       return;
     }
-    target = 'doc:' + docSelect.value;
+    const anchorSelect = $('link-doc-anchor');
+    const anchorValue = anchorSelect && !anchorSelect.disabled ? anchorSelect.value : '';
+    target = 'doc:' + docSelect.value + (anchorValue ? '#' + anchorValue : '');
     if (!text) {
       const opt = docSelect.options[docSelect.selectedIndex];
       text = opt ? opt.textContent : 'Document';
@@ -4316,6 +4411,7 @@ function submitLinkPanel() {
       statusEl.classList.remove('hidden');
     }
     refreshLinkDocOptions('');
+    refreshLinkAnchorOptions('', '');
     setLinkPanelKind('external');
   }
 }
@@ -5342,7 +5438,13 @@ function findReplaceAllInDocument(needle, replacement) {
 }
 
 function openFindReplace() {
-  openToolView('find');
+  if (state.view !== 'editor') showView('editor');
+  if (!state.panelToc) {
+    state.panelToc = true;
+    persistPanelVisibility();
+    applyPanels();
+  }
+  setRightPanelTab('toc');
   const input = $('fr-find');
   if (input) setTimeout(function () { input.focus(); input.select(); }, 40);
 }
@@ -5589,7 +5691,7 @@ function renderHelpTool() {
     '<p><strong>Code Markdown brut :</strong> bouton <code>MD</code> en haut à droite ou <kbd>Ctrl</kbd>+<kbd>Maj</kbd>+<kbd>M</kbd> pour afficher/éditer le Markdown source, puis revenir à l’aperçu.</p>' +
     '<p><strong>Relecteur :</strong> bouton ✓ en haut à droite, <kbd>Ctrl</kbd>+<kbd>R</kbd> ou onglet « Relecteur » du panneau de droite. Correcteur local Grammalecte hors ligne : fautes surlignées par couleur, suggestions cliquables, remplacer / ignorer / tout corriger. <strong>Clic droit sur un mot surligné</strong> : propositions à valider directement.</p>' +
     '<p><strong>Bibliothèque (colonne de gauche) :</strong> onglets <strong>Docs</strong> (recherche, nouveau, importer, ouvrir un .md lié ; épingler, dupliquer, renommer en ligne, exporter, corbeille), <strong>Images</strong> (importer, insérer, renommer en ligne, supprimer en deux clics ; <code>/image</code>, glisser-déposer ou collage), <strong>Corbeille</strong> (restaurer, supprimer définitivement) et <strong>Histo</strong> (versions du document courant : créer, prévisualiser, restaurer).</p>' +
-    '<p><strong>Outils dans la colonne de droite :</strong> onglet « Outils » : <strong>Dictionnaire</strong> (définitions et étymologies Littré, synonymes, famille, mots proches — aussi <code>/dictionnaire</code> ou clic droit sur un mot), <strong>Insérer</strong> (lien vers un document ou une adresse externe, tableau éditable — aussi <code>/lien</code>, <code>/tableau</code>), <strong>Rechercher</strong> (<kbd>Ctrl</kbd>+<kbd>H</kbd>), <strong>Aide</strong> (<kbd>F1</kbd>) et <strong>À propos</strong>.</p>' +
+    '<p><strong>Panneau de droite :</strong> onglets <strong>Sommaire</strong> (avec <strong>Rechercher et remplacer</strong> intégré, <kbd>Ctrl</kbd>+<kbd>H</kbd>), <strong>Stats</strong>, <strong>Relecteur</strong>, <strong>Dictionnaire</strong> (définitions et étymologies Littré, synonymes, famille, mots proches — aussi <code>/dictionnaire</code> ou clic droit sur un mot) et <strong>Outils</strong> (<strong>Insérer</strong> : lien externe ou vers un document avec ancre vers un titre, tableau éditable, image avec taille S/M/L, alignement et couleur couleur/noir et blanc/sépia — aussi <code>/lien</code>, <code>/tableau</code>, <code>/image</code> ; <strong>Aide</strong> <kbd>F1</kbd> et <strong>À propos</strong>).</p>' +
     '<p><strong>Panneaux :</strong> glissez la bordure verticale entre le document et un panneau pour modifier sa largeur (double-clic ou <kbd>Origine</kbd> pour la largeur par défaut, flèches au clavier). Les boutons de repli dans l’en-tête de chaque panneau, ou le menu Affichage, masquent un panneau ; un onglet sur le bord permet de le réafficher.</p>' +
     '<p><strong>Raccourcis :</strong><br>' +
     '<kbd>Ctrl</kbd>+<kbd>K</kbd> palette de commandes · <kbd>Ctrl</kbd>+<kbd>P</kbd> basculer de document · <kbd>Ctrl</kbd>+<kbd>S</kbd> enregistrer · <kbd>Ctrl</kbd>+<kbd>E</kbd> exporter en .md · <kbd>Ctrl</kbd>+<kbd>L</kbd> mode lecture · <kbd>Ctrl</kbd>+<kbd>N</kbd> nouveau document · <kbd>Ctrl</kbd>+<kbd>,</kbd> réglages · <kbd>Ctrl</kbd>+<kbd>Maj</kbd>+<kbd>M</kbd> code Markdown brut · <kbd>F1</kbd> aide · <kbd>Échap</kbd> fermer.</p>' +
@@ -5641,6 +5743,12 @@ function bindEvents() {
   surface.addEventListener('focusin', function (event) {
     const cell = event.target && event.target.closest ? event.target.closest('.md-table th, .md-table td') : null;
     if (cell) state.activeTableCell = cell;
+  });
+  surface.addEventListener('change', function (event) {
+    const colorSelect = event.target && event.target.closest ? event.target.closest('[data-img-color]') : null;
+    if (!colorSelect) return;
+    const figure = colorSelect.closest('.md-image-block');
+    if (figure) setImageColor(figure, colorSelect.value);
   });
   surface.addEventListener('paste', handlePaste);
   surface.addEventListener('scroll', updateEditorProgress, true);
@@ -6049,10 +6157,17 @@ function bindEvents() {
       const anchor = event.target && event.target.closest ? event.target.closest('a[href]') : null;
       if (!anchor) return;
       const href = anchor.getAttribute('href') || '';
-      const docId = anchor.getAttribute('data-doc-id') || (/^doc:/i.test(href) ? href.slice(4) : '');
+      let rawDoc = /^doc:/i.test(href) ? href.slice(4) : '';
+      let docAnchor = anchor.getAttribute('data-doc-anchor') || '';
+      if (!rawDoc) rawDoc = anchor.getAttribute('data-doc-id') || '';
+      if (rawDoc.indexOf('#') >= 0) {
+        if (!docAnchor) docAnchor = rawDoc.slice(rawDoc.indexOf('#') + 1);
+        rawDoc = rawDoc.slice(0, rawDoc.indexOf('#'));
+      }
+      const docId = anchor.getAttribute('data-doc-id') || rawDoc;
       if (docId) {
         event.preventDefault();
-        openInternalDocLink(docId);
+        openInternalDocLink(docId, docAnchor);
       }
     });
   }
@@ -6198,6 +6313,7 @@ function bindEvents() {
         const opt = linkDocSelect.options[linkDocSelect.selectedIndex];
         if (opt) textInput.value = opt.textContent;
       }
+      refreshLinkAnchorOptions(linkDocSelect.value, '');
     });
   }
   const linkOkBtn = $('link-ok-btn');
@@ -6218,6 +6334,24 @@ function bindEvents() {
       if (event.key === 'Enter') { event.preventDefault(); submitTablePanel(); }
     });
   });
+  const imageInsertBtn = $('image-insert-btn');
+  if (imageInsertBtn) {
+    imageInsertBtn.addEventListener('click', function () {
+      const sizeEl = $('image-insert-size');
+      const colorEl = $('image-insert-color');
+      const alignEl = $('image-insert-align');
+      const statusEl = $('image-tool-status');
+      if (statusEl) { statusEl.textContent = ''; statusEl.classList.add('hidden'); }
+      openImagePicker('insert', {
+        afterBlock: currentBlock(),
+        size: sizeEl ? sizeEl.value : 'md',
+        align: alignEl ? alignEl.value : 'center',
+        color: colorEl ? colorEl.value : 'color'
+      });
+    });
+  }
+  const imageOpenLibraryBtn = $('image-open-library-btn');
+  if (imageOpenLibraryBtn) imageOpenLibraryBtn.addEventListener('click', function () { openLeftTab('images'); });
 
   const frCountBtn = $('fr-count-btn');
   if (frCountBtn) {

@@ -29,8 +29,13 @@ export function renderInline(text) {
       return '<img class="md-inline-image" src="' + href + '" alt="' + alt + '">';
     }
     if (/^doc:/i.test(href)) {
-      const id = href.slice(4);
-      return '<a href="doc:' + escapeHtml(id) + '" data-doc-id="' + escapeHtml(id) + '" class="md-doc-link">' + label + '</a>';
+      const rest = href.slice(4);
+      const hashIndex = rest.indexOf('#');
+      const id = hashIndex >= 0 ? rest.slice(0, hashIndex) : rest;
+      const anchor = hashIndex >= 0 ? rest.slice(hashIndex + 1) : '';
+      return '<a href="doc:' + escapeHtml(rest) + '" data-doc-id="' + escapeHtml(id) + '"' +
+        (anchor ? ' data-doc-anchor="' + escapeHtml(anchor) + '"' : '') +
+        ' class="md-doc-link">' + label + '</a>';
     }
     if (/^https?:\/\//i.test(href)) {
       return '<a href="' + href + '" target="_blank" rel="noopener">' + label + '</a>';
@@ -52,23 +57,54 @@ export function parseImageMarkdown(line) {
   if (!/^(https?:\/\/|img:|data:image\/)/i.test(src)) return null;
   let size = 'md';
   let align = 'center';
+  let color = 'color';
   String(match[3] || '').split(/\s+/).forEach(function (pair) {
     const parts = pair.split('=');
     if (parts[0] === 'size' && /^(sm|md|lg)$/.test(parts[1] || '')) size = parts[1];
     if (parts[0] === 'align' && /^(left|center|right)$/.test(parts[1] || '')) align = parts[1];
+    if (parts[0] === 'color' && /^(color|bw|sepia)$/.test(parts[1] || '')) color = parts[1];
   });
-  return { alt: match[1], src: src, size: size, align: align };
+  return { alt: match[1], src: src, size: size, align: align, color: color };
 }
 
-export function formatImageMarkdown(alt, src, size, align) {
+export function formatImageMarkdown(alt, src, size, align, color) {
   const cleanAlt = String(alt == null ? '' : alt).replace(/\r?\n/g, ' ').replace(/\]/g, '');
   const cleanSrc = String(src == null ? '' : src).trim().replace(/\s/g, '');
   let out = '![' + cleanAlt + '](' + cleanSrc + ')';
   const attrs = [];
   if (size && size !== 'md') attrs.push('size=' + size);
   if (align && align !== 'center') attrs.push('align=' + align);
+  if (color && color !== 'color') attrs.push('color=' + color);
   if (attrs.length) out += '{' + attrs.join(' ') + '}';
   return out;
+}
+
+export function slugifyHeading(text) {
+  const base = String(text == null ? '' : text)
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+  return base || 'titre';
+}
+
+export function headingAnchors(blocks) {
+  const list = Array.isArray(blocks) ? blocks : [];
+  const seen = {};
+  const anchors = [];
+  list.forEach(function (block, index) {
+    if (!block) return;
+    if (block.type !== 'h1' && block.type !== 'h2' && block.type !== 'h3' && block.type !== 'h4') return;
+    const base = slugifyHeading(block.text || '');
+    const count = (seen[base] || 0) + 1;
+    seen[base] = count;
+    const anchor = count > 1 ? base + '-' + count : base;
+    const level = block.type === 'h1' ? 1 : (block.type === 'h2' ? 2 : (block.type === 'h3' ? 3 : 4));
+    const text = String(block.text || '').replace(/[*_`\[\]]/g, '').trim();
+    anchors.push({ index: index, level: level, text: text, anchor: anchor });
+  });
+  return anchors;
 }
 
 export function splitTableRow(line) {
@@ -188,7 +224,7 @@ export function parseMarkdown(markdown) {
     }
     const image = parseImageMarkdown(line);
     if (image) {
-      blocks.push({ type: 'image', text: line.trim(), src: image.src, alt: image.alt, size: image.size, align: image.align });
+      blocks.push({ type: 'image', text: line.trim(), src: image.src, alt: image.alt, size: image.size, align: image.align, color: image.color });
       continue;
     }
     if (/^\s*(---+|\*\*\*+|___+)\s*$/.test(line)) {
@@ -226,7 +262,7 @@ function blockToMarkdown(block) {
     case 'li': return '- ' + text;
     case 'oli': return '1. ' + text;
     case 'hr': return '---';
-    case 'image': return text || formatImageMarkdown(block.alt || '', block.src || '', block.size, block.align);
+    case 'image': return text || formatImageMarkdown(block.alt || '', block.src || '', block.size, block.align, block.color);
     case 'table': return text || formatTableMarkdown(block.rows || [], block.aligns);
     default: return text;
   }
@@ -266,11 +302,12 @@ export function blocksToMarkdown(blocks) {
 }
 
 function imageBlockHtml(block, id, reading) {
-  const parsed = (block && (block.src || block.alt != null)) ? block : (parseImageMarkdown(block && block.text) || { alt: '', src: '', size: 'md', align: 'center' });
+  const parsed = (block && (block.src || block.alt != null)) ? block : (parseImageMarkdown(block && block.text) || { alt: '', src: '', size: 'md', align: 'center', color: 'color' });
   const alt = String(parsed.alt || '');
   const src = String(parsed.src || '');
   const size = /^(sm|md|lg)$/.test(parsed.size) ? parsed.size : 'md';
   const align = /^(left|center|right)$/.test(parsed.align) ? parsed.align : 'center';
+  const color = /^(color|bw|sepia)$/.test(parsed.color) ? parsed.color : 'color';
   const safeSrc = /^(https?:\/\/|img:|data:image\/)/i.test(src) ? src : '';
   let imgTag = '<span class="image-missing">Image manquante</span>';
   if (/^img:/i.test(safeSrc)) {
@@ -290,11 +327,17 @@ function imageBlockHtml(block, id, reading) {
       '<button type="button" class="it-btn' + (align === 'center' ? ' is-active' : '') + '" data-img-action="align-center" title="Centrer">Centre</button>' +
       '<button type="button" class="it-btn' + (align === 'right' ? ' is-active' : '') + '" data-img-action="align-right" title="Aligner à droite">Droite</button>' +
       '<span class="it-sep"></span>' +
+      '<select class="it-select" data-img-color aria-label="Couleur de l’image">' +
+        '<option value="color"' + (color === 'color' ? ' selected' : '') + '>Couleur</option>' +
+        '<option value="bw"' + (color === 'bw' ? ' selected' : '') + '>Noir et blanc</option>' +
+        '<option value="sepia"' + (color === 'sepia' ? ' selected' : '') + '>Sépia</option>' +
+      '</select>' +
+      '<span class="it-sep"></span>' +
       '<button type="button" class="it-btn" data-img-action="caption">Légende</button>' +
       '<button type="button" class="it-btn" data-img-action="replace">Remplacer</button>' +
       '<button type="button" class="it-btn danger" data-img-action="delete">Supprimer</button>' +
     '</div>';
-  return '<figure class="blk md-image-block book-figure size-' + size + ' align-' + align + '" data-type="image" data-id="' + id + '" data-src="' + escapeHtml(safeSrc) + '" data-alt="' + escapeHtml(alt) + '" data-size="' + size + '" data-align="' + align + '" contenteditable="false">' +
+  return '<figure class="blk md-image-block book-figure size-' + size + ' align-' + align + ' color-' + color + '" data-type="image" data-id="' + id + '" data-src="' + escapeHtml(safeSrc) + '" data-alt="' + escapeHtml(alt) + '" data-size="' + size + '" data-align="' + align + '" data-color="' + color + '" contenteditable="false">' +
     '<div class="fig-frame"><div class="book-image">' + imgTag + '</div></div>' +
     '<figcaption>' + escapeHtml(alt) + '</figcaption>' +
     toolbar +
@@ -333,6 +376,8 @@ function tableBlockHtml(block, id, reading) {
 export function blocksToHtml(blocks, options) {
   const list = Array.isArray(blocks) ? blocks : [];
   const reading = Boolean(options && options.reading);
+  const anchors = {};
+  headingAnchors(list).forEach(function (item) { anchors[item.index] = item.anchor; });
   return list.map(function (block, index) {
     const type = block && block.type ? block.type : 'p';
     const id = 'blk-' + index;
@@ -344,7 +389,8 @@ export function blocksToHtml(blocks, options) {
     const tagMap = { p: 'p', h1: 'h1', h2: 'h2', h3: 'h3', h4: 'h4', quote: 'blockquote', li: 'div', oli: 'div' };
     const tag = tagMap[type] || 'p';
     const cls = type === 'li' ? 'blk md-li' : (type === 'oli' ? 'blk md-oli' : 'blk');
-    return '<' + tag + ' class="' + cls + '" data-type="' + type + '" data-id="' + id + '">' + renderInline(block.text || '') + '</' + tag + '>';
+    const anchorAttr = anchors[index] ? ' data-anchor="' + escapeHtml(anchors[index]) + '"' : '';
+    return '<' + tag + ' class="' + cls + '" data-type="' + type + '" data-id="' + id + '"' + anchorAttr + '>' + renderInline(block.text || '') + '</' + tag + '>';
   }).join('');
 }
 

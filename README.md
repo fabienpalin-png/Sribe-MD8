@@ -73,23 +73,27 @@ La version 7 reste intacte dans `MD7/` ; la maquette validée est dans `maquette
   bouton « Dictionnaire du document (N) » pour ajouter/retirer des mots propre au document
   (stockés localement par document) ; ces mots ne sont plus signalés et servent aussi à la
   prédiction.
-- **Outils intégrés à la colonne de droite** (onglet **Outils**) : dictionnaire, insertion de
-  lien/tableau, rechercher/remplacer, aide et à propos s'ouvrent dans le panneau latéral plutôt
-  que dans des fenêtres ; le bouton « ← Outils » revient au lanceur. Le panneau s'élargit
-  automatiquement à 320 px pour ces outils et reste redimensionnable.
-- **Dictionnaire hors ligne** (menu Édition → Dictionnaire, palette `Ctrl+K`, clic droit sur un mot
-  → Dictionnaire, ou `/dictionnaire` dans le texte) : recherche d'un mot avec **définition** et
-  **étymologie** (Littré, 12 000 mots courants, `src/js/lexique.js`), **synonymes** (thésaurus
-  local), **famille / dérivés** et **mots proches / paronymes** cliquables ; recherche insensible
-  aux accents et suggestions de mots proches si le mot est absent du lexique.
+- **Panneau de droite** : onglets **Sommaire** (avec **Rechercher et remplacer** intégré en bas du
+  sommaire), **Stats**, **Relecteur**, **Dictionnaire** (onglet de premier niveau à côté du
+  relecteur) et **Outils** (Insérer : lien, tableau, image ; Aide ; À propos). Le panneau s'élargit
+  automatiquement à 320 px pour le dictionnaire et les outils, et reste redimensionnable.
+- **Dictionnaire hors ligne** (onglet **Dictionnaire**, menu Édition → Dictionnaire, palette
+  `Ctrl+K`, clic droit sur un mot, ou `/dictionnaire` dans le texte) : recherche d'un mot avec
+  **définition** et **étymologie** (Littré, 12 000 mots courants, `src/js/lexique.js`),
+  **synonymes** (thésaurus local), **famille / dérivés** et **mots proches / paronymes**
+  cliquables ; recherche insensible aux accents et suggestions de mots proches si le mot est
+  absent du lexique.
 - **Liens** (menu Édition → Insérer un lien…, palette, `/lien` ou clic droit sur une sélection →
   Lien) : vers une **adresse externe** (https, e-mail ; normalisation automatique) ou vers un
-  **document de la bibliothèque** (`[titre](doc:<id>)`). Clic pour ouvrir (document cible ou
-  nouvel onglet), clic droit sur un lien pour l'ouvrir ou le modifier.
+  **document de la bibliothèque** (`[titre](doc:<id>)`) avec possibilité de choisir une **ancre
+  vers un titre** du document cible (`doc:<id>#<ancre>` ; le titre est retrouvé et surligné à
+  l'ouverture). Clic pour ouvrir, clic droit sur un lien pour l'ouvrir ou le modifier.
 - **Images locales** : import par le disque (menu Édition → Insérer une image…, `/image`),
   glisser-déposer dans l'éditeur ou collage ; redimensionnement automatique (max 1 600 px),
   stockage local (`img:<id>`, plus de données binaires dans le Markdown). Chaque image a une
-  barre de gestion : taille S/M/L, alignement gauche/centre/droite, légende, remplacer, supprimer.
+  barre de gestion : taille S/M/L, alignement gauche/centre/droite, **couleur** (couleur, noir et
+  blanc, sépia), légende, remplacer, supprimer. L'onglet **Outils → Insérer** propose aussi
+  l'insertion d'image avec choix de la taille, de l'alignement et de la couleur avant import.
   L'onglet **Images** de la colonne de gauche liste les images importées (insérer, renommer en
   ligne, supprimer avec confirmation en deux clics) et permet d'en importer d'autres.
 - **Tableaux Markdown** (menu Édition → Insérer un tableau…, `/tableau`) : syntaxe GFM
