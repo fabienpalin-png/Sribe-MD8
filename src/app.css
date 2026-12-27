@@ -6508,3 +6508,168 @@ html.dark .history-diff-text .diff-del { background: rgba(220, 120, 100, .18); c
   line-height: 1.55;
   color: var(--muted);
 }
+
+/* ============================================================
+   Mode sombre : surfaces, boutons et gestion complète
+   ============================================================ */
+
+html.dark body.app-mode { background: var(--paper); color: var(--ink); }
+html.dark .editor-shell {
+  background:
+    radial-gradient(900px 480px at 50% -10%, rgba(255, 255, 255, .035), transparent 70%),
+    var(--paper);
+}
+html.dark .editor-side,
+html.dark .editor-toc {
+  background: linear-gradient(180deg, rgba(255, 255, 255, .025), rgba(0, 0, 0, .08)), var(--paper-soft);
+}
+html.dark .editor-side { border-right-color: var(--line); }
+html.dark .editor-toc { border-left-color: var(--line); }
+html.dark .side-tabs { background: rgba(255, 255, 255, .06); }
+html.dark .side-tab { color: var(--muted); }
+html.dark .side-tab:hover { color: var(--ink); }
+html.dark .side-tab.is-active {
+  background: var(--paper-deep);
+  color: var(--ink);
+  box-shadow: 0 2px 5px -2px rgba(0, 0, 0, .55);
+}
+html.dark .toc-item:hover { background: rgba(255, 255, 255, .05); color: var(--ink); }
+html.dark .toc-item.is-active { background: var(--accent-wash); color: var(--accent-strong); }
+
+/* Boutons et contrôles */
+html.dark .btn-ghost,
+html.dark .tool-back-btn,
+html.dark .settings-close,
+html.dark .menu-trigger,
+html.dark .source-toggle,
+html.dark .proof-suggestion.soft,
+html.dark .lib-icon-btn {
+  background: rgba(255, 255, 255, .05);
+  border-color: var(--line);
+  color: var(--ink-soft);
+}
+html.dark .btn-ghost:hover,
+html.dark .tool-back-btn:hover,
+html.dark .settings-close:hover,
+html.dark .menu-trigger:hover,
+html.dark .source-toggle:hover,
+html.dark .proof-suggestion.soft:hover,
+html.dark .lib-icon-btn:hover {
+  background: var(--paper-deep);
+  border-color: #6b5e4e;
+  color: var(--ink);
+}
+html.dark .btn-quiet {
+  background: transparent;
+  border-color: transparent;
+  color: var(--muted);
+}
+html.dark .btn-quiet:hover { background: var(--paper-deep); color: var(--ink); }
+html.dark .btn-primary {
+  background: var(--ink);
+  color: var(--paper);
+  box-shadow: none;
+}
+html.dark .btn-primary:hover { background: #fffdf8; color: #1f1c18; }
+html.dark .btn-accent {
+  background: var(--accent);
+  color: #20150f;
+  box-shadow: 0 6px 14px -10px rgba(0, 0, 0, .6);
+}
+html.dark .btn-accent:hover { background: var(--accent-strong); color: #1a110d; }
+html.dark .source-toggle.is-active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #20150f;
+}
+html.dark .save-state { background: rgba(255, 255, 255, .04); color: var(--muted); }
+html.dark .modal-input:focus,
+html.dark .left-search input:focus { border-color: var(--accent); }
+html.dark .app-select { background: var(--paper-soft); color: var(--ink-soft); border-color: var(--line); }
+
+/* Liste documents et bibliothèque */
+html.dark .switch-item:hover { background: rgba(255, 255, 255, .05); }
+html.dark .switch-item.is-active {
+  background: var(--paper-deep);
+  border-color: #5c5143;
+  box-shadow: 0 6px 14px -10px rgba(0, 0, 0, .55);
+}
+html.dark .switch-glyph {
+  background: linear-gradient(160deg, #3a342d, #2a251f);
+  border-color: var(--line);
+}
+html.dark .switch-glyph i { background: #6d6255; }
+html.dark .switch-new {
+  background: rgba(255, 255, 255, .04);
+  border-color: var(--line);
+  color: var(--ink-soft);
+}
+html.dark .switch-new:hover { background: var(--paper-deep); border-color: #6b5e4e; color: var(--ink); }
+html.dark .lib-side-rename-input,
+html.dark .img-lib-rename-input {
+  background: var(--paper-deep);
+  color: var(--ink);
+  border-color: var(--line);
+}
+html.dark .lib-icon-btn { background: rgba(255, 255, 255, .05); color: var(--ink-soft); }
+html.dark .lib-icon-btn.is-armed,
+html.dark .img-lib-actions .btn.is-armed {
+  background: var(--accent-strong);
+  border-color: var(--accent-strong);
+  color: #1a110d;
+}
+html.dark .tool-launch { background: rgba(255, 255, 255, .04); border-color: var(--line); }
+html.dark .tool-launch:hover { background: var(--paper-deep); border-color: #6b5e4e; }
+html.dark .link-kind { background: rgba(255, 255, 255, .06); }
+html.dark .link-kind-btn.is-active {
+  background: var(--paper-deep);
+  color: var(--ink);
+  box-shadow: 0 2px 5px -2px rgba(0, 0, 0, .5);
+}
+html.dark .form-error,
+html.dark .modal-card .form-error { color: #ff9b8a !important; }
+
+/* Cartes, stats, relecteur, historique, réglages, palette, menus */
+html.dark .setting-card,
+html.dark .history-preview,
+html.dark .history-side-preview { background: rgba(255, 255, 255, .03); }
+html.dark .repeat-item,
+html.dark .stats-phrase { background: rgba(255, 255, 255, .03); color: var(--ink-soft); }
+html.dark .repeat-item:hover,
+html.dark .stats-phrase:hover { background: var(--paper-deep); border-color: var(--line); }
+html.dark .pcm-synonym { background: rgba(255, 255, 255, .05); color: var(--ink-soft); }
+html.dark .pcm-synonym:hover,
+html.dark .dict-chip:hover { background: #fffdf8; color: #1f1c18; border-color: #fffdf8; }
+html.dark .palette,
+html.dark .main-menu-pop,
+html.dark .mm-submenu {
+  background: var(--paper-soft);
+  border-color: var(--line);
+}
+html.dark .palette-foot { background: var(--paper-deep); }
+html.dark .palette-item.is-selected { background: var(--accent); color: #1f1c18; }
+html.dark .palette-item.is-selected .hint { color: #4d2a1c; }
+html.dark .mm-acc-head.is-open { background: var(--accent); color: #1f1c18; }
+html.dark .mm-acc-head.is-open .mm-acc-count { background: rgba(0, 0, 0, .12); color: #1f1c18; }
+html.dark .mm-acc-head.is-open .acc-chev { color: #1f1c18; }
+html.dark .reading-options { background: var(--paper-soft); }
+html.dark .prose code,
+html.dark .reading-prose code { background: rgba(255, 255, 255, .08); }
+html.dark .modal-card { background: var(--paper); border-color: var(--line); color: var(--ink); }
+html.dark .modal-card p { color: var(--muted); }
+html.dark .proof-subtab.is-active { background: var(--paper-deep); }
+html.dark .side-tabs,
+html.dark .left-tabs { background: rgba(255, 255, 255, .06); }
+html.dark .editor-foot {
+  background: linear-gradient(180deg, transparent, rgba(31, 28, 24, .95) 55%);
+  color: var(--faint);
+}
+html.dark kbd {
+  background: rgba(255, 255, 255, .06);
+  border-color: var(--line);
+  color: var(--muted);
+}
+html.dark .side-tab.is-active {
+  background: var(--paper-deep);
+  color: var(--ink);
+}

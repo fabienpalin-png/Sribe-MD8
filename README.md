@@ -46,7 +46,8 @@ La version 7 reste intacte dans `MD7/` ; la maquette validée est dans `maquette
 - **Réglages en tiroir latéral** (bouton en-tête ou `Ctrl+,`) : le panneau s'ouvre à droite
   sans masquer le document ; sauvegarde auto, panneaux, police (dont OpenDyslexic), taille,
   interligne, largeur, thème clair/sombre s'appliquent **en direct** pendant qu'on règle ;
-  export/restauration de toutes les données (JSON).
+  export/restauration de toutes les données (JSON). Le **mode sombre** couvre tous les panneaux,
+  boutons, champs, menus, palette, gestion des images et de l'historique, avec contrastes adaptés.
 - **Prédiction de mots / autocorrection pendant la frappe** (activable dans Réglages → Écriture
   ou menu Écriture) : complétion du mot en cours à partir d'un **dictionnaire français hors
   ligne** (`src/js/dictionary.js`, ~346 000 mots — aucun mot appris ni déduit du document),
