@@ -8,6 +8,7 @@ import {
   headingAnchors
 } from './markdown.js';
 import { storage, newId } from './storage.js';
+import { diffTexts } from './diff.js';
 import { computeStatistics, formatDecimal, escapeRegExp, countWordOccurrences } from './stats.js';
 import { predictCompletions, predictNextWords, currentWordContext, setDictionary, isDictionaryLoaded, isDictionaryWord } from './prediction.js';
 
@@ -423,9 +424,11 @@ function openLeftTab(tab) {
   }
   state.leftTab = next;
   applyLeftTab();
+  setHistoryDiffVisible(next === 'history');
   if (next === 'documents') renderDocSwitcher();
   else if (next === 'images') renderImagesPanel();
   else if (next === 'trash') renderTrashList();
+  else if (next === 'history') renderHistoryDiff();
 }
 
 function applyLeftTab() {
@@ -4644,6 +4647,7 @@ function showView(view) {
   closeMenu();
   if (view === 'library') renderLibrary();
   if (view === 'editor') {
+    setHistoryDiffVisible(state.leftTab === 'history');
     const scroller = $('editor-scroll');
     if (scroller) scroller.scrollTop = scroller.scrollTop;
   }
@@ -5573,6 +5577,64 @@ async function openHistoryModal() {
   state.docHistory = await loadDocHistory(state.current.id);
   state.panelHistorySelected = state.docHistory.length ? state.docHistory[0].id : '';
   renderHistoryPanel();
+  setHistoryDiffVisible(true);
+}
+
+function setHistoryDiffVisible(visible) {
+  const scroller = $('editor-scroll');
+  const diffView = $('history-diff-view');
+  if (!scroller || !diffView) return;
+  const show = Boolean(visible) && state.view === 'editor';
+  scroller.classList.toggle('hidden', show);
+  diffView.classList.toggle('hidden', !show);
+  const foot = $('foot-status');
+  if (foot) foot.textContent = show ? 'Historique · comparaison avec le texte actuel' : (state.sourceMode ? 'Local · code Markdown brut' : 'Local · sauvegarde automatique');
+}
+
+function renderHistoryDiff() {
+  const view = $('history-diff-view');
+  if (!view) return;
+  if (!state.current) {
+    view.innerHTML = '<div class="history-diff-inner"><div class="history-diff-empty">Aucun document ouvert.</div></div>';
+    return;
+  }
+  const history = state.docHistory || [];
+  let selectedId = state.panelHistorySelected;
+  if (!history.some(function (v) { return v.id === selectedId; })) selectedId = history.length ? history[0].id : '';
+  state.panelHistorySelected = selectedId;
+  const selected = history.find(function (v) { return v.id === selectedId; }) || null;
+  const titleEl = $('doc-title');
+  const title = (titleEl ? (titleEl.textContent || '').trim() : '') || state.current.title || 'Sans titre';
+  let bodyHtml = '';
+  if (!selected) {
+    bodyHtml = '<div class="history-diff-empty">Aucune version enregistrée pour ce document. Créez une version dans la colonne de gauche pour la comparer au texte actuel.</div>';
+  } else {
+    const currentMd = currentMarkdown();
+    const ops = diffTexts(selected.markdown || '', currentMd);
+    let hasDiff = false;
+    let html = '';
+    ops.forEach(function (op) {
+      if (op.type === 'equal') html += escapeHtml(op.text);
+      else if (op.type === 'add') { hasDiff = true; html += '<ins class="diff-add">' + escapeHtml(op.text) + '</ins>'; }
+      else { hasDiff = true; html += '<del class="diff-del">' + escapeHtml(op.text) + '</del>'; }
+    });
+    bodyHtml = (hasDiff ? '' : '<p class="history-diff-meta">Aucune différence : le texte actuel est identique à cette version.</p>') +
+      '<pre class="history-diff-text">' + html + '</pre>';
+  }
+  view.innerHTML =
+    '<div class="history-diff-inner">' +
+      '<div class="history-diff-head">' +
+        '<div><p class="history-diff-kicker">Historique des versions</p><h2 class="history-diff-title">' + escapeHtml(title) + '</h2></div>' +
+        '<button class="btn btn-ghost" type="button" id="history-diff-exit-btn">Quitter l’historique</button>' +
+      '</div>' +
+      '<p class="history-diff-meta">' +
+        (selected ? 'Version « ' + escapeHtml(selected.label || 'Version') + ' » du ' + escapeHtml(formatDateTime(selected.ts)) + ' comparée au texte actuel. ' : '') +
+        '<span class="diff-key add">ajouté / différent dans le texte actuel</span> · <span class="diff-key del">texte supprimé (barré)</span>' +
+      '</p>' +
+      bodyHtml +
+    '</div>';
+  const exitBtn = view.querySelector('#history-diff-exit-btn');
+  if (exitBtn) exitBtn.addEventListener('click', function () { openLeftTab('documents'); });
 }
 
 function renderHistoryPanel() {
@@ -5678,6 +5740,7 @@ function renderHistoryPanel() {
       await openHistoryModal();
     });
   }
+  renderHistoryDiff();
 }
 
 function renderHelpTool() {
@@ -5690,7 +5753,7 @@ function renderHelpTool() {
     '<p><strong>Prédiction de mots :</strong> <kbd>Espace</kbd> valide la proposition sélectionnée, <kbd>↑</kbd>/<kbd>↓</kbd> change de proposition, <kbd>Tab</kbd> ignore la proposition sans modifier le texte, <kbd>Échap</kbd> masque la barre.</p>' +
     '<p><strong>Code Markdown brut :</strong> bouton <code>MD</code> en haut à droite ou <kbd>Ctrl</kbd>+<kbd>Maj</kbd>+<kbd>M</kbd> pour afficher/éditer le Markdown source, puis revenir à l’aperçu.</p>' +
     '<p><strong>Relecteur :</strong> bouton ✓ en haut à droite, <kbd>Ctrl</kbd>+<kbd>R</kbd> ou onglet « Relecteur » du panneau de droite. Correcteur local Grammalecte hors ligne : fautes surlignées par couleur, suggestions cliquables, remplacer / ignorer / tout corriger. <strong>Clic droit sur un mot surligné</strong> : propositions à valider directement.</p>' +
-    '<p><strong>Bibliothèque (colonne de gauche) :</strong> onglets <strong>Docs</strong> (recherche, nouveau, importer, ouvrir un .md lié ; épingler, dupliquer, renommer en ligne, exporter, corbeille), <strong>Images</strong> (importer, insérer, renommer en ligne, supprimer en deux clics ; <code>/image</code>, glisser-déposer ou collage), <strong>Corbeille</strong> (restaurer, supprimer définitivement) et <strong>Histo</strong> (versions du document courant : créer, prévisualiser, restaurer).</p>' +
+    '<p><strong>Bibliothèque (colonne de gauche) :</strong> onglets <strong>Docs</strong> (recherche, nouveau, importer, ouvrir un .md lié ; épingler, dupliquer, renommer en ligne, exporter, corbeille), <strong>Images</strong> (importer, insérer, renommer en ligne, supprimer en deux clics ; <code>/image</code>, glisser-déposer ou collage), <strong>Corbeille</strong> (restaurer, supprimer définitivement) et <strong>Histo</strong> (versions du document courant : créer, restaurer et comparer dans le cadre central — ajouts en vert, suppressions barrées en rouge).</p>' +
     '<p><strong>Panneau de droite :</strong> onglets <strong>Sommaire</strong> (avec <strong>Rechercher et remplacer</strong> intégré, <kbd>Ctrl</kbd>+<kbd>H</kbd>), <strong>Stats</strong>, <strong>Relecteur</strong>, <strong>Dictionnaire</strong> (définitions et étymologies Littré, synonymes, famille, mots proches — aussi <code>/dictionnaire</code> ou clic droit sur un mot) et <strong>Outils</strong> (<strong>Insérer</strong> : lien externe ou vers un document avec ancre vers un titre, tableau éditable, image avec taille S/M/L, alignement et couleur couleur/noir et blanc/sépia — aussi <code>/lien</code>, <code>/tableau</code>, <code>/image</code> ; <strong>Aide</strong> <kbd>F1</kbd> et <strong>À propos</strong>).</p>' +
     '<p><strong>Panneaux :</strong> glissez la bordure verticale entre le document et un panneau pour modifier sa largeur (double-clic ou <kbd>Origine</kbd> pour la largeur par défaut, flèches au clavier). Les boutons de repli dans l’en-tête de chaque panneau, ou le menu Affichage, masquent un panneau ; un onglet sur le bord permet de le réafficher.</p>' +
     '<p><strong>Raccourcis :</strong><br>' +

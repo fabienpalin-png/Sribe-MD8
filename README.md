@@ -39,8 +39,10 @@ La version 7 reste intacte dans `MD7/` ; la maquette validée est dans `maquette
   « Fichier : nom.md » dans l'en-tête ; le document reste aussi sauvegardé localement.
 - **Historique des versions local** (colonne de gauche → onglet **Histo**, ou Menu → Documents →
   Historique des versions) : versions automatiques (toutes les 60 s max) et versions nommées
-  manuelles (30 max par document), aperçu Markdown, restauration avec création préalable d'une
-  version « Avant restauration ».
+  manuelles (30 max par document), restauration avec création préalable d'une version « Avant
+  restauration ». Exceptionnellement, l'historique affiche dans le **cadre central** la
+  comparaison entre la version sélectionnée et le texte actuel : texte ajouté ou modifié en vert,
+  texte supprimé en rouge barré ; les onglets de la bibliothèque gardent une hauteur fixe.
 - **Réglages en tiroir latéral** (bouton en-tête ou `Ctrl+,`) : le panneau s'ouvre à droite
   sans masquer le document ; sauvegarde auto, panneaux, police (dont OpenDyslexic), taille,
   interligne, largeur, thème clair/sombre s'appliquent **en direct** pendant qu'on règle ;

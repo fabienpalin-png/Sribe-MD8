@@ -7,6 +7,7 @@ import {
   slugifyHeading, headingAnchors
 } from '../src/js/markdown.js';
 import { computeStatistics, normalizeMarkdownToText, tokenizeWords, splitSentences, countWordOccurrences } from '../src/js/stats.js';
+import { diffTexts, tokenizeDiff } from '../src/js/diff.js';
 import { predictCompletions, predictNextWords, currentWordContext, applyCase, isAgreeingCandidate, setDictionary, isDictionaryLoaded, getDictionarySize, isDictionaryWord } from '../src/js/prediction.js';
 
 let failures = 0;
@@ -173,6 +174,19 @@ check('prediction next empty', predictNextWords('', 3).length === 0);
 check('prediction agreement', isAgreeingCandidate('une', 'page') === true && isAgreeingCandidate('une', 'monde') === false && isAgreeingCandidate('le', 'monde') === true && isAgreeingCandidate('le', 'page') === false);
 check('prediction next respects gender', !predictNextWords('une', 3).includes('monde') && predictNextWords('une', 3).includes('page'));
 check('prediction next plural', predictNextWords('les', 3).length > 0 && predictNextWords('les', 3).every(w => ['mots', 'phrases', 'pages', 'outils', 'livres', 'gens'].includes(w.toLowerCase())));
+
+// --- Diff de textes (historique) ----------------------------------
+check('diff tokenizes newlines', tokenizeDiff('a\nb').length === 3 && tokenizeDiff('a\nb').includes('\n'));
+const diffSame = diffTexts('Le chat dort.', 'Le chat dort.');
+check('diff identical', diffSame.length === 1 && diffSame[0].type === 'equal');
+const diffAdd = diffTexts('Le chat dort.', 'Le chat noir dort.');
+check('diff addition', diffAdd.some(o => o.type === 'add' && o.text.trim() === 'noir') && diffAdd.some(o => o.type === 'equal'));
+const diffDel = diffTexts('Le chat noir dort.', 'Le chat dort.');
+check('diff suppression', diffDel.some(o => o.type === 'del' && o.text.trim() === 'noir') && !diffDel.some(o => o.type === 'add' && o.text.trim() === 'noir'));
+const diffReplace = diffTexts('Le chat noir.', 'Le chien blanc.');
+check('diff remplacement', diffReplace.some(o => o.type === 'del' && o.text.trim() === 'chat') && diffReplace.some(o => o.type === 'add' && o.text.trim() === 'chien') && diffReplace.some(o => o.type === 'del' && o.text.trim().startsWith('noir')));
+const diffJoin = diffTexts('un deux trois', 'un trois').filter(o => o.type !== 'del').map(o => o.text).join('');
+check('diff preserves new text', diffJoin === 'un trois');
 
 // --- Synonymes -----------------------------------------------------
 const synMod = await import('../src/js/synonyms.js');
