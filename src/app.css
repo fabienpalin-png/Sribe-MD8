@@ -6676,6 +6676,153 @@ html.dark kbd {
   border-color: var(--line);
   color: var(--muted);
 }
+
+/* ============================================================
+   Menu d'image : clic pour afficher, clair/sombre, légende
+   ============================================================ */
+
+.book-figure .image-toolbar { display: none; }
+.md-image-block.is-selected .image-toolbar { display: flex; }
+.reading-prose .image-toolbar { display: none !important; }
+.book-figure:not(.has-caption) figcaption { display: none; }
+.book-figure.has-caption figcaption,
+.book-figure.has-caption figcaption:empty { display: block; }
+.book-figure figcaption[contenteditable="true"] {
+  outline: none;
+  cursor: text;
+  border-radius: 4px;
+  padding: 1px 4px;
+}
+.book-figure figcaption[contenteditable="true"]:focus { background: var(--paper-soft); }
+html.dark .book-figure figcaption[contenteditable="true"]:focus { background: var(--paper-deep); }
+.book-figure.has-caption figcaption:empty::before {
+  content: "Écrire une légende…";
+  color: var(--faint);
+  font-style: italic;
+}
+
+.image-toolbar,
+.md-table-toolbar {
+  background: var(--paper-soft);
+  color: var(--ink-soft);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow-pop);
+}
+.image-toolbar .it-label,
+.md-table-toolbar .it-label { color: var(--faint); }
+.image-toolbar .it-btn,
+.md-table-toolbar .it-btn { color: var(--ink-soft); }
+.image-toolbar .it-btn:hover,
+.md-table-toolbar .it-btn:hover { background: rgba(0, 0, 0, .06); }
+.image-toolbar .it-btn.is-active,
+.md-table-toolbar .it-btn.is-active {
+  background: var(--accent-wash);
+  color: var(--accent-strong);
+}
+.image-toolbar .it-btn.danger,
+.md-table-toolbar .it-btn.danger { color: #a13b2e; }
+.image-toolbar .it-sep,
+.md-table-toolbar .it-sep { background: var(--line); }
+.image-toolbar .it-select {
+  background: var(--paper);
+  color: var(--ink-soft);
+  border-color: var(--line);
+}
+.image-toolbar .it-select option { background: #fffdf8; color: #24201a; }
+.it-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 4px;
+  font-size: 10px;
+  color: var(--ink-soft);
+  cursor: pointer;
+}
+.it-check input {
+  width: 12px;
+  height: 12px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+html.dark .image-toolbar,
+html.dark .md-table-toolbar {
+  background: #26211b;
+  color: #f4eee2;
+  border-color: transparent;
+}
+html.dark .image-toolbar .it-label,
+html.dark .md-table-toolbar .it-label { color: #b6ab9b; }
+html.dark .image-toolbar .it-btn,
+html.dark .md-table-toolbar .it-btn { color: #efe7da; }
+html.dark .image-toolbar .it-btn:hover,
+html.dark .md-table-toolbar .it-btn:hover { background: rgba(255, 255, 255, .1); }
+html.dark .image-toolbar .it-btn.is-active,
+html.dark .md-table-toolbar .it-btn.is-active {
+  background: rgba(255, 255, 255, .16);
+  color: #f5c4a6;
+}
+html.dark .image-toolbar .it-btn.danger,
+html.dark .md-table-toolbar .it-btn.danger { color: #e6a58e; }
+html.dark .image-toolbar .it-sep,
+html.dark .md-table-toolbar .it-sep { background: rgba(255, 255, 255, .16); }
+html.dark .image-toolbar .it-select {
+  background: transparent;
+  color: #efe7da;
+  border-color: rgba(255, 255, 255, .25);
+}
+html.dark .it-check { color: #efe7da; }
+
+/* ============================================================
+   Menu & réglages intégrés dans la colonne de droite
+   ============================================================ */
+
+.menu-panel-hint {
+  margin: 0;
+  font-size: 10px;
+  line-height: 1.4;
+  color: var(--faint);
+}
+#menu-panel { gap: 10px; }
+#menu-panel .setting-card {
+  padding: 10px 10px 9px;
+  border-radius: 10px;
+  background: rgba(255, 253, 248, .6);
+  box-shadow: none;
+}
+html.dark #menu-panel .setting-card { background: rgba(255, 255, 255, .03); }
+#menu-panel .setting-card h2 { margin: 0 0 4px; font-size: 13px; }
+#menu-panel .setting-row { padding: 7px 0; gap: 9px; }
+#menu-panel .setting-row:last-child { padding-bottom: 2px; }
+#menu-panel .setting-row .label strong { font-size: 11px; }
+#menu-panel .setting-row .label span { margin-top: 1px; font-size: 9.5px; }
+#menu-panel .app-select { height: 28px; max-width: 126px; font-size: 10.5px; }
+#menu-panel .app-range { min-width: 0; flex: 0 0 auto; gap: 5px; }
+#menu-panel .app-range input[type="range"] { width: 82px; }
+#menu-panel .app-range span { min-width: 36px; text-align: right; font-size: 9px; color: var(--muted); }
+#menu-panel .card-actions { margin-top: 7px; gap: 5px; }
+#menu-panel .card-actions .btn { height: 28px; padding: 0 8px; font-size: 9.5px; white-space: normal; text-align: center; }
+#menu-panel .path-box {
+  margin-top: 4px;
+  padding: 5px 7px;
+  font-size: 9.5px;
+  background: var(--paper-soft);
+}
+html.dark #menu-panel .path-box { background: var(--paper-deep); }
+.menu-action-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+}
+.menu-action-grid .btn {
+  height: 27px;
+  padding: 0 5px;
+  font-size: 9px;
+  line-height: 1.15;
+  white-space: normal;
+  text-align: center;
+}
+#menu-panel .setting-row .app-switch { flex: 0 0 auto; }
 html.dark .side-tab.is-active {
   background: var(--paper-deep);
   color: var(--ink);

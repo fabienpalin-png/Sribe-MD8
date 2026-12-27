@@ -53,7 +53,9 @@ check('parse image block', imgBlocks.length === 1 && imgBlocks[0].type === 'imag
 check('image roundtrip', blocksToMarkdown(imgBlocks) === '![Paysage](img:img_42){size=sm align=right}');
 const imgHtml = blocksToHtml(imgBlocks);
 check('image html', imgHtml.includes('data-type="image"') && imgHtml.includes('contenteditable="false"') && imgHtml.includes('data-img-action="size-sm"') && imgHtml.includes('data-image-id="img_42"'));
-check('image reading hides toolbar', !blocksToHtml(imgBlocks, { reading: true }).includes('image-toolbar'));
+check('image html caption option', imgHtml.includes('data-img-caption-toggle checked') && imgHtml.includes('has-caption') && imgHtml.includes('figcaption contenteditable="true"'));
+check('image html without alt hides caption', !blocksToHtml([{ type: 'image', text: '![](img:img_2)' }]).includes('has-caption'));
+check('image reading hides toolbar', !blocksToHtml(imgBlocks, { reading: true }).includes('image-toolbar') && !blocksToHtml(imgBlocks, { reading: true }).includes('contenteditable="true"'));
 const tableMd = '| Nom | Valeur |\n| :--- | ---: |\n| A | 1 |\n| B | 2 |';
 const parsedTable = parseTableMarkdown(tableMd);
 check('table parse', parsedTable && parsedTable.rows.length === 3 && parsedTable.rows[0][1] === 'Valeur' && parsedTable.rows[2][0] === 'B' && parsedTable.aligns[0] === 'left' && parsedTable.aligns[1] === 'right');

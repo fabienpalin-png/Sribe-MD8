@@ -43,11 +43,12 @@ La version 7 reste intacte dans `MD7/` ; la maquette validée est dans `maquette
   restauration ». Exceptionnellement, l'historique affiche dans le **cadre central** la
   comparaison entre la version sélectionnée et le texte actuel : texte ajouté ou modifié en vert,
   texte supprimé en rouge barré ; les onglets de la bibliothèque gardent une hauteur fixe.
-- **Réglages en tiroir latéral** (bouton en-tête ou `Ctrl+,`) : le panneau s'ouvre à droite
-  sans masquer le document ; sauvegarde auto, panneaux, police (dont OpenDyslexic), taille,
-  interligne, largeur, thème clair/sombre s'appliquent **en direct** pendant qu'on règle ;
-  export/restauration de toutes les données (JSON). Le **mode sombre** couvre tous les panneaux,
-  boutons, champs, menus, palette, gestion des images et de l'historique, avec contrastes adaptés.
+- **Menu et réglages intégrés dans la colonne de droite** (onglet **Menu**, bouton Menu ou
+  `Ctrl+,`) : plus de fenêtre ni de tiroir flottant ; cases à cocher (sauvegarde auto, prédiction,
+  panneaux), curseurs (taille, interligne, largeur), sélecteurs (police, thème clair/sombre),
+  boutons de commandes (fichier, édition, insertion, lecture, aide, à propos, quitter) et
+  stockage/export. Les réglages s'appliquent **en direct**. Le **mode sombre** couvre tous les
+  panneaux, boutons, champs, menus, palette, gestion des images et de l'historique.
 - **Prédiction de mots / autocorrection pendant la frappe** (activable dans Réglages → Écriture
   ou menu Écriture) : complétion du mot en cours à partir d'un **dictionnaire français hors
   ligne** (`src/js/dictionary.js`, ~346 000 mots — aucun mot appris ni déduit du document),
@@ -78,8 +79,9 @@ La version 7 reste intacte dans `MD7/` ; la maquette validée est dans `maquette
   prédiction.
 - **Panneau de droite** : onglets **Sommaire** (avec **Rechercher et remplacer** intégré en bas du
   sommaire), **Stats**, **Relecteur**, **Dictionnaire** (onglet de premier niveau à côté du
-  relecteur) et **Outils** (Insérer : lien, tableau, image ; Aide ; À propos). Le panneau s'élargit
-  automatiquement à 320 px pour le dictionnaire et les outils, et reste redimensionnable.
+  relecteur), **Outils** (Insérer : lien, tableau, image ; Aide ; À propos) et **Menu** (réglages
+  et commandes avec curseurs, cases à cocher et boutons). Le panneau s'élargit automatiquement à
+  320 px pour ces onglets et reste redimensionnable.
 - **Dictionnaire hors ligne** (onglet **Dictionnaire**, menu Édition → Dictionnaire, palette
   `Ctrl+K`, clic droit sur un mot, ou `/dictionnaire` dans le texte) : recherche d'un mot avec
   **définition** et **étymologie** (Littré, 12 000 mots courants, `src/js/lexique.js`),
@@ -93,10 +95,12 @@ La version 7 reste intacte dans `MD7/` ; la maquette validée est dans `maquette
   l'ouverture). Clic pour ouvrir, clic droit sur un lien pour l'ouvrir ou le modifier.
 - **Images locales** : import par le disque (menu Édition → Insérer une image…, `/image`),
   glisser-déposer dans l'éditeur ou collage ; redimensionnement automatique (max 1 600 px),
-  stockage local (`img:<id>`, plus de données binaires dans le Markdown). Chaque image a une
-  barre de gestion : taille S/M/L, alignement gauche/centre/droite, **couleur** (couleur, noir et
-  blanc, sépia), légende, remplacer, supprimer. L'onglet **Outils → Insérer** propose aussi
-  l'insertion d'image avec choix de la taille, de l'alignement et de la couleur avant import.
+  stockage local (`img:<id>`, plus de données binaires dans le Markdown). La barre de gestion
+  d'une image n'apparaît qu'au **clic sur l'image** et disparaît dès qu'on clique ailleurs (ou
+  `Échap`) : taille S/M/L, alignement gauche/centre/droite, **couleur** (couleur, noir et blanc,
+  sépia), case **Légende** (affiche une légende éditable sous l'image), remplacer, supprimer ;
+  elle suit le thème clair/sombre. L'onglet **Outils → Insérer** propose aussi l'insertion
+  d'image avec choix de la taille, de l'alignement et de la couleur avant import.
   L'onglet **Images** de la colonne de gauche liste les images importées (insérer, renommer en
   ligne, supprimer avec confirmation en deux clics) et permet d'en importer d'autres.
 - **Tableaux Markdown** (menu Édition → Insérer un tableau…, `/tableau`) : syntaxe GFM

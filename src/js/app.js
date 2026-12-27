@@ -846,7 +846,7 @@ const TOOL_VIEW_TITLES = {
 };
 
 function setRightPanelTab(tab) {
-  const valid = ['toc', 'stats', 'proof', 'dictionary', 'tools'];
+  const valid = ['toc', 'stats', 'proof', 'dictionary', 'tools', 'menu'];
   state.rightPanelTab = valid.indexOf(tab) !== -1 ? tab : 'toc';
   const tabs = document.querySelectorAll('#right-panel-tabs .side-tab');
   tabs.forEach(function (btn) {
@@ -854,14 +854,14 @@ function setRightPanelTab(tab) {
     btn.classList.toggle('is-active', active);
     btn.setAttribute('aria-selected', active ? 'true' : 'false');
   });
-  ['toc', 'stats', 'proof', 'dictionary', 'tools'].forEach(function (name) {
+  ['toc', 'stats', 'proof', 'dictionary', 'tools', 'menu'].forEach(function (name) {
     const panel = $(name + '-panel');
     if (panel) panel.classList.toggle('hidden', state.rightPanelTab !== name);
   });
   const shell = $('editor-shell');
   if (shell) {
     shell.classList.toggle('proof-open', state.rightPanelTab === 'proof');
-    shell.classList.toggle('tool-open', state.rightPanelTab === 'tools' || state.rightPanelTab === 'dictionary');
+    shell.classList.toggle('tool-open', state.rightPanelTab === 'tools' || state.rightPanelTab === 'dictionary' || state.rightPanelTab === 'menu');
   }
   applyPanelWidths();
   const proofBtn = $('proofread-btn');
@@ -2923,6 +2923,14 @@ function handleEditorKeydown(event) {
     }
     return;
   }
+  const captionCell = event.target && event.target.closest ? event.target.closest('figcaption[data-img-caption]') : null;
+  if (captionCell) {
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      captionCell.blur();
+    }
+    return;
+  }
   if (state.slashOpen) {
     if (event.key === 'ArrowDown') {
       event.preventDefault();
@@ -3095,6 +3103,48 @@ function handleSurfaceClick(event) {
   if (target) focusBlock(target, 'end');
 }
 
+function selectImageFigure(figure) {
+  const previous = document.querySelectorAll('#editor-surface .md-image-block.is-selected');
+  previous.forEach(function (item) {
+    if (item !== figure) item.classList.remove('is-selected');
+  });
+  if (figure) figure.classList.add('is-selected');
+}
+
+function clearImageSelection() {
+  document.querySelectorAll('#editor-surface .md-image-block.is-selected').forEach(function (item) {
+    item.classList.remove('is-selected');
+  });
+}
+
+function setImageCaptionEnabled(figure, enabled, focusCaption) {
+  if (!figure) return;
+  const caption = figure.querySelector('figcaption[data-img-caption], figcaption');
+  if (!caption) return;
+  const toggle = figure.querySelector('[data-img-caption-toggle]');
+  const img = figure.querySelector('img');
+  if (enabled) {
+    figure.classList.add('has-caption');
+    if (toggle) toggle.checked = true;
+    if (img) img.setAttribute('alt', figure.getAttribute('data-alt') || '');
+    if (focusCaption) {
+      caption.focus();
+      const range = document.createRange();
+      range.selectNodeContents(caption);
+      range.collapse(false);
+      const sel = window.getSelection();
+      if (sel) { sel.removeAllRanges(); sel.addRange(range); }
+    }
+  } else {
+    figure.classList.remove('has-caption');
+    figure.setAttribute('data-alt', '');
+    caption.textContent = '';
+    if (img) img.setAttribute('alt', '');
+    if (toggle) toggle.checked = false;
+  }
+  finishBlockEdit();
+}
+
 function handleSurfaceDelegatedClick(event) {
   const surface = $('editor-surface');
   if (!surface) return;
@@ -3102,6 +3152,8 @@ function handleSurfaceDelegatedClick(event) {
   if (imgBtn && surface.contains(imgBtn)) {
     event.preventDefault();
     event.stopPropagation();
+    const owner = imgBtn.closest('.md-image-block');
+    if (owner) selectImageFigure(owner);
     handleImageAction(imgBtn);
     return;
   }
@@ -3116,7 +3168,24 @@ function handleSurfaceDelegatedClick(event) {
   if (anchor && surface.contains(anchor)) {
     event.preventDefault();
     openLinkFromElement(anchor);
+    return;
   }
+  const imageFigure = event.target && event.target.closest ? event.target.closest('.md-image-block') : null;
+  if (imageFigure && surface.contains(imageFigure)) {
+    if (event.target.closest('figcaption[data-img-caption]')) {
+      selectImageFigure(imageFigure);
+      return;
+    }
+    if (event.target.closest('.image-toolbar')) {
+      selectImageFigure(imageFigure);
+      return;
+    }
+    event.preventDefault();
+    if (imageFigure.classList.contains('is-selected')) clearImageSelection();
+    else selectImageFigure(imageFigure);
+    return;
+  }
+  clearImageSelection();
 }
 
 function handleEditorDrop(event) {
@@ -3657,7 +3726,7 @@ async function importAndInsertImages(files, options) {
   const align = /^(left|center|right)$/.test(opts.align || '') ? opts.align : 'center';
   const color = /^(color|bw|sepia)$/.test(opts.color || '') ? opts.color : 'color';
   const htmlList = imported.map(function (meta) {
-    const md = formatImageMarkdown(imageAltFromName(meta.name), 'img:' + meta.id, size, align, color);
+    const md = formatImageMarkdown('', 'img:' + meta.id, size, align, color);
     return blocksToHtml([{ type: 'image', text: md }]);
   });
   const placed = insertBlockHtmlList(htmlList, { afterBlock: opts.afterBlock || (state.pendingImageInsert && state.pendingImageInsert.afterBlock) });
@@ -3867,7 +3936,7 @@ async function handleImageLibraryClick(event) {
   const meta = state.images.find(function (item) { return item.id === id; });
   if (!meta) return;
   if (action === 'insert') {
-    const md = formatImageMarkdown(imageAltFromName(meta.name), 'img:' + meta.id, 'md', 'center');
+    const md = formatImageMarkdown('', 'img:' + meta.id, 'md', 'center');
     insertBlockHtmlList([blocksToHtml([{ type: 'image', text: md }])], {});
     return;
   }
@@ -4657,31 +4726,26 @@ function openSettingsDrawer() {
   closeMenu();
   closeSlashMenu();
   if (state.view !== 'editor') showView('editor');
-  const drawer = $('settings-drawer');
-  if (!drawer) return;
-  drawer.classList.remove('hidden');
-  const shell = $('editor-shell');
-  if (shell) shell.classList.add('settings-open');
+  showRightPanel('menu');
   const btn = $('settings-open-btn');
   if (btn) btn.classList.add('is-active');
   applySettings();
+  const panel = $('menu-panel');
+  if (panel) panel.scrollTop = 0;
 }
 
 function closeSettingsDrawer() {
-  const drawer = $('settings-drawer');
-  if (drawer) drawer.classList.add('hidden');
-  const shell = $('editor-shell');
-  if (shell) shell.classList.remove('settings-open');
   const btn = $('settings-open-btn');
   if (btn) btn.classList.remove('is-active');
-  applyPanelWidths();
 }
 
 function toggleSettingsDrawer() {
-  const drawer = $('settings-drawer');
-  if (!drawer) return;
-  if (drawer.classList.contains('hidden')) openSettingsDrawer();
-  else closeSettingsDrawer();
+  if (state.rightPanelTab === 'menu' && state.panelToc) {
+    closeSettingsDrawer();
+    setRightPanelTab('toc');
+  } else {
+    openSettingsDrawer();
+  }
 }
 
 // ------------------------------------------------------------
@@ -5150,19 +5214,12 @@ function closeMenu() {
 function toggleMenu() {
   closeSlashMenu();
   hidePredictionBar();
-  const menu = $('main-menu');
-  if (!menu) return;
-  const hidden = menu.classList.toggle('hidden');
-  if (!hidden) {
-    // Un seul accordeon ouvert a la fois.
-    menu.querySelectorAll('.mm-acc').forEach(function (acc, index) {
-      const head = acc.querySelector('.mm-acc-head');
-      const panel = acc.querySelector('.mm-acc-panel');
-      if (!head || !panel) return;
-      const open = index === 0;
-      head.classList.toggle('is-open', open);
-      panel.classList.toggle('hidden', !open);
-    });
+  // Le menu vertical est intégré dans la colonne de droite (onglet Menu).
+  closeMenu();
+  if (state.rightPanelTab === 'menu' && state.panelToc) {
+    setRightPanelTab('toc');
+  } else {
+    openSettingsDrawer();
   }
 }
 
@@ -5754,7 +5811,8 @@ function renderHelpTool() {
     '<p><strong>Code Markdown brut :</strong> bouton <code>MD</code> en haut à droite ou <kbd>Ctrl</kbd>+<kbd>Maj</kbd>+<kbd>M</kbd> pour afficher/éditer le Markdown source, puis revenir à l’aperçu.</p>' +
     '<p><strong>Relecteur :</strong> bouton ✓ en haut à droite, <kbd>Ctrl</kbd>+<kbd>R</kbd> ou onglet « Relecteur » du panneau de droite. Correcteur local Grammalecte hors ligne : fautes surlignées par couleur, suggestions cliquables, remplacer / ignorer / tout corriger. <strong>Clic droit sur un mot surligné</strong> : propositions à valider directement.</p>' +
     '<p><strong>Bibliothèque (colonne de gauche) :</strong> onglets <strong>Docs</strong> (recherche, nouveau, importer, ouvrir un .md lié ; épingler, dupliquer, renommer en ligne, exporter, corbeille), <strong>Images</strong> (importer, insérer, renommer en ligne, supprimer en deux clics ; <code>/image</code>, glisser-déposer ou collage), <strong>Corbeille</strong> (restaurer, supprimer définitivement) et <strong>Histo</strong> (versions du document courant : créer, restaurer et comparer dans le cadre central — ajouts en vert, suppressions barrées en rouge).</p>' +
-    '<p><strong>Panneau de droite :</strong> onglets <strong>Sommaire</strong> (avec <strong>Rechercher et remplacer</strong> intégré, <kbd>Ctrl</kbd>+<kbd>H</kbd>), <strong>Stats</strong>, <strong>Relecteur</strong>, <strong>Dictionnaire</strong> (définitions et étymologies Littré, synonymes, famille, mots proches — aussi <code>/dictionnaire</code> ou clic droit sur un mot) et <strong>Outils</strong> (<strong>Insérer</strong> : lien externe ou vers un document avec ancre vers un titre, tableau éditable, image avec taille S/M/L, alignement et couleur couleur/noir et blanc/sépia — aussi <code>/lien</code>, <code>/tableau</code>, <code>/image</code> ; <strong>Aide</strong> <kbd>F1</kbd> et <strong>À propos</strong>).</p>' +
+    '<p><strong>Panneau de droite :</strong> onglets <strong>Sommaire</strong> (avec <strong>Rechercher et remplacer</strong> intégré, <kbd>Ctrl</kbd>+<kbd>H</kbd>), <strong>Stats</strong>, <strong>Relecteur</strong>, <strong>Dictionnaire</strong> (définitions et étymologies Littré, synonymes, famille, mots proches — aussi <code>/dictionnaire</code> ou clic droit sur un mot), <strong>Outils</strong> (<strong>Insérer</strong> : lien externe ou vers un document avec ancre vers un titre, tableau éditable, image avec taille S/M/L, alignement et couleur couleur/noir et blanc/sépia — aussi <code>/lien</code>, <code>/tableau</code>, <code>/image</code> ; <strong>Aide</strong> <kbd>F1</kbd> et <strong>À propos</strong>) et <strong>Menu</strong> (réglages en direct avec curseurs, cases à cocher, sélecteurs et boutons de commandes — remplace le menu flottant et le tiroir de réglages).</p>' +
+    '<p><strong>Image :</strong> cliquez sur une image pour afficher sa barre de gestion (taille, alignement, couleur, case <strong>Légende</strong> pour afficher et saisir une légende sous l’image, remplacer, supprimer) ; elle disparaît en cliquant ailleurs ou avec <kbd>Échap</kbd>.</p>' +
     '<p><strong>Panneaux :</strong> glissez la bordure verticale entre le document et un panneau pour modifier sa largeur (double-clic ou <kbd>Origine</kbd> pour la largeur par défaut, flèches au clavier). Les boutons de repli dans l’en-tête de chaque panneau, ou le menu Affichage, masquent un panneau ; un onglet sur le bord permet de le réafficher.</p>' +
     '<p><strong>Raccourcis :</strong><br>' +
     '<kbd>Ctrl</kbd>+<kbd>K</kbd> palette de commandes · <kbd>Ctrl</kbd>+<kbd>P</kbd> basculer de document · <kbd>Ctrl</kbd>+<kbd>S</kbd> enregistrer · <kbd>Ctrl</kbd>+<kbd>E</kbd> exporter en .md · <kbd>Ctrl</kbd>+<kbd>L</kbd> mode lecture · <kbd>Ctrl</kbd>+<kbd>N</kbd> nouveau document · <kbd>Ctrl</kbd>+<kbd>,</kbd> réglages · <kbd>Ctrl</kbd>+<kbd>Maj</kbd>+<kbd>M</kbd> code Markdown brut · <kbd>F1</kbd> aide · <kbd>Échap</kbd> fermer.</p>' +
@@ -5795,6 +5853,17 @@ function bindEvents() {
   const surface = $('editor-surface');
   surface.addEventListener('keydown', handleEditorKeydown);
   surface.addEventListener('input', handleSurfaceInput);
+  surface.addEventListener('input', function (event) {
+    const cap = event.target && event.target.closest ? event.target.closest('figcaption[data-img-caption]') : null;
+    if (!cap) return;
+    const figure = cap.closest('.md-image-block');
+    if (!figure) return;
+    const text = String(cap.textContent || '').replace(/\r?\n/g, ' ').trim();
+    figure.classList.add('has-caption');
+    figure.setAttribute('data-alt', text);
+    const img = figure.querySelector('img');
+    if (img) img.setAttribute('alt', text);
+  });
   surface.addEventListener('mousedown', function (event) {
     const actionBtn = event.target && event.target.closest ? event.target.closest('[data-img-action], [data-table-action]') : null;
     if (actionBtn) event.preventDefault();
@@ -5808,6 +5877,15 @@ function bindEvents() {
     if (cell) state.activeTableCell = cell;
   });
   surface.addEventListener('change', function (event) {
+    const captionToggle = event.target && event.target.closest ? event.target.closest('[data-img-caption-toggle]') : null;
+    if (captionToggle) {
+      const figure = captionToggle.closest('.md-image-block');
+      if (figure) {
+        selectImageFigure(figure);
+        setImageCaptionEnabled(figure, captionToggle.checked, captionToggle.checked);
+      }
+      return;
+    }
     const colorSelect = event.target && event.target.closest ? event.target.closest('[data-img-color]') : null;
     if (!colorSelect) return;
     const figure = colorSelect.closest('.md-image-block');
@@ -5841,9 +5919,13 @@ function bindEvents() {
     });
   }
   document.addEventListener('mousedown', function (event) {
-    if (state.slashOpen && !slashMenu.contains(event.target)) closeSlashMenu();
+    if (state.slashOpen && slashMenu && !slashMenu.contains(event.target)) closeSlashMenu();
     const predBar = $('prediction-bar');
     if (state.prediction.items.length && predBar && !predBar.contains(event.target)) hidePredictionBar();
+    if (!event.target || !event.target.closest || !event.target.closest('.md-image-block')) clearImageSelection();
+  });
+  document.addEventListener('click', function (event) {
+    if (!event.target || !event.target.closest || !event.target.closest('.md-image-block')) clearImageSelection();
   });
   const predictionBar = $('prediction-bar');
   if (predictionBar) {
@@ -6236,7 +6318,15 @@ function bindEvents() {
   }
   $('export-md-settings-btn').addEventListener('click', exportMarkdown);
   $('open-reading-btn').addEventListener('click', function () { showView('editor'); openReading(); });
-  $('settings-back-btn').addEventListener('click', function (event) { event.preventDefault(); closeSettingsDrawer(); });
+  const menuPanel = $('menu-panel');
+  if (menuPanel) {
+    menuPanel.addEventListener('click', function (event) {
+      const btn = event.target.closest('[data-menu-cmd]');
+      if (!btn) return;
+      event.preventDefault();
+      runCommand(btn.getAttribute('data-menu-cmd'));
+    });
+  }
 
   // Reglages
   $('set-autosave').addEventListener('change', function (event) { saveSetting('autosave', event.target.checked); });
@@ -6472,13 +6562,13 @@ function bindEvents() {
     if (event.key === 'Escape') {
       const readingOptions = $('reading-options');
       if (readingOptions && !readingOptions.classList.contains('hidden')) { readingOptions.classList.add('hidden'); $('reading-aa-btn').setAttribute('aria-expanded', 'false'); return; }
+      if (document.querySelector('#editor-surface .md-image-block.is-selected')) { clearImageSelection(); return; }
       const proofMenu = $('proof-context-menu');
       if (proofMenu && !proofMenu.classList.contains('hidden')) { closeProofContextMenu(); return; }
       if (state.slashOpen) { closeSlashMenu(); return; }
       if (!$('modal-overlay').classList.contains('hidden')) { hideModal(); return; }
       if (!$('palette-overlay').classList.contains('hidden')) { closePalette(); return; }
       if (!$('main-menu').classList.contains('hidden')) { closeMenu(); return; }
-      if (!$('settings-drawer').classList.contains('hidden')) { closeSettingsDrawer(); return; }
       if (state.view === 'reading') { exitReading(); return; }
       if (state.view === 'library') { showView('editor'); return; }
     }

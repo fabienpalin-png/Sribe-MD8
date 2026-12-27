@@ -128,6 +128,7 @@
               <button type="button" class="side-tab" data-right-tab="proof" role="tab" aria-selected="false">Relecteur</button>
               <button type="button" class="side-tab" data-right-tab="dictionary" role="tab" aria-selected="false" title="Dictionnaire">Dictionnaire</button>
               <button type="button" class="side-tab" data-right-tab="tools" role="tab" aria-selected="false" title="Outils">Outils</button>
+              <button type="button" class="side-tab" data-right-tab="menu" role="tab" aria-selected="false" title="Menu et réglages">Menu</button>
             </div>
             <button class="panel-fold" id="fold-toc-btn" type="button" aria-label="Masquer le panneau de droite" title="Masquer le panneau (bordure à gauche pour le rouvrir)">
               <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 4.5 13 10l-5 5.5"/></svg>
@@ -282,6 +283,133 @@
               </div>
             </div>
           </div>
+          <div class="right-panel-body hidden" id="menu-panel">
+            <p class="menu-panel-hint">Réglages et commandes, intégrés à la colonne de droite — aucun fenêtrage.</p>
+
+            <section class="setting-card">
+              <h2>Écriture</h2>
+              <div class="setting-row">
+                <div class="label">
+                  <strong>Sauvegarde automatique</strong>
+                  <span>Silencieuse, après chaque modification.</span>
+                </div>
+                <input type="checkbox" id="set-autosave" class="app-switch">
+              </div>
+              <div class="setting-row">
+                <div class="label">
+                  <strong>Prédiction des mots</strong>
+                  <span>Propose des mots du dictionnaire français pendant la frappe.</span>
+                </div>
+                <input type="checkbox" id="set-prediction" class="app-switch">
+              </div>
+              <div class="setting-row">
+                <div class="label">
+                  <strong>Markdown vivant</strong>
+                  <span>Reconnaît la syntaxe pendant la frappe.</span>
+                </div>
+                <input type="checkbox" id="set-live-md" class="app-switch" checked disabled>
+              </div>
+              <div class="setting-row">
+                <div class="label">
+                  <strong>Afficher les panneaux</strong>
+                  <span>Bibliothèque à gauche, sommaire/outils à droite.</span>
+                </div>
+                <input type="checkbox" id="set-panels" class="app-switch" checked>
+              </div>
+            </section>
+
+            <section class="setting-card" id="appearance-card">
+              <h2>Apparence</h2>
+              <div class="setting-row">
+                <div class="label"><strong>Police</strong><span>Police du texte.</span></div>
+                <select id="set-font" class="app-select">
+                  <option value="serif">Serif (Literata)</option>
+                  <option value="sans">Sans</option>
+                  <option value="mono">Mono</option>
+                  <option value="dys">Dyslexie (OpenDyslexic)</option>
+                </select>
+              </div>
+              <div class="setting-row">
+                <div class="label"><strong>Taille du texte</strong><span>Confort de lecture.</span></div>
+                <div class="app-range"><input type="range" id="set-size" min="15" max="24" step="1"><span id="set-size-val"></span></div>
+              </div>
+              <div class="setting-row">
+                <div class="label"><strong>Interligne</strong><span>Respiration entre les lignes.</span></div>
+                <div class="app-range"><input type="range" id="set-lh" min="100" max="220" step="5"><span id="set-lh-val"></span></div>
+              </div>
+              <div class="setting-row">
+                <div class="label"><strong>Largeur de colonne</strong><span>Longueur de ligne.</span></div>
+                <div class="app-range"><input type="range" id="set-width" min="32" max="56" step="1"><span id="set-width-val"></span></div>
+              </div>
+              <div class="setting-row">
+                <div class="label"><strong>Thème</strong><span>Clair (papier chaud) ou sombre.</span></div>
+                <select id="set-theme" class="app-select">
+                  <option value="light">Clair</option>
+                  <option value="dark">Sombre</option>
+                </select>
+              </div>
+            </section>
+
+            <section class="setting-card">
+              <h2>Panneaux &amp; affichage</h2>
+              <div class="menu-action-grid">
+                <button class="btn btn-ghost" type="button" data-menu-cmd="toggle-side-panel">Panneau gauche</button>
+                <button class="btn btn-ghost" type="button" data-menu-cmd="toggle-toc-panel">Panneau droit</button>
+                <button class="btn btn-ghost" type="button" data-menu-cmd="toggle-panels">Tous les panneaux</button>
+                <button class="btn btn-ghost" type="button" data-menu-cmd="fullscreen">Plein écran</button>
+                <button class="btn btn-ghost" type="button" data-menu-cmd="toggle-source">Code brut</button>
+                <button class="btn btn-ghost" type="button" data-menu-cmd="reading">Mode lecture</button>
+              </div>
+            </section>
+
+            <section class="setting-card">
+              <h2>Commandes</h2>
+              <div class="menu-action-grid">
+                <button class="btn btn-ghost" type="button" data-menu-cmd="new-doc">Nouveau</button>
+                <button class="btn btn-ghost" type="button" data-menu-cmd="open-library">Bibliothèque</button>
+                <button class="btn btn-ghost" type="button" data-menu-cmd="open-file">Ouvrir .md</button>
+                <button class="btn btn-ghost" type="button" data-menu-cmd="import-md">Importer .md</button>
+                <button class="btn btn-ghost" type="button" data-menu-cmd="save">Enregistrer</button>
+                <button class="btn btn-ghost" type="button" data-menu-cmd="save-file">Fichier lié</button>
+                <button class="btn btn-ghost" type="button" data-menu-cmd="save-file-as">Enregistrer sous…</button>
+                <button class="btn btn-ghost" type="button" data-menu-cmd="export-md">Exporter .md</button>
+                <button class="btn btn-ghost" type="button" data-menu-cmd="undo">Annuler</button>
+                <button class="btn btn-ghost" type="button" data-menu-cmd="redo">Rétablir</button>
+                <button class="btn btn-ghost" type="button" data-menu-cmd="find-replace">Rechercher…</button>
+                <button class="btn btn-ghost" type="button" data-menu-cmd="relecteur">Relecteur</button>
+                <button class="btn btn-ghost" type="button" data-menu-cmd="dictionary">Dictionnaire</button>
+                <button class="btn btn-ghost" type="button" data-menu-cmd="insert-link">Insérer lien</button>
+                <button class="btn btn-ghost" type="button" data-menu-cmd="insert-image">Insérer image</button>
+                <button class="btn btn-ghost" type="button" data-menu-cmd="insert-table">Insérer tableau</button>
+                <button class="btn btn-ghost" type="button" data-menu-cmd="image-library">Images</button>
+                <button class="btn btn-ghost" type="button" data-menu-cmd="history">Historique</button>
+                <button class="btn btn-ghost" type="button" data-menu-cmd="stats">Statistiques</button>
+                <button class="btn btn-ghost" type="button" data-menu-cmd="palette">Palette</button>
+                <button class="btn btn-ghost" type="button" data-menu-cmd="help">Aide</button>
+                <button class="btn btn-ghost" type="button" data-menu-cmd="about">À propos</button>
+                <button class="btn btn-ghost" type="button" data-menu-cmd="quit">Quitter</button>
+              </div>
+            </section>
+
+            <section class="setting-card" id="storage-card">
+              <h2>Stockage local</h2>
+              <p class="hint" id="storage-mode-hint">Source de vérité : base SQLite dans le dossier de données de l'application.</p>
+              <div class="path-box"><span id="storage-info">.</span></div>
+              <div class="card-actions">
+                <button class="btn btn-ghost" id="export-all-btn" type="button">Exporter toutes les données (JSON)</button>
+                <button class="btn btn-quiet" id="import-data-btn" type="button">Restaurer un export</button>
+              </div>
+            </section>
+
+            <section class="setting-card">
+              <h2>Document en cours</h2>
+              <div class="card-actions">
+                <button class="btn btn-accent" id="export-md-settings-btn" type="button">Exporter en .md</button>
+                <button class="btn btn-ghost" id="open-reading-btn" type="button">Mode lecture</button>
+              </div>
+            </section>
+          </div>
+
         </aside>
 
         <!-- Poignées de redimensionnement et boutons d'affichage des panneaux -->
@@ -379,104 +507,6 @@
       </main>
     </section>
 
-        <!-- ============================================================
-         TIROIR ÉCRITURE ET APPARENCE (sur le côté, aperçu en direct)
-         ============================================================ -->
-    <aside class="settings-drawer hidden" id="settings-drawer" role="dialog" aria-label="Écriture et apparence">
-      <div class="settings-drawer-head">
-        <div>
-          <p class="eyebrow">Réglages</p>
-          <h2>Écriture et apparence</h2>
-          <p>Aperçu en direct sur le document.</p>
-        </div>
-        <button class="panel-fold settings-close" id="settings-back-btn" type="button" aria-label="Fermer les réglages" title="Fermer (Échap)">
-          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M5 5l10 10M15 5 5 15"/></svg>
-        </button>
-      </div>
-      <div class="settings-drawer-body">
-        <section class="setting-card">
-          <h2>Écriture</h2>
-          <div class="setting-row">
-            <div class="label">
-              <strong>Sauvegarde automatique</strong>
-              <span>Silencieuse, après chaque modification.</span>
-            </div>
-            <input type="checkbox" id="set-autosave" class="app-switch">
-          </div>
-          <div class="setting-row">
-            <div class="label">
-              <strong>Prédiction des mots</strong>
-              <span>Propose des mots du dictionnaire français pendant la frappe : Espace valide (flèches pour choisir), Tab ignore.</span>
-            </div>
-            <input type="checkbox" id="set-prediction" class="app-switch">
-          </div>
-          <div class="setting-row">
-            <div class="label">
-              <strong>Markdown vivant</strong>
-              <span>Reconnaît la syntaxe pendant la frappe (#, &gt;, -, **, etc.).</span>
-            </div>
-            <input type="checkbox" id="set-live-md" class="app-switch" checked disabled>
-          </div>
-          <div class="setting-row">
-            <div class="label">
-              <strong>Afficher les panneaux</strong>
-              <span>Documents à gauche, sommaire/statistiques à droite.</span>
-            </div>
-            <input type="checkbox" id="set-panels" class="app-switch" checked>
-          </div>
-        </section>
-
-        <section class="setting-card">
-          <h2>Apparence</h2>
-          <div class="setting-row">
-            <div class="label"><strong>Police</strong><span>Police du texte.</span></div>
-            <select id="set-font" class="app-select">
-              <option value="serif">Serif (Literata)</option>
-              <option value="sans">Sans</option>
-              <option value="mono">Mono</option>
-              <option value="dys">Dyslexie (OpenDyslexic)</option>
-            </select>
-          </div>
-          <div class="setting-row">
-            <div class="label"><strong>Taille du texte</strong><span>Confort de lecture.</span></div>
-            <div class="app-range"><input type="range" id="set-size" min="15" max="24" step="1"><span id="set-size-val"></span></div>
-          </div>
-          <div class="setting-row">
-            <div class="label"><strong>Interligne</strong><span>Respiration entre les lignes (minimum 1,0).</span></div>
-            <div class="app-range"><input type="range" id="set-lh" min="100" max="220" step="5"><span id="set-lh-val"></span></div>
-          </div>
-          <div class="setting-row">
-            <div class="label"><strong>Largeur de colonne</strong><span>Longueur de ligne.</span></div>
-            <div class="app-range"><input type="range" id="set-width" min="32" max="56" step="1"><span id="set-width-val"></span></div>
-          </div>
-          <div class="setting-row">
-            <div class="label"><strong>Thème</strong><span>Clair (papier chaud) ou sombre.</span></div>
-            <select id="set-theme" class="app-select">
-              <option value="light">Clair</option>
-              <option value="dark">Sombre</option>
-            </select>
-          </div>
-        </section>
-
-        <section class="setting-card" id="storage-card">
-          <h2>Stockage local</h2>
-          <p class="hint" id="storage-mode-hint">Source de vérité : base SQLite dans le dossier de l’application.</p>
-          <div class="path-box"><span id="storage-info">…</span></div>
-          <div class="card-actions">
-            <button class="btn btn-ghost" id="export-all-btn" type="button">Exporter toutes les données (JSON)</button>
-            <button class="btn btn-quiet" id="import-data-btn" type="button">Restaurer un export…</button>
-          </div>
-        </section>
-
-        <section class="setting-card">
-          <h2>Document en cours</h2>
-          <div class="card-actions">
-            <button class="btn btn-accent" id="export-md-settings-btn" type="button">Exporter en .md</button>
-            <button class="btn btn-ghost" id="open-reading-btn" type="button">Mode lecture</button>
-          </div>
-        </section>
-      </div>
-    </aside>
 
 
 <!-- ============================================================

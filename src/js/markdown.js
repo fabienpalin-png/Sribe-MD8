@@ -333,13 +333,13 @@ function imageBlockHtml(block, id, reading) {
         '<option value="sepia"' + (color === 'sepia' ? ' selected' : '') + '>Sépia</option>' +
       '</select>' +
       '<span class="it-sep"></span>' +
-      '<button type="button" class="it-btn" data-img-action="caption">Légende</button>' +
+      '<label class="it-check"><input type="checkbox" data-img-caption-toggle' + (alt ? ' checked' : '') + '> Légende</label>' +
       '<button type="button" class="it-btn" data-img-action="replace">Remplacer</button>' +
       '<button type="button" class="it-btn danger" data-img-action="delete">Supprimer</button>' +
     '</div>';
-  return '<figure class="blk md-image-block book-figure size-' + size + ' align-' + align + ' color-' + color + '" data-type="image" data-id="' + id + '" data-src="' + escapeHtml(safeSrc) + '" data-alt="' + escapeHtml(alt) + '" data-size="' + size + '" data-align="' + align + '" data-color="' + color + '" contenteditable="false">' +
+  return '<figure class="blk md-image-block book-figure size-' + size + ' align-' + align + ' color-' + color + (alt ? ' has-caption' : '') + '" data-type="image" data-id="' + id + '" data-src="' + escapeHtml(safeSrc) + '" data-alt="' + escapeHtml(alt) + '" data-size="' + size + '" data-align="' + align + '" data-color="' + color + '" contenteditable="false">' +
     '<div class="fig-frame"><div class="book-image">' + imgTag + '</div></div>' +
-    '<figcaption>' + escapeHtml(alt) + '</figcaption>' +
+    '<figcaption' + (reading ? '' : ' contenteditable="true" data-img-caption="1"') + '>' + escapeHtml(alt) + '</figcaption>' +
     toolbar +
   '</figure>';
 }
