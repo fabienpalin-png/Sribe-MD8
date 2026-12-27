@@ -24,20 +24,23 @@ La version 7 reste intacte dans `MD7/` ; la maquette validée est dans `maquette
   diversité lexicale, caractères, longueur moyenne des phrases ; **répétitions** (mots-outils
   exclus par défaut, bascule possible), clic sur un mot ou une phrase pour surligner ses
   occurrences dans le document (surlignage bleu).
-- **Bascule de documents** à gauche, sauvegarde automatique silencieuse, compteur de mots.
+- **Bibliothèque entièrement dans la colonne de gauche** : onglets **Docs** (recherche, nouveau,
+  importer, ouvrir un `.md` lié ; chaque document : ouvrir, épingler, dupliquer, renommer en ligne,
+  exporter, corbeille avec confirmation en deux clics), **Images**, **Corbeille** (restaurer,
+  supprimer définitivement) et **Histo** (historique du document courant). Sauvegarde automatique
+  silencieuse, compteur de mots.
 - **Panneaux redimensionnables et masquables** : glisser la bordure verticale entre le document et
   un panneau pour ajuster sa largeur (double-clic ou `Origine` pour réinitialiser, flèches au
   clavier), largeur mémorisée ; replier chaque panneau avec son bouton ou le menu Affichage, puis
   le réafficher d'un clic sur l'onglet de bord.
-- **Bibliothèque locale** : créer, ouvrir, rechercher, renommer, dupliquer, épingler, exporter
-  `.md`, mettre à la corbeille, restaurer, supprimer définitivement ; import de fichier `.md`.
 - **Palette de commandes** `Ctrl+K`, bascule de documents `Ctrl+P`, menu en accordéons courts.
 - **Fichiers `.md` liés au disque** : ouvrir un fichier (dialogue natif Tauri ou File System Access
   API dans l'aperçu), l'enregistrer (`Ctrl+S` si lié) ou sous un autre nom, indicateur
   « Fichier : nom.md » dans l'en-tête ; le document reste aussi sauvegardé localement.
-- **Historique des versions local** (Menu → Documents → Historique des versions) : versions
-  automatiques (toutes les 60 s max) et versions nommées manuelles (30 max par document),
-  aperçu Markdown, restauration avec création préalable d'une version « Avant restauration ».
+- **Historique des versions local** (colonne de gauche → onglet **Histo**, ou Menu → Documents →
+  Historique des versions) : versions automatiques (toutes les 60 s max) et versions nommées
+  manuelles (30 max par document), aperçu Markdown, restauration avec création préalable d'une
+  version « Avant restauration ».
 - **Réglages en tiroir latéral** (bouton en-tête ou `Ctrl+,`) : le panneau s'ouvre à droite
   sans masquer le document ; sauvegarde auto, panneaux, police (dont OpenDyslexic), taille,
   interligne, largeur, thème clair/sombre s'appliquent **en direct** pendant qu'on règle ;
@@ -70,10 +73,10 @@ La version 7 reste intacte dans `MD7/` ; la maquette validée est dans `maquette
   bouton « Dictionnaire du document (N) » pour ajouter/retirer des mots propre au document
   (stockés localement par document) ; ces mots ne sont plus signalés et servent aussi à la
   prédiction.
-- **Outils intégrés à la colonne de droite** (onglet **Outils**) : dictionnaire, images, insertion
-  de lien/tableau, rechercher/remplacer, historique des versions, aide et à propos s'ouvrent dans
-  le panneau latéral plutôt que dans des fenêtres ; le bouton « ← Outils » revient au lanceur.
-  Le panneau s'élargit automatiquement à 320 px pour ces outils et reste redimensionnable.
+- **Outils intégrés à la colonne de droite** (onglet **Outils**) : dictionnaire, insertion de
+  lien/tableau, rechercher/remplacer, aide et à propos s'ouvrent dans le panneau latéral plutôt
+  que dans des fenêtres ; le bouton « ← Outils » revient au lanceur. Le panneau s'élargit
+  automatiquement à 320 px pour ces outils et reste redimensionnable.
 - **Dictionnaire hors ligne** (menu Édition → Dictionnaire, palette `Ctrl+K`, clic droit sur un mot
   → Dictionnaire, ou `/dictionnaire` dans le texte) : recherche d'un mot avec **définition** et
   **étymologie** (Littré, 12 000 mots courants, `src/js/lexique.js`), **synonymes** (thésaurus
@@ -87,8 +90,8 @@ La version 7 reste intacte dans `MD7/` ; la maquette validée est dans `maquette
   glisser-déposer dans l'éditeur ou collage ; redimensionnement automatique (max 1 600 px),
   stockage local (`img:<id>`, plus de données binaires dans le Markdown). Chaque image a une
   barre de gestion : taille S/M/L, alignement gauche/centre/droite, légende, remplacer, supprimer.
-  L'outil **Images** (colonne de droite) liste les images importées (insérer, renommer en ligne,
-  supprimer avec confirmation en deux clics) et permet d'en importer d'autres.
+  L'onglet **Images** de la colonne de gauche liste les images importées (insérer, renommer en
+  ligne, supprimer avec confirmation en deux clics) et permet d'en importer d'autres.
 - **Tableaux Markdown** (menu Édition → Insérer un tableau…, `/tableau`) : syntaxe GFM
   `| … |` rendue en tableau éditable dans la page ; barre de gestion pour ajouter/retirer une
   ligne ou une colonne et supprimer le tableau ; `Tab` et `Entrée` déplacent le curseur entre

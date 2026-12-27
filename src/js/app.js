@@ -45,6 +45,8 @@ const state = {
   slashItems: [],
   slashIndex: 0,
   sourceMode: false,
+  leftTab: 'documents',
+  pendingDocAction: null,
   rightPanelTab: 'toc',
   toolView: '',
   panelLinkAnchor: null,
@@ -399,6 +401,7 @@ async function refreshDocs() {
 function updateLibraryCounts() {
   const docCount = $('side-doc-count'); if (docCount) docCount.textContent = String(state.docs.length);
   const trashCount = $('side-trash-count'); if (trashCount) trashCount.textContent = String(state.trash.length);
+  const imageCount = $('side-image-count'); if (imageCount) imageCount.textContent = String((state.images || []).length);
   const count = $('library-count');
   if (count) {
     const n = state.trashView ? state.trash.length : state.docs.length;
@@ -408,19 +411,140 @@ function updateLibraryCounts() {
   if (title) title.textContent = state.trashView ? 'Corbeille' : 'Documents';
 }
 
+function openLeftTab(tab) {
+  const valid = ['documents', 'images', 'trash', 'history'];
+  const next = valid.indexOf(tab) !== -1 ? tab : 'documents';
+  if (!state.panelSide) {
+    state.panelSide = true;
+    persistPanelVisibility();
+    applyPanels();
+  }
+  state.leftTab = next;
+  applyLeftTab();
+  if (next === 'documents') renderDocSwitcher();
+  else if (next === 'images') renderImagesPanel();
+  else if (next === 'trash') renderTrashList();
+}
+
+function applyLeftTab() {
+  const tabs = document.querySelectorAll('#left-panel-tabs [data-left-tab]');
+  tabs.forEach(function (btn) {
+    const active = btn.getAttribute('data-left-tab') === state.leftTab;
+    btn.classList.toggle('is-active', active);
+    btn.setAttribute('aria-selected', active ? 'true' : 'false');
+  });
+  const panels = {
+    documents: 'left-documents-panel',
+    images: 'left-images-panel',
+    trash: 'left-trash-panel',
+    history: 'left-history-panel'
+  };
+  Object.keys(panels).forEach(function (name) {
+    const el = $(panels[name]);
+    if (el) el.classList.toggle('hidden', name !== state.leftTab);
+  });
+}
+
 function renderDocSwitcher() {
   const host = $('doc-switch-list');
   if (!host) return;
-  const items = state.docs.slice(0, 12);
+  const searchEl = $('side-library-search');
+  const query = normalizeText(searchEl ? searchEl.value : '');
+  const items = state.docs.filter(function (doc) {
+    return !query || normalizeText((doc.title || '') + ' ' + (doc.preview || '')).indexOf(query) !== -1;
+  });
+  if (!items.length) {
+    host.innerHTML = '<div class="side-empty">' + (query ? 'Aucun document ne correspond à cette recherche.' : 'Aucun document. Créez-en un ou importez un fichier .md.') + '</div>';
+    return;
+  }
   host.innerHTML = items.map(function (doc) {
     const active = state.current && doc.id === state.current.id;
     const words = wordCountOfDoc(doc);
-    return '<button type="button" class="switch-item' + (active ? ' is-active' : '') + '" data-doc-id="' + escapeHtml(doc.id) + '">' +
-      '<span class="switch-glyph" aria-hidden="true"><i></i><i></i><i></i></span>' +
-      '<span style="min-width:0"><span class="switch-title">' + escapeHtml(doc.title || 'Sans titre') + '</span>' +
-      '<span class="switch-meta">' + escapeHtml(formatRelative(doc.updatedAt)) + ' · ' + words + ' mot' + (words > 1 ? 's' : '') + '</span></span>' +
-      '</button>';
+    const armedTrash = state.pendingDocAction && state.pendingDocAction.type === 'trash' && state.pendingDocAction.id === doc.id;
+    return '<div class="switch-item lib-side-item' + (active ? ' is-active' : '') + '" data-doc-id="' + escapeHtml(doc.id) + '">' +
+      '<div class="lib-side-top">' +
+        '<span class="switch-glyph" aria-hidden="true"><i></i><i></i><i></i></span>' +
+        '<span class="lib-side-main">' +
+          '<span class="switch-title">' + escapeHtml(doc.title || 'Sans titre') + '</span>' +
+          '<span class="switch-meta">' + escapeHtml(formatRelative(doc.updatedAt)) + ' · ' + words + ' mot' + (words > 1 ? 's' : '') + (doc.pinned ? ' · épinglé' : '') + '</span>' +
+        '</span>' +
+      '</div>' +
+      '<div class="lib-side-actions">' +
+        '<button type="button" class="lib-icon-btn" data-doc-action="pin" data-id="' + escapeHtml(doc.id) + '" title="' + (doc.pinned ? 'Désépingler' : 'Épingler') + '">' + (doc.pinned ? '★' : '☆') + '</button>' +
+        '<button type="button" class="lib-icon-btn" data-doc-action="duplicate" data-id="' + escapeHtml(doc.id) + '" title="Dupliquer">⧉</button>' +
+        '<button type="button" class="lib-icon-btn" data-doc-action="rename" data-id="' + escapeHtml(doc.id) + '" title="Renommer">✎</button>' +
+        '<button type="button" class="lib-icon-btn" data-doc-action="export" data-id="' + escapeHtml(doc.id) + '" title="Exporter en .md">↓</button>' +
+        '<button type="button" class="lib-icon-btn danger' + (armedTrash ? ' is-armed' : '') + '" data-doc-action="trash" data-id="' + escapeHtml(doc.id) + '" title="Mettre à la corbeille">' + (armedTrash ? 'Confirmer ?' : '✕') + '</button>' +
+      '</div>' +
+    '</div>';
   }).join('');
+}
+
+function renderTrashList() {
+  const host = $('side-trash-list');
+  if (!host) return;
+  const items = state.trash.slice();
+  if (!items.length) {
+    host.innerHTML = '<div class="side-empty">La corbeille est vide.</div>';
+    return;
+  }
+  host.innerHTML = items.map(function (doc) {
+    const armed = state.pendingDocAction && state.pendingDocAction.type === 'delete' && state.pendingDocAction.id === doc.id;
+    const words = wordCountOfDoc(doc);
+    return '<div class="lib-side-item trash-item" data-trash-id="' + escapeHtml(doc.id) + '">' +
+      '<div class="lib-side-main"><span class="switch-title">' + escapeHtml(doc.title || 'Sans titre') + '</span>' +
+      '<span class="switch-meta">' + escapeHtml(formatRelative(doc.deletedAt || doc.updatedAt)) + ' · ' + words + ' mot' + (words > 1 ? 's' : '') + '</span></div>' +
+      '<div class="lib-side-actions">' +
+        '<button type="button" class="lib-icon-btn wide" data-trash-action="restore" data-id="' + escapeHtml(doc.id) + '">Restaurer</button>' +
+        '<button type="button" class="lib-icon-btn danger wide' + (armed ? ' is-armed' : '') + '" data-trash-action="delete" data-id="' + escapeHtml(doc.id) + '">' + (armed ? 'Confirmer ?' : 'Supprimer') + '</button>' +
+      '</div>' +
+    '</div>';
+  }).join('');
+}
+
+function startInlineDocRename(row, doc) {
+  const main = row && row.querySelector ? row.querySelector('.lib-side-main') : null;
+  if (!main || row.querySelector('.lib-side-rename-input')) return;
+  const title = main.querySelector('.switch-title');
+  const input = document.createElement('input');
+  input.className = 'lib-side-rename-input';
+  input.type = 'text';
+  input.value = doc.title || '';
+  input.setAttribute('aria-label', 'Titre du document');
+  if (title) title.replaceWith(input); else main.prepend(input);
+  input.focus();
+  input.select();
+  let done = false;
+  const finish = async function (save) {
+    if (done) return;
+    done = true;
+    const name = String(input.value || '').trim();
+    if (save && name && name !== doc.title) {
+      const full = await storage.loadDoc(doc.id);
+      if (full) {
+        full.title = name || 'Sans titre';
+        full.updatedAt = Date.now();
+        await storage.saveDoc(full);
+        if (state.current && state.current.id === doc.id) {
+          state.current.title = full.title;
+          const titleEl = $('doc-title');
+          if (titleEl) titleEl.textContent = full.title;
+          document.title = full.title + ' - ScribeMD 8';
+          updateSubline();
+        }
+        await refreshDocs();
+        refreshCurrentView();
+        return;
+      }
+    }
+    renderDocSwitcher();
+  };
+  input.addEventListener('keydown', function (event) {
+    if (event.key === 'Enter') { event.preventDefault(); finish(true); }
+    else if (event.key === 'Escape') { event.preventDefault(); finish(false); }
+  });
+  input.addEventListener('click', function (event) { event.stopPropagation(); });
+  input.addEventListener('blur', function () { finish(true); });
 }
 
 async function createDocRecord(title, markdown) {
@@ -661,10 +785,15 @@ function renderDoc(current) {
   updateSubline();
   updateToc();
   renderDocSwitcher();
+  renderTrashList();
   updateEditorProgress();
   updateSourceUi();
   if (state.rightPanelTab === 'stats') renderStatsPanel();
   if (state.rightPanelTab === 'proof') setProofTab(state.proofTab);
+  if (state.leftTab === 'history') {
+    state.panelHistorySelected = state.docHistory && state.docHistory.length ? state.docHistory[0].id : '';
+    renderHistoryPanel();
+  }
   setSaveLabel('Prêt', 'idle');
 }
 
@@ -706,10 +835,8 @@ function updateToc() {
 
 const TOOL_VIEW_TITLES = {
   dictionary: 'Dictionnaire',
-  images: 'Images',
   insert: 'Insérer',
   find: 'Rechercher et remplacer',
-  history: 'Historique',
   help: 'Aide',
   about: 'À propos'
 };
@@ -763,7 +890,7 @@ function applyToolView() {
   const launcher = $('tools-launcher');
   const head = $('tools-view-head');
   const title = $('tools-view-title');
-  const views = ['dictionary', 'images', 'insert', 'find', 'history', 'help', 'about'];
+  const views = ['dictionary', 'insert', 'find', 'help', 'about'];
   const active = state.toolView || '';
   if (launcher) launcher.classList.toggle('hidden', Boolean(active));
   if (head) head.classList.toggle('hidden', !active);
@@ -778,15 +905,11 @@ function applyToolView() {
     ensureSynonyms();
     const input = $('dict-input');
     renderDictionaryEntry(input && input.value ? input.value : '');
-  } else if (active === 'images') {
-    renderImagesPanel();
   } else if (active === 'insert') {
     prepareInsertPanel();
   } else if (active === 'find') {
     const input = $('fr-find');
     if (input) setTimeout(function () { input.focus(); input.select(); }, 30);
-  } else if (active === 'history') {
-    renderHistoryPanel();
   } else if (active === 'help') {
     renderHelpTool();
   }
@@ -3636,6 +3759,8 @@ async function renderImagesPanel() {
   await ensureImagesLoaded();
   const images = state.images.slice();
   if (countEl) countEl.textContent = images.length + (images.length > 1 ? ' images' : ' image');
+  const tabImageCount = $('side-image-count');
+  if (tabImageCount) tabImageCount.textContent = String(images.length);
   if (!images.length) {
     grid.innerHTML = '<p class="stats-empty">Aucune image importée. Utilisez « Importer des images… » ou déposez une image dans le document.</p>';
     return;
@@ -3662,7 +3787,7 @@ async function renderImagesPanel() {
 }
 
 function openImageLibraryModal() {
-  openToolView('images');
+  openLeftTab('images');
   renderImagesPanel();
 }
 
@@ -4346,11 +4471,13 @@ async function togglePin(id) {
   refreshCurrentView();
 }
 
-async function trashDoc(id) {
+async function trashDoc(id, skipConfirm) {
   const doc = state.docs.find(function (d) { return d.id === id; });
   if (!doc) return;
-  const ok = await confirmDialog('Mettre à la corbeille', '« ' + doc.title + ' » sera conservé dans la corbeille. Vous pourrez le restaurer.', 'Mettre à la corbeille', true);
-  if (!ok) return;
+  if (!skipConfirm) {
+    const ok = await confirmDialog('Mettre à la corbeille', '« ' + doc.title + ' » sera conservé dans la corbeille. Vous pourrez le restaurer.', 'Mettre à la corbeille', true);
+    if (!ok) return;
+  }
   await storage.trashDoc(id);
   await refreshDocs();
   if (state.current && state.current.id === id) {
@@ -4366,11 +4493,13 @@ async function restoreDoc(id) {
   refreshCurrentView();
 }
 
-async function deleteDocPermanently(id) {
+async function deleteDocPermanently(id, skipConfirm) {
   const doc = state.trash.find(function (d) { return d.id === id; });
   if (!doc) return;
-  const ok = await confirmDialog('Supprimer définitivement', '« ' + doc.title + ' » sera supprimé sans possibilité de restauration.', 'Supprimer définitivement', true);
-  if (!ok) return;
+  if (!skipConfirm) {
+    const ok = await confirmDialog('Supprimer définitivement', '« ' + doc.title + ' » sera supprimé sans possibilité de restauration.', 'Supprimer définitivement', true);
+    if (!ok) return;
+  }
   await storage.deleteDoc(id);
   await refreshDocs();
   if (state.current && state.current.id === id) state.current = null;
@@ -4379,13 +4508,22 @@ async function deleteDocPermanently(id) {
 
 function refreshCurrentView() {
   if (state.view === 'library') renderLibrary();
-  if (state.view === 'editor') { renderDocSwitcher(); updateSubline(); updateToc(); }
+  if (state.view === 'editor') {
+    renderDocSwitcher();
+    renderTrashList();
+    updateSubline();
+    updateToc();
+  }
+  updateLibraryCounts();
 }
 
 function showLibrary(trash) {
-  state.trashView = Boolean(trash);
-  showView('library');
-  renderLibrary();
+  if (state.view !== 'editor') showView('editor');
+  openLeftTab(trash ? 'trash' : 'documents');
+  if (!trash) {
+    const search = $('side-library-search');
+    if (search) setTimeout(function () { search.focus(); }, 30);
+  }
 }
 
 // ------------------------------------------------------------
@@ -5322,8 +5460,13 @@ function infoDialog(title, message) {
 
 async function openHistoryModal() {
   if (!state.current) return;
-  state.panelHistorySelected = '';
-  openToolView('history');
+  if (!state.panelSide) {
+    state.panelSide = true;
+    persistPanelVisibility();
+    applyPanels();
+  }
+  state.leftTab = 'history';
+  applyLeftTab();
   await flushSave();
   state.docHistory = await loadDocHistory(state.current.id);
   state.panelHistorySelected = state.docHistory.length ? state.docHistory[0].id : '';
@@ -5445,7 +5588,8 @@ function renderHelpTool() {
     '<p><strong>Prédiction de mots :</strong> <kbd>Espace</kbd> valide la proposition sélectionnée, <kbd>↑</kbd>/<kbd>↓</kbd> change de proposition, <kbd>Tab</kbd> ignore la proposition sans modifier le texte, <kbd>Échap</kbd> masque la barre.</p>' +
     '<p><strong>Code Markdown brut :</strong> bouton <code>MD</code> en haut à droite ou <kbd>Ctrl</kbd>+<kbd>Maj</kbd>+<kbd>M</kbd> pour afficher/éditer le Markdown source, puis revenir à l’aperçu.</p>' +
     '<p><strong>Relecteur :</strong> bouton ✓ en haut à droite, <kbd>Ctrl</kbd>+<kbd>R</kbd> ou onglet « Relecteur » du panneau de droite. Correcteur local Grammalecte hors ligne : fautes surlignées par couleur, suggestions cliquables, remplacer / ignorer / tout corriger. <strong>Clic droit sur un mot surligné</strong> : propositions à valider directement.</p>' +
-    '<p><strong>Outils dans la colonne de droite :</strong> onglet « Outils » : <strong>Dictionnaire</strong> (définitions et étymologies Littré, synonymes, famille, mots proches — aussi <code>/dictionnaire</code> ou clic droit sur un mot), <strong>Images</strong> (bibliothèque locale : importer, insérer, renommer, supprimer ; <code>/image</code>, glisser-déposer ou collage), <strong>Insérer</strong> (lien vers un document ou une adresse externe, tableau éditable — aussi <code>/lien</code>, <code>/tableau</code>), <strong>Rechercher</strong> (<kbd>Ctrl</kbd>+<kbd>H</kbd>), <strong>Historique</strong> des versions, <strong>Aide</strong> (<kbd>F1</kbd>) et <strong>À propos</strong>.</p>' +
+    '<p><strong>Bibliothèque (colonne de gauche) :</strong> onglets <strong>Docs</strong> (recherche, nouveau, importer, ouvrir un .md lié ; épingler, dupliquer, renommer en ligne, exporter, corbeille), <strong>Images</strong> (importer, insérer, renommer en ligne, supprimer en deux clics ; <code>/image</code>, glisser-déposer ou collage), <strong>Corbeille</strong> (restaurer, supprimer définitivement) et <strong>Histo</strong> (versions du document courant : créer, prévisualiser, restaurer).</p>' +
+    '<p><strong>Outils dans la colonne de droite :</strong> onglet « Outils » : <strong>Dictionnaire</strong> (définitions et étymologies Littré, synonymes, famille, mots proches — aussi <code>/dictionnaire</code> ou clic droit sur un mot), <strong>Insérer</strong> (lien vers un document ou une adresse externe, tableau éditable — aussi <code>/lien</code>, <code>/tableau</code>), <strong>Rechercher</strong> (<kbd>Ctrl</kbd>+<kbd>H</kbd>), <strong>Aide</strong> (<kbd>F1</kbd>) et <strong>À propos</strong>.</p>' +
     '<p><strong>Panneaux :</strong> glissez la bordure verticale entre le document et un panneau pour modifier sa largeur (double-clic ou <kbd>Origine</kbd> pour la largeur par défaut, flèches au clavier). Les boutons de repli dans l’en-tête de chaque panneau, ou le menu Affichage, masquent un panneau ; un onglet sur le bord permet de le réafficher.</p>' +
     '<p><strong>Raccourcis :</strong><br>' +
     '<kbd>Ctrl</kbd>+<kbd>K</kbd> palette de commandes · <kbd>Ctrl</kbd>+<kbd>P</kbd> basculer de document · <kbd>Ctrl</kbd>+<kbd>S</kbd> enregistrer · <kbd>Ctrl</kbd>+<kbd>E</kbd> exporter en .md · <kbd>Ctrl</kbd>+<kbd>L</kbd> mode lecture · <kbd>Ctrl</kbd>+<kbd>N</kbd> nouveau document · <kbd>Ctrl</kbd>+<kbd>,</kbd> réglages · <kbd>Ctrl</kbd>+<kbd>Maj</kbd>+<kbd>M</kbd> code Markdown brut · <kbd>F1</kbd> aide · <kbd>Échap</kbd> fermer.</p>' +
@@ -5543,12 +5687,90 @@ function bindEvents() {
 
   // Panneaux
   $('open-library-btn').addEventListener('click', function () { showLibrary(false); });
-  $('library-link-side').addEventListener('click', function (event) { event.preventDefault(); showLibrary(false); });
-  $('new-doc-btn').addEventListener('click', newDocument);
-  $('doc-switch-list').addEventListener('click', function (event) {
-    const item = event.target.closest('[data-doc-id]');
-    if (item) openDoc(item.getAttribute('data-doc-id'), { focus: true });
+  const leftTabsEl = $('left-panel-tabs');
+  if (leftTabsEl) {
+    leftTabsEl.addEventListener('click', function (event) {
+      const btn = event.target.closest('[data-left-tab]');
+      if (!btn) return;
+      const tab = btn.getAttribute('data-left-tab');
+      if (tab === 'history') { openHistoryModal(); return; }
+      openLeftTab(tab);
+    });
+  }
+  const sideNewBtn = $('side-new-doc-btn');
+  if (sideNewBtn) sideNewBtn.addEventListener('click', function () { openLeftTab('documents'); newDocument(); });
+  const sideImportBtn = $('side-import-md-btn');
+  if (sideImportBtn) {
+    sideImportBtn.addEventListener('click', function () {
+      state.pendingOpenLinked = false;
+      openLeftTab('documents');
+      const input = $('import-md-input');
+      if (input) { input.value = ''; input.click(); }
+    });
+  }
+  const sideOpenFileBtn = $('side-open-file-btn');
+  if (sideOpenFileBtn) sideOpenFileBtn.addEventListener('click', function () { openLeftTab('documents'); openLinkedFile(); });
+  const sideSearch = $('side-library-search');
+  if (sideSearch) sideSearch.addEventListener('input', renderDocSwitcher);
+  $('doc-switch-list').addEventListener('click', async function (event) {
+    if (event.target.closest('.lib-side-rename-input')) return;
+    const actionBtn = event.target.closest('[data-doc-action]');
+    if (actionBtn) {
+      event.stopPropagation();
+      const id = actionBtn.getAttribute('data-id');
+      const action = actionBtn.getAttribute('data-doc-action');
+      if (action === 'pin') {
+        state.pendingDocAction = null;
+        await togglePin(id);
+      } else if (action === 'duplicate') {
+        state.pendingDocAction = null;
+        await duplicateDoc(id);
+      } else if (action === 'rename') {
+        const row = actionBtn.closest('.lib-side-item');
+        const doc = state.docs.find(function (d) { return d.id === id; });
+        if (row && doc) startInlineDocRename(row, doc);
+      } else if (action === 'export') {
+        state.pendingDocAction = null;
+        await exportDocById(id);
+      } else if (action === 'trash') {
+        if (state.pendingDocAction && state.pendingDocAction.type === 'trash' && state.pendingDocAction.id === id) {
+          state.pendingDocAction = null;
+          await trashDoc(id, true);
+        } else {
+          state.pendingDocAction = { type: 'trash', id: id };
+          renderDocSwitcher();
+        }
+      }
+      return;
+    }
+    const row = event.target.closest('[data-doc-id]');
+    if (row) {
+      state.pendingDocAction = null;
+      await openDoc(row.getAttribute('data-doc-id'), { focus: true });
+      renderDocSwitcher();
+    }
   });
+  const sideTrashList = $('side-trash-list');
+  if (sideTrashList) {
+    sideTrashList.addEventListener('click', async function (event) {
+      const btn = event.target.closest('[data-trash-action]');
+      if (!btn) return;
+      const id = btn.getAttribute('data-id');
+      const action = btn.getAttribute('data-trash-action');
+      if (action === 'restore') {
+        state.pendingDocAction = null;
+        await restoreDoc(id);
+      } else if (action === 'delete') {
+        if (state.pendingDocAction && state.pendingDocAction.type === 'delete' && state.pendingDocAction.id === id) {
+          state.pendingDocAction = null;
+          await deleteDocPermanently(id, true);
+        } else {
+          state.pendingDocAction = { type: 'delete', id: id };
+          renderTrashList();
+        }
+      }
+    });
+  }
   $('fold-side-btn').addEventListener('click', function () {
     state.panelSide = false;
     persistPanelVisibility();
@@ -6106,6 +6328,8 @@ async function init() {
     if (info) info.textContent = 'localStorage (repli aperçu navigateur)';
   }
   await refreshDocs();
+  await ensureImagesLoaded();
+  updateLibraryCounts();
   let lastId = await storage.getSetting('last_doc_id', '');
   let doc = lastId ? await storage.loadDoc(lastId) : null;
   if (!doc || (doc.deletedAt != null)) {
