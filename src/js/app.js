@@ -96,6 +96,10 @@ const state = {
   contextRange: null,
   contextLink: null,
   images: [],
+  attachments: [],
+  mediaFolders: [],
+  mediaFolderPath: '',
+  pendingAttachmentDeleteId: '',
   imageCache: {},
   selectedImageFigure: null,
   activeTableCell: null,
@@ -171,6 +175,7 @@ async function loadSettings() {
   state.panelToc = (await storage.getSetting('ui_panelToc', s.panels ? 'true' : 'false')) === 'true';
   try { state.docFolders = JSON.parse(await storage.getSetting('doc_folders_v1', '{}')) || {}; } catch (e) { state.docFolders = {}; }
   try { state.customFolders = JSON.parse(await storage.getSetting('custom_folders_v1', '[]')) || []; } catch (e) { state.customFolders = []; }
+  try { state.mediaFolders = JSON.parse(await storage.getSetting('media_folders_v1', '[]')) || []; } catch (e) { state.mediaFolders = []; }
 }
 
 async function saveSetting(key, value) {
@@ -417,7 +422,7 @@ async function refreshDocs() {
 function updateLibraryCounts() {
   const docCount = $('side-doc-count'); if (docCount) docCount.textContent = String(state.docs.length);
   const trashCount = $('side-trash-count'); if (trashCount) trashCount.textContent = String(state.trash.length);
-  const imageCount = $('side-image-count'); if (imageCount) imageCount.textContent = String((state.images || []).length);
+  const imageCount = $('side-image-count'); if (imageCount) imageCount.textContent = String((state.images || []).length + (state.attachments || []).length);
   const count = $('library-count');
   if (count) {
     const n = state.trashView ? state.trash.length : state.docs.length;
@@ -4087,6 +4092,7 @@ async function importImageFile(file) {
     width: prepared.width,
     height: prepared.height,
     createdAt: Date.now(),
+    folder: normalizeFolderPath(state.mediaFolderPath || ''),
     data: prepared.data
   });
   state.imageCache[id] = prepared.data;
@@ -4325,38 +4331,188 @@ async function countImageUsage(imageId) {
   return count;
 }
 
+async function ensureAttachmentsLoaded() {
+  state.attachments = await storage.listAttachments();
+  return state.attachments;
+}
+
+async function persistMediaFolders() {
+  const seen = {};
+  state.mediaFolders = (state.mediaFolders || []).map(normalizeFolderPath).filter(function (path) {
+    if (!path || seen[path]) return false;
+    seen[path] = true;
+    return true;
+  });
+  await storage.setSetting('media_folders_v1', JSON.stringify(state.mediaFolders));
+}
+
+function mediaFolderPaths() {
+  const set = {};
+  function addPath(raw) {
+    const path = normalizeFolderPath(raw);
+    if (!path) return;
+    let cur = '';
+    path.split('/').forEach(function (part) {
+      cur = cur ? cur + '/' + part : part;
+      set[cur] = true;
+    });
+  }
+  (state.mediaFolders || []).forEach(addPath);
+  (state.images || []).forEach(function (item) { addPath(item.folder); });
+  (state.attachments || []).forEach(function (item) { addPath(item.folder); });
+  return Object.keys(set).sort(function (a, b) { return a.localeCompare(b, 'fr'); });
+}
+
+function mediaChildFolders(path) {
+  const base = normalizeFolderPath(path);
+  const prefix = base ? base + '/' : '';
+  return mediaFolderPaths().filter(function (folder) {
+    if (!base) return folder.indexOf('/') === -1;
+    return folder.indexOf(prefix) === 0 && folder.slice(prefix.length).indexOf('/') === -1;
+  });
+}
+
+function mediaFolderCount(folder) {
+  const base = normalizeFolderPath(folder);
+  const recursive = function (value) {
+    const cur = normalizeFolderPath(value);
+    return cur === base || cur.indexOf(base + '/') === 0;
+  };
+  const imageCount = (state.images || []).filter(function (item) { return recursive(item.folder); }).length;
+  const fileCount = (state.attachments || []).filter(function (item) { return recursive(item.folder); }).length;
+  return imageCount + fileCount;
+}
+
+function mediaFolderSelectHtml(kind, item, current) {
+  const root = '<option value="">Racine</option>';
+  const options = mediaFolderPaths().map(function (folder) {
+    return '<option value="' + escapeHtml(folder) + '"' + (folder === current ? ' selected' : '') + '>' + escapeHtml(folder) + '</option>';
+  }).join('');
+  return '<select class="doc-folder-select media-folder-select" data-media-folder-kind="' + kind + '" data-media-id="' + escapeHtml(item.id) + '" aria-label="Dossier">' + root + options + '</select>';
+}
+
+function attachmentExtension(name) {
+  const match = String(name || '').match(/\.([A-Za-z0-9]{1,5})$/);
+  return match ? match[1].toUpperCase() : 'FIC';
+}
+
+function mediaItemMatches(meta, query) {
+  if (!query) return true;
+  return normalizeText((meta.name || '') + ' ' + (meta.folder || '') + ' ' + (meta.mime || '')).indexOf(query) !== -1;
+}
+
 async function renderImagesPanel() {
   const grid = $('img-lib-grid');
-  const countEl = $('img-lib-count');
   if (!grid) return;
   await ensureImagesLoaded();
-  const images = state.images.slice();
-  if (countEl) countEl.textContent = images.length + (images.length > 1 ? ' images' : ' image');
-  const tabImageCount = $('side-image-count');
-  if (tabImageCount) tabImageCount.textContent = String(images.length);
-  if (!images.length) {
-    grid.innerHTML = '<p class="stats-empty">Aucune image importée. Utilisez « Importer des images… » ou déposez une image dans le document.</p>';
-    return;
-  }
-  const cards = [];
-  for (let i = 0; i < images.length; i++) {
-    const meta = images[i];
-    const data = await loadImageData(meta.id);
-    const armed = state.pendingImageDeleteId === meta.id;
-    cards.push(
-      '<div class="img-lib-card" data-image-id="' + escapeHtml(meta.id) + '">' +
-        '<div class="img-lib-thumb">' + (data ? '<img src="' + escapeHtml(data) + '" alt="">' : '<span class="stats-empty">Aperçu indisponible</span>') + '</div>' +
-        '<div class="img-lib-meta"><strong title="' + escapeHtml(meta.name) + '">' + escapeHtml(meta.name) + '</strong>' +
-          '<span>' + (meta.width || '?') + ' × ' + (meta.height || '?') + ' · ' + formatBytes(meta.size) + '</span></div>' +
-        '<div class="img-lib-actions">' +
-          '<button class="btn btn-accent" type="button" data-img-lib-action="insert" data-image-id="' + escapeHtml(meta.id) + '">Insérer</button>' +
-          '<button class="btn btn-ghost" type="button" data-img-lib-action="rename" data-image-id="' + escapeHtml(meta.id) + '">Renommer</button>' +
-          '<button class="btn btn-quiet' + (armed ? ' is-armed' : '') + '" type="button" data-img-lib-action="delete" data-image-id="' + escapeHtml(meta.id) + '">' + (armed ? 'Confirmer ?' : 'Supprimer') + '</button>' +
+  await ensureAttachmentsLoaded();
+  const knownFolders = mediaFolderPaths();
+  if (state.mediaFolderPath && knownFolders.indexOf(normalizeFolderPath(state.mediaFolderPath)) === -1) state.mediaFolderPath = '';
+  const base = normalizeFolderPath(state.mediaFolderPath);
+  const searchEl = $('media-library-search');
+  const query = searchEl ? normalizeText(searchEl.value || '') : '';
+  const folders = query ? [] : mediaChildFolders(base);
+  const images = state.images.filter(function (meta) {
+    if (query) return mediaItemMatches(meta, query);
+    return normalizeFolderPath(meta.folder || '') === base;
+  });
+  const files = state.attachments.filter(function (meta) {
+    if (query) return mediaItemMatches(meta, query);
+    return normalizeFolderPath(meta.folder || '') === base;
+  });
+
+  const pathEl = $('media-folder-path');
+  if (pathEl) pathEl.textContent = query ? 'Recherche dans tous les dossiers' : (base ? base.split('/').join(' › ') : 'Racine');
+  const upBtn = $('media-folder-up-btn');
+  if (upBtn) upBtn.disabled = !base || Boolean(query);
+
+  const folderList = $('media-folder-list');
+  if (folderList) {
+    let folderHtml = '';
+    folders.forEach(function (folder) {
+      const name = folderDisplayName(folder);
+      const count = mediaFolderCount(folder);
+      const armed = state.pendingDocAction && state.pendingDocAction.type === 'media-folder-delete' && state.pendingDocAction.id === folder;
+      folderHtml += '<div class="folder-row lib-side-item" data-media-folder="' + escapeHtml(folder) + '">' +
+        '<button type="button" class="folder-open-btn" data-media-folder-open-btn="' + escapeHtml(folder) + '">' +
+          '<span class="folder-symbol" aria-hidden="true">▸</span>' +
+          '<span class="folder-name">' + escapeHtml(name) + '</span>' +
+          '<span class="folder-count">' + count + '</span>' +
+        '</button>' +
+        '<div class="lib-side-actions">' +
+          '<button type="button" class="lib-icon-btn" data-media-folder-action="rename" data-folder="' + escapeHtml(folder) + '" title="Renommer le dossier">✎</button>' +
+          '<button type="button" class="lib-icon-btn danger' + (armed ? ' is-armed' : '') + '" data-media-folder-action="delete" data-folder="' + escapeHtml(folder) + '" title="Supprimer le dossier">' + (armed ? 'Confirmer ?' : '✕') + '</button>' +
         '</div>' +
-      '</div>'
-    );
+      '</div>';
+    });
+    folderList.innerHTML = folderHtml;
+    folderList.classList.toggle('hidden', !folderHtml);
   }
-  grid.innerHTML = cards.join('');
+
+  const countEl = $('img-lib-count');
+  if (countEl) countEl.textContent = images.length + (images.length > 1 ? ' images' : ' image') + ' · ' + files.length + (files.length > 1 ? ' documents' : ' document');
+  const tabCount = $('side-image-count');
+  if (tabCount) tabCount.textContent = String(state.images.length + state.attachments.length);
+  const imagesTitle = $('media-images-title');
+  if (imagesTitle) imagesTitle.textContent = 'Images (' + images.length + ')';
+  const filesTitle = $('media-files-title');
+  if (filesTitle) filesTitle.textContent = 'Documents téléchargeables (' + files.length + ')';
+
+  if (!images.length) {
+    const emptyText = query ? 'Aucune image ne correspond à cette recherche.' : (base ? 'Aucune image dans ce dossier.' : 'Aucune image importée. Utilisez « Images » ou déposez une image dans le document.');
+    grid.innerHTML = '<p class="stats-empty">' + emptyText + '</p>';
+  } else {
+    const cards = [];
+    for (let i = 0; i < images.length; i++) {
+      const meta = images[i];
+      const data = await loadImageData(meta.id);
+      const armed = state.pendingImageDeleteId === meta.id;
+      const folder = normalizeFolderPath(meta.folder || '');
+      const folderMeta = query && folder ? ' · ' + escapeHtml(folder) : '';
+      cards.push(
+        '<div class="img-lib-card" data-image-id="' + escapeHtml(meta.id) + '">' +
+          '<div class="img-lib-thumb">' + (data ? '<img src="' + escapeHtml(data) + '" alt="">' : '<span class="stats-empty">Aperçu indisponible</span>') + '</div>' +
+          '<div class="img-lib-meta"><strong title="' + escapeHtml(meta.name) + '">' + escapeHtml(meta.name) + '</strong>' +
+            '<span>' + (meta.width || '?') + ' × ' + (meta.height || '?') + ' · ' + formatBytes(meta.size) + folderMeta + '</span></div>' +
+          mediaFolderSelectHtml('img', meta, folder) +
+          '<div class="img-lib-actions">' +
+            '<button class="btn btn-accent" type="button" data-img-lib-action="insert" data-image-id="' + escapeHtml(meta.id) + '">Insérer</button>' +
+            '<button class="btn btn-ghost" type="button" data-img-lib-action="rename" data-image-id="' + escapeHtml(meta.id) + '">Renommer</button>' +
+            '<button class="btn btn-quiet' + (armed ? ' is-armed' : '') + '" type="button" data-img-lib-action="delete" data-image-id="' + escapeHtml(meta.id) + '">' + (armed ? 'Confirmer ?' : 'Supprimer') + '</button>' +
+          '</div>' +
+        '</div>'
+      );
+    }
+    grid.innerHTML = cards.join('');
+  }
+
+  const fileList = $('file-lib-list');
+  if (fileList) {
+    if (!files.length) {
+      const emptyText = query ? 'Aucun document ne correspond à cette recherche.' : (base ? 'Aucun document téléchargeable dans ce dossier.' : 'Aucun document téléchargeable. Utilisez « Document » pour en ajouter un (PDF, DOCX, ODT, ZIP…).');
+      fileList.innerHTML = '<p class="stats-empty">' + emptyText + '</p>';
+    } else {
+      fileList.innerHTML = files.map(function (meta) {
+        const armed = state.pendingAttachmentDeleteId === meta.id;
+        const folder = normalizeFolderPath(meta.folder || '');
+        const folderMeta = query && folder ? ' · ' + escapeHtml(folder) : '';
+        return '<div class="file-lib-card" data-file-id="' + escapeHtml(meta.id) + '">' +
+          '<span class="file-lib-badge" aria-hidden="true">' + escapeHtml(attachmentExtension(meta.name)) + '</span>' +
+          '<div class="file-lib-main">' +
+            '<div class="img-lib-meta"><strong title="' + escapeHtml(meta.name) + '">' + escapeHtml(meta.name) + '</strong>' +
+              '<span>' + formatBytes(meta.size) + ' · ' + escapeHtml(formatRelative(meta.createdAt)) + folderMeta + '</span></div>' +
+            mediaFolderSelectHtml('file', meta, folder) +
+            '<div class="img-lib-actions file-lib-actions">' +
+              '<button class="btn btn-accent" type="button" data-file-lib-action="insert" data-file-id="' + escapeHtml(meta.id) + '" title="Insérer un lien téléchargeable dans le document">Lien</button>' +
+              '<button class="btn btn-ghost" type="button" data-file-lib-action="download" data-file-id="' + escapeHtml(meta.id) + '">Télécharger</button>' +
+              '<button class="btn btn-ghost" type="button" data-file-lib-action="rename" data-file-id="' + escapeHtml(meta.id) + '">Renommer</button>' +
+              '<button class="btn btn-quiet' + (armed ? ' is-armed' : '') + '" type="button" data-file-lib-action="delete" data-file-id="' + escapeHtml(meta.id) + '">' + (armed ? 'Confirmer ?' : 'Supprimer') + '</button>' +
+            '</div>' +
+          '</div>' +
+        '</div>';
+      }).join('');
+    }
+  }
 }
 
 function openImageLibraryModal() {
@@ -4384,7 +4540,41 @@ function startInlineImageRename(card, meta) {
     if (save && name && name !== meta.name) {
       try {
         await storage.updateImageMeta(meta.id, { name: name });
+        meta.name = name;
         await ensureImagesLoaded();
+      } catch (e) { /* ignore */ }
+    }
+    await renderImagesPanel();
+  };
+  input.addEventListener('keydown', function (event) {
+    if (event.key === 'Enter') { event.preventDefault(); finish(true); }
+    else if (event.key === 'Escape') { event.preventDefault(); finish(false); }
+  });
+  input.addEventListener('blur', function () { finish(true); });
+}
+
+function startInlineAttachmentRename(card, meta) {
+  const metaHost = card.querySelector('.img-lib-meta');
+  if (!metaHost || card.querySelector('.img-lib-rename-input')) return;
+  const strong = metaHost.querySelector('strong');
+  const input = document.createElement('input');
+  input.className = 'img-lib-rename-input';
+  input.type = 'text';
+  input.value = meta.name || '';
+  input.setAttribute('aria-label', 'Nom du document');
+  if (strong) strong.replaceWith(input); else metaHost.prepend(input);
+  input.focus();
+  input.select();
+  let done = false;
+  const finish = async function (save) {
+    if (done) return;
+    done = true;
+    const name = String(input.value || '').trim();
+    if (save && name && name !== meta.name) {
+      try {
+        await storage.updateAttachmentMeta(meta.id, { name: name });
+        meta.name = name;
+        await ensureAttachmentsLoaded();
       } catch (e) { /* ignore */ }
     }
     await renderImagesPanel();
@@ -4426,6 +4616,238 @@ async function handleImageLibraryClick(event) {
     hydrateImages($('editor-surface'));
     await renderImagesPanel();
   }
+}
+
+async function downloadAttachment(meta) {
+  if (!meta || !meta.id) return;
+  const full = await storage.getAttachment(meta.id);
+  if (!full || !full.data) {
+    await infoDialog('Document introuvable', 'Ce document téléchargeable est introuvable dans le stockage local.');
+    return;
+  }
+  downloadBytes(full.name || meta.name || 'document', dataUrlToBytes(full.data), full.mime || meta.mime || 'application/octet-stream');
+}
+
+async function downloadAttachmentById(id) {
+  if (!id) return;
+  let meta = (state.attachments || []).find(function (item) { return item.id === id; });
+  if (!meta) {
+    const full = await storage.getAttachment(id);
+    if (full) meta = full;
+  }
+  if (!meta) {
+    await infoDialog('Document introuvable', 'Ce document téléchargeable est introuvable dans le stockage local.');
+    return;
+  }
+  await downloadAttachment(meta);
+}
+
+async function handleFileLibraryClick(event) {
+  const btn = event.target.closest('[data-file-lib-action]');
+  if (!btn) return;
+  const action = btn.getAttribute('data-file-lib-action');
+  const id = btn.getAttribute('data-file-id');
+  const meta = state.attachments.find(function (item) { return item.id === id; });
+  if (!meta) return;
+  if (action === 'insert') {
+    const label = String(meta.name || 'Document').replace(/[\[\]]/g, '');
+    const inserted = insertLinkAtCursor(label, 'file:' + meta.id);
+    if (!inserted) await infoDialog('Insertion impossible', 'Placez le curseur dans le document avant d’insérer le lien.');
+    return;
+  }
+  if (action === 'download') {
+    await downloadAttachment(meta);
+    return;
+  }
+  if (action === 'rename') {
+    const card = btn.closest('.file-lib-card');
+    if (card) startInlineAttachmentRename(card, meta);
+    return;
+  }
+  if (action === 'delete') {
+    if (state.pendingAttachmentDeleteId !== id) {
+      state.pendingAttachmentDeleteId = id;
+      await renderImagesPanel();
+      return;
+    }
+    state.pendingAttachmentDeleteId = '';
+    await storage.deleteAttachment(id);
+    await ensureAttachmentsLoaded();
+    await renderImagesPanel();
+  }
+}
+
+async function handleMediaFolderChange(event) {
+  const select = event.target.closest('select[data-media-folder-kind]');
+  if (!select) return;
+  const kind = select.getAttribute('data-media-folder-kind');
+  const id = select.getAttribute('data-media-id');
+  const folder = normalizeFolderPath(select.value);
+  if (kind === 'img') {
+    const meta = state.images.find(function (item) { return item.id === id; });
+    if (!meta) return;
+    const saved = await storage.updateImageMeta(id, { folder: folder });
+    if (saved) meta.folder = saved.folder || '';
+  } else {
+    const meta = state.attachments.find(function (item) { return item.id === id; });
+    if (!meta) return;
+    const saved = await storage.updateAttachmentMeta(id, { folder: folder });
+    if (saved) meta.folder = saved.folder || '';
+  }
+  await renderImagesPanel();
+}
+
+async function renameMediaFolder(oldPath, nextPath) {
+  const oldPrefix = oldPath + '/';
+  const remap = function (value) {
+    const cur = normalizeFolderPath(value);
+    if (cur === oldPath) return nextPath;
+    if (cur.indexOf(oldPrefix) === 0) return nextPath + '/' + cur.slice(oldPrefix.length);
+    return cur;
+  };
+  state.mediaFolders = (state.mediaFolders || []).map(remap);
+  const updates = [];
+  state.images.forEach(function (meta) {
+    const cur = normalizeFolderPath(meta.folder || '');
+    const target = remap(cur);
+    if (target !== cur) { meta.folder = target; updates.push(storage.updateImageMeta(meta.id, { folder: target })); }
+  });
+  state.attachments.forEach(function (meta) {
+    const cur = normalizeFolderPath(meta.folder || '');
+    const target = remap(cur);
+    if (target !== cur) { meta.folder = target; updates.push(storage.updateAttachmentMeta(meta.id, { folder: target })); }
+  });
+  if (state.mediaFolderPath) state.mediaFolderPath = remap(state.mediaFolderPath);
+  await Promise.all(updates);
+  await persistMediaFolders();
+  await renderImagesPanel();
+}
+
+async function deleteMediaFolder(path) {
+  const target = normalizeFolderPath(path);
+  if (!target) return;
+  const parent = folderParent(target);
+  const prefix = target + '/';
+  const remap = function (value) {
+    const cur = normalizeFolderPath(value);
+    if (cur === target) return parent;
+    if (cur.indexOf(prefix) === 0) return parent ? parent + '/' + cur.slice(prefix.length) : cur.slice(prefix.length);
+    return cur;
+  };
+  state.mediaFolders = (state.mediaFolders || []).map(remap).filter(function (folder) { return normalizeFolderPath(folder) !== target; });
+  const updates = [];
+  state.images.forEach(function (meta) {
+    const cur = normalizeFolderPath(meta.folder || '');
+    const next = remap(cur);
+    if (next !== cur) { meta.folder = next; updates.push(storage.updateImageMeta(meta.id, { folder: next })); }
+  });
+  state.attachments.forEach(function (meta) {
+    const cur = normalizeFolderPath(meta.folder || '');
+    const next = remap(cur);
+    if (next !== cur) { meta.folder = next; updates.push(storage.updateAttachmentMeta(meta.id, { folder: next })); }
+  });
+  if (state.mediaFolderPath) state.mediaFolderPath = remap(state.mediaFolderPath);
+  await Promise.all(updates);
+  await persistMediaFolders();
+  await renderImagesPanel();
+}
+
+function startInlineMediaFolderRename(folderRow, folder) {
+  const btn = folderRow && folderRow.querySelector ? folderRow.querySelector('.folder-open-btn') : null;
+  if (!btn) return;
+  const oldName = folderDisplayName(folder);
+  const parent = folderParent(folder);
+  const input = document.createElement('input');
+  input.className = 'lib-side-rename-input folder-rename-input';
+  input.type = 'text';
+  input.value = oldName;
+  input.setAttribute('aria-label', 'Nom du dossier');
+  const nameEl = btn.querySelector('.folder-name');
+  if (nameEl) nameEl.replaceWith(input);
+  input.focus();
+  input.select();
+  let done = false;
+  const finish = async function (save) {
+    if (done) return;
+    done = true;
+    const name = normalizeFolderPath(input.value).replace(/\//g, ' ');
+    if (save && name && name !== oldName) {
+      const nextPath = parent ? parent + '/' + name : name;
+      await renameMediaFolder(folder, nextPath);
+      return;
+    }
+    await renderImagesPanel();
+  };
+  input.addEventListener('keydown', function (event) {
+    if (event.key === 'Enter') { event.preventDefault(); finish(true); }
+    else if (event.key === 'Escape') { event.preventDefault(); finish(false); }
+  });
+  input.addEventListener('click', function (event) { event.stopPropagation(); });
+  input.addEventListener('blur', function () { finish(true); });
+}
+
+async function handleMediaFolderClick(event) {
+  if (event.target.closest('.lib-side-rename-input')) return;
+  const actionBtn = event.target.closest('[data-media-folder-action]');
+  if (actionBtn) {
+    event.stopPropagation();
+    const folder = actionBtn.getAttribute('data-folder');
+    const action = actionBtn.getAttribute('data-media-folder-action');
+    if (action === 'rename') {
+      startInlineMediaFolderRename(actionBtn.closest('.folder-row'), folder);
+    } else if (action === 'delete') {
+      if (state.pendingDocAction && state.pendingDocAction.type === 'media-folder-delete' && state.pendingDocAction.id === folder) {
+        state.pendingDocAction = null;
+        await deleteMediaFolder(folder);
+      } else {
+        state.pendingDocAction = { type: 'media-folder-delete', id: folder };
+        await renderImagesPanel();
+      }
+    }
+    return;
+  }
+  const openBtn = event.target.closest('[data-media-folder-open-btn]');
+  if (openBtn) {
+    state.pendingDocAction = null;
+    state.mediaFolderPath = normalizeFolderPath(openBtn.getAttribute('data-media-folder-open-btn'));
+    await renderImagesPanel();
+  }
+}
+
+const MAX_ATTACHMENT_BYTES = 8 * 1024 * 1024;
+
+async function importAttachmentFile(file) {
+  if (!file) return null;
+  if (file.size > MAX_ATTACHMENT_BYTES) {
+    throw new Error('« ' + (file.name || 'fichier') + ' » dépasse la taille maximale de 8 Mo.');
+  }
+  const data = await readFileAsDataUrl(file);
+  const id = newId('file');
+  const meta = await storage.saveAttachment({
+    id: id,
+    name: file.name || 'document',
+    mime: file.type || 'application/octet-stream',
+    size: file.size || 0,
+    createdAt: Date.now(),
+    folder: normalizeFolderPath(state.mediaFolderPath),
+    data: data
+  });
+  await ensureAttachmentsLoaded();
+  return meta;
+}
+
+async function handleFileLibraryInputChange(event) {
+  const input = event.target;
+  const files = Array.from(input.files || []);
+  input.value = '';
+  if (!files.length) return;
+  const errors = [];
+  for (let i = 0; i < files.length; i++) {
+    try { await importAttachmentFile(files[i]); }
+    catch (error) { errors.push(String(error && error.message ? error.message : error)); }
+  }
+  await renderImagesPanel();
+  if (errors.length) await infoDialog('Import incomplet', errors.join('\n'));
 }
 
 // ------------------------------------------------------------
@@ -4628,13 +5050,28 @@ function applyLinkToAnchor(anchor, text, target) {
     anchor.setAttribute('data-doc-id', docId);
     if (docAnchor) anchor.setAttribute('data-doc-anchor', docAnchor);
     else anchor.removeAttribute('data-doc-anchor');
+    anchor.removeAttribute('data-file-id');
     anchor.classList.add('md-doc-link');
+    anchor.classList.remove('md-file-link');
+    anchor.removeAttribute('target');
+    anchor.removeAttribute('rel');
+  } else if (/^file:/i.test(target)) {
+    const fileId = target.slice(5);
+    anchor.setAttribute('href', target);
+    anchor.setAttribute('data-file-id', fileId);
+    anchor.removeAttribute('data-doc-id');
+    anchor.removeAttribute('data-doc-anchor');
+    anchor.classList.add('md-file-link');
+    anchor.classList.remove('md-doc-link');
     anchor.removeAttribute('target');
     anchor.removeAttribute('rel');
   } else {
     anchor.setAttribute('href', target);
     anchor.removeAttribute('data-doc-id');
+    anchor.removeAttribute('data-doc-anchor');
+    anchor.removeAttribute('data-file-id');
     anchor.classList.remove('md-doc-link');
+    anchor.classList.remove('md-file-link');
     if (/^https?:/i.test(target)) {
       anchor.setAttribute('target', '_blank');
       anchor.setAttribute('rel', 'noopener');
@@ -4642,6 +5079,52 @@ function applyLinkToAnchor(anchor, text, target) {
       anchor.removeAttribute('target');
       anchor.removeAttribute('rel');
     }
+  }
+}
+
+function insertLinkAtCursor(text, target) {
+  const surface = $('editor-surface');
+  if (!surface) return false;
+  let range = null;
+  try {
+    const sel = window.getSelection();
+    if (sel && sel.rangeCount && surface.contains(sel.anchorNode) && surface.contains(sel.focusNode)) {
+      range = sel.getRangeAt(0).cloneRange();
+    }
+  } catch (e) { range = null; }
+  if (!range && state.contextRange) {
+    try {
+      const r = state.contextRange.cloneRange();
+      if (surface.contains(r.commonAncestorContainer)) range = r;
+    } catch (e) { range = null; }
+  }
+  if (!range || !surface.contains(range.commonAncestorContainer)) {
+    const block = currentBlock() || firstEditableBlock();
+    if (!block) return false;
+    range = document.createRange();
+    range.selectNodeContents(block);
+    range.collapse(false);
+  }
+  try {
+    const link = document.createElement('a');
+    applyLinkToAnchor(link, text, target);
+    if (!range.collapsed) {
+      const fragment = range.extractContents();
+      link.appendChild(fragment);
+      range.insertNode(link);
+    } else {
+      range.insertNode(link);
+    }
+    const after = document.createRange();
+    after.setStartAfter(link);
+    after.collapse(true);
+    const sel = window.getSelection();
+    if (sel) { sel.removeAllRanges(); sel.addRange(after); }
+    state.contextRange = null;
+    finishBlockEdit();
+    return true;
+  } catch (e) {
+    return false;
   }
 }
 
@@ -4685,6 +5168,11 @@ function openLinkFromElement(anchor) {
   }
   const docId = anchor.getAttribute('data-doc-id') || rawDoc;
   if (docId) { openInternalDocLink(docId, docAnchor); return; }
+  if (/^file:/i.test(href) || anchor.getAttribute('data-file-id')) {
+    const fileId = anchor.getAttribute('data-file-id') || href.slice(5);
+    downloadAttachmentById(fileId);
+    return;
+  }
   if (/^https?:\/\//i.test(href)) {
     window.open(href, '_blank', 'noopener');
     return;
@@ -4707,6 +5195,24 @@ function refreshLinkDocOptions(selectedId) {
   }
   const docKindBtn = document.querySelector('#insert-panel [data-link-kind="doc"]');
   if (docKindBtn) docKindBtn.disabled = !docs.length;
+}
+
+function refreshLinkFileOptions(selectedId) {
+  const select = $('link-file-select');
+  if (!select) return;
+  const files = (state.attachments || []).slice();
+  if (!files.length) {
+    select.innerHTML = '<option value="">Aucun document téléchargeable</option>';
+    select.disabled = true;
+  } else {
+    select.disabled = false;
+    select.innerHTML = files.map(function (item) {
+      return '<option value="' + escapeHtml(item.id) + '"' + (item.id === selectedId ? ' selected' : '') + '>' +
+        escapeHtml(item.name || 'Document') + '</option>';
+    }).join('');
+  }
+  const fileKindBtn = document.querySelector('#insert-panel [data-link-kind="file"]');
+  if (fileKindBtn) fileKindBtn.disabled = !files.length;
 }
 
 async function refreshLinkAnchorOptions(docId, selectedAnchor) {
@@ -4743,13 +5249,19 @@ function setLinkPanelKind(kind) {
     const select = $('link-doc-select');
     if (!select || select.disabled) return;
   }
+  if (kind === 'file') {
+    const fileSelect = $('link-file-select');
+    if (!fileSelect || fileSelect.disabled) return;
+  }
   document.querySelectorAll('#insert-panel [data-link-kind]').forEach(function (btn) {
     btn.classList.toggle('is-active', btn.getAttribute('data-link-kind') === kind);
   });
   const ext = $('link-external-fields');
   const doc = $('link-doc-fields');
+  const file = $('link-file-fields');
   if (ext) ext.classList.toggle('hidden', kind !== 'external');
   if (doc) doc.classList.toggle('hidden', kind !== 'doc');
+  if (file) file.classList.toggle('hidden', kind !== 'file');
   const err = $('link-error');
   if (err) err.classList.add('hidden');
 }
@@ -4758,7 +5270,13 @@ function prepareInsertPanel() {
   const select = $('link-doc-select');
   refreshLinkDocOptions(select ? select.value : '');
   refreshLinkAnchorOptions(select ? select.value : '', '');
-  if (currentLinkPanelKind() === 'doc' && (!select || select.disabled)) setLinkPanelKind('external');
+  refreshLinkFileOptions('');
+  const currentKind = currentLinkPanelKind();
+  if (currentKind === 'doc' && (!select || select.disabled)) setLinkPanelKind('external');
+  if (currentKind === 'file') {
+    const fileSelect = $('link-file-select');
+    if (!fileSelect || fileSelect.disabled) setLinkPanelKind('external');
+  }
   const err = $('link-error');
   if (err) err.classList.add('hidden');
   const tableErr = $('table-error');
@@ -4782,6 +5300,7 @@ function resetLinkPanel() {
   if (status) { status.textContent = ''; status.classList.add('hidden'); }
   refreshLinkDocOptions('');
   refreshLinkAnchorOptions('', '');
+  refreshLinkFileOptions('');
   setLinkPanelKind('external');
 }
 
@@ -4815,19 +5334,25 @@ function openLinkDialog(options) {
   }
   const initialHref = anchor ? (anchor.getAttribute('href') || '') : '';
   const initialLabel = anchor ? (anchor.textContent || '') : (range ? range.toString() : '');
-  let kind = /^doc:/i.test(initialHref) ? 'doc' : 'external';
+  let kind = /^doc:/i.test(initialHref) ? 'doc' : (/^file:/i.test(initialHref) ? 'file' : 'external');
   const initialRest = /^doc:/i.test(initialHref) ? initialHref.slice(4) : '';
   const initialHash = initialRest.indexOf('#');
   const initialDocId = initialHash >= 0 ? initialRest.slice(0, initialHash) : initialRest;
   const initialAnchor = initialHash >= 0 ? initialRest.slice(initialHash + 1) : (anchor ? (anchor.getAttribute('data-doc-anchor') || '') : '');
+  const initialFileId = /^file:/i.test(initialHref) ? initialHref.slice(5) : (anchor ? (anchor.getAttribute('data-file-id') || '') : '');
   state.panelLinkAnchor = anchor;
   state.panelLinkRange = range ? range.cloneRange() : null;
   openInsertPanel('link');
   refreshLinkDocOptions(initialDocId);
   refreshLinkAnchorOptions(initialDocId, initialAnchor);
+  refreshLinkFileOptions(initialFileId);
   if (kind === 'doc') {
     const select = $('link-doc-select');
     if (!select || select.disabled) kind = 'external';
+  }
+  if (kind === 'file') {
+    const fileSelect = $('link-file-select');
+    if (!fileSelect || fileSelect.disabled) kind = 'external';
   }
   const title = $('link-tool-title');
   if (title) title.textContent = anchor ? 'Modifier le lien' : 'Insérer un lien';
@@ -4836,7 +5361,7 @@ function openLinkDialog(options) {
   const textInput = $('link-text-input');
   if (textInput) textInput.value = initialLabel;
   const urlInput = $('link-url-input');
-  if (urlInput) urlInput.value = /^doc:/i.test(initialHref) ? '' : initialHref;
+  if (urlInput) urlInput.value = /^(doc|file):/i.test(initialHref) ? '' : initialHref;
   const status = $('link-status');
   if (status) { status.textContent = ''; status.classList.add('hidden'); }
   const err = $('link-error');
@@ -4848,7 +5373,10 @@ function openLinkDialog(options) {
     if (kind === 'doc') {
       const select = $('link-doc-select');
       if (select) select.focus();
-    } else if (initialHref && !/^doc:/i.test(initialHref)) {
+    } else if (kind === 'file') {
+      const fileSelect = $('link-file-select');
+      if (fileSelect) fileSelect.focus();
+    } else if (initialHref && !/^(doc|file):/i.test(initialHref)) {
       if (urlInput) { urlInput.focus(); urlInput.select(); }
     } else if (textInput) {
       textInput.focus();
@@ -4870,7 +5398,18 @@ function submitLinkPanel() {
   };
   let text = textInput ? textInput.value.trim() : '';
   let target = '';
-  if (kind === 'doc') {
+  if (kind === 'file') {
+    const fileSelect = $('link-file-select');
+    if (!fileSelect || !fileSelect.value) {
+      showError('Choisissez un document téléchargeable dans la liste.');
+      return;
+    }
+    target = 'file:' + fileSelect.value;
+    if (!text) {
+      const opt = fileSelect.options[fileSelect.selectedIndex];
+      text = opt ? opt.textContent : 'Document';
+    }
+  } else if (kind === 'doc') {
     if (!docSelect || !docSelect.value) {
       showError('Choisissez un document dans la liste.');
       return;
@@ -4952,6 +5491,7 @@ function submitLinkPanel() {
     }
     refreshLinkDocOptions('');
     refreshLinkAnchorOptions('', '');
+    refreshLinkFileOptions('');
     setLinkPanelKind('external');
   }
 }
@@ -5678,13 +6218,21 @@ async function exportAllData() {
     const full = await storage.getImage(imageMetas[i].id);
     if (full) images.push(full);
   }
+  const attachmentMetas = await storage.listAttachments();
+  const files = [];
+  for (let i = 0; i < attachmentMetas.length; i++) {
+    const full = await storage.getAttachment(attachmentMetas[i].id);
+    if (full) files.push(full);
+  }
   const payload = {
     app: 'ScribeMD 8',
-    version: 2,
+    version: 3,
     exportedAt: new Date().toISOString(),
     settings: state.settings,
+    mediaFolders: state.mediaFolders || [],
     documents: docs,
-    images: images
+    images: images,
+    files: files
   };
   downloadText('scribemd8-export-' + new Date().toISOString().slice(0, 10) + '.json', JSON.stringify(payload, null, 2), 'application/json');
 }
@@ -5695,15 +6243,26 @@ async function importAllData(file) {
   try { payload = JSON.parse(text); } catch (e) { await infoDialog('Import impossible', 'Le fichier ne contient pas un JSON valide.'); return; }
   const docs = Array.isArray(payload.documents) ? payload.documents : [];
   const images = Array.isArray(payload.images) ? payload.images : [];
-  if (!docs.length && !images.length) { await infoDialog('Import terminé', 'Aucun document dans ce fichier.'); return; }
-  const ok = await confirmDialog('Restaurer un export', 'Importer ' + docs.length + ' document(s) et ' + images.length + ' image(s) depuis ce fichier ? Les documents de même identifiant seront remplacés.', 'Importer', false);
+  const files = Array.isArray(payload.files) ? payload.files : [];
+  if (!docs.length && !images.length && !files.length) { await infoDialog('Import terminé', 'Aucun document dans ce fichier.'); return; }
+  const ok = await confirmDialog('Restaurer un export', 'Importer ' + docs.length + ' document(s), ' + images.length + ' image(s) et ' + files.length + ' fichier(s) depuis ce fichier ? Les éléments de même identifiant seront remplacés.', 'Importer', false);
   if (!ok) return;
   await flushSave();
+  if (Array.isArray(payload.mediaFolders)) {
+    const merged = new Set((state.mediaFolders || []).concat(payload.mediaFolders).map(normalizeFolderPath).filter(Boolean));
+    state.mediaFolders = Array.from(merged);
+    await persistMediaFolders();
+  }
   for (const image of images) {
     if (!image || !image.id || !image.data) continue;
     try { await storage.saveImage(image); state.imageCache[image.id] = image.data; } catch (e) { /* continue */ }
   }
   if (images.length) await ensureImagesLoaded();
+  for (const attachment of files) {
+    if (!attachment || !attachment.id || !attachment.data) continue;
+    try { await storage.saveAttachment(attachment); } catch (e) { /* continue */ }
+  }
+  if (files.length) await ensureAttachmentsLoaded();
   for (const doc of docs) {
     if (!doc || !doc.id) continue;
     const saved = await storage.saveDoc({
@@ -5722,7 +6281,8 @@ async function importAllData(file) {
   } else if (state.docs.length) {
     await openDoc(state.docs[0].id, { skipSave: true });
   }
-  await infoDialog('Import terminé', docs.length + ' document(s) et ' + images.length + ' image(s) importé(s).');
+  updateLibraryCounts();
+  await infoDialog('Import terminé', docs.length + ' document(s), ' + images.length + ' image(s) et ' + files.length + ' fichier(s) importé(s).');
 }
 
 async function importMarkdownFile(file) {
@@ -6333,7 +6893,7 @@ function renderHelpTool() {
     '<p><strong>Markdown vivant :</strong> tapez <code># </code>, <code>## </code>, <code>&gt; </code>, <code>- </code> puis espace pour transformer le bloc ; <code>---</code> puis Entrée pour un séparateur ; <code>**gras**</code>, <code>*italique*</code>, <code>`code`</code> se forment pendant la frappe.</p>' +
     '<p><strong>Menu slash :</strong> tapez <code>/</code> dans le texte pour ouvrir la liste des commandes au niveau du curseur (Titres, Citation, Listes, Séparateur, Gras, Italique, Lien, Image, Tableau, actions). Continuez à taper pour filtrer, <kbd>↑</kbd><kbd>↓</kbd> pour choisir, <kbd>Entrée</kbd> pour valider, <kbd>Échap</kbd> pour fermer.</p>' +
     '<p><strong>Clic droit :</strong> sur une sélection : Gras, Italique, Lien, Commenter, Insérer lien/image/tableau, Couper / Copier / Coller / Tout sélectionner. Sur un lien : Ouvrir le lien, Modifier le lien.</p>' +
-    '<p><strong>Colonne de gauche :</strong> onglets Docs (bibliothèque, dossiers et sous-dossiers, import multi-format, export ZIP), Fichiers (images et documents), Corbeille, Histo (versions et comparaison dans le cadre central) et Paramètres (réglages généraux pour tous les documents : écriture, apparence, stockage local, raccourcis, serveur, mise à jour).</p>' +
+    '<p><strong>Colonne de gauche :</strong> onglets Docs (bibliothèque, dossiers et sous-dossiers, import multi-format, export ZIP), Fichiers (dossiers et sous-dossiers, images et documents téléchargeables, lien `file:<id>` cliquable dans le texte), Corbeille, Histo (versions et comparaison dans le cadre central) et Paramètres (réglages généraux pour tous les documents : écriture, apparence, stockage local, raccourcis, serveur, mise à jour).</p>' +
     '<p><strong>Colonne de droite :</strong> outils du document affiché : Sommaire, Stats (avec Rechercher/Remplacer) et Relecteur. Dans Relecteur, les boutons Dictionnaire et Dictionnaire du document ouvrent leurs tuiles dans la colonne, avec un bouton Sortir. Le dictionnaire est aussi accessible par <kbd>Ctrl</kbd>+<kbd>Maj</kbd>+<kbd>D</kbd> ou la palette. Au clic sur une image, ses réglages (taille, alignement, couleur, légende, remplacer, supprimer) s’affichent dans la colonne de droite.</p>' +
     '<p><strong>Insertion :</strong> accessible par <code>/</code>, clic droit ou <kbd>Ctrl</kbd>+<kbd>K</kbd> : seule la tuile correspondante (lien, tableau ou image) s’affiche dans la colonne de droite.</p>' +
     '<p><strong>Import / export :</strong> <kbd>Ctrl</kbd>+<kbd>E</kbd> ouvre le choix du format d’export : Markdown (.md), HTML, Word (.docx), OpenDocument (.odt), RTF, PDF, LaTeX et EPUB. Le bouton Importer accepte aussi les fichiers .md, .txt, .docx, .odt, .rtf, HTML, EPUB et LaTeX ; le titre est repris du premier titre et le contenu est converti en Markdown.</p>' +
@@ -7147,10 +7707,82 @@ function bindEvents() {
   }
   const imgLibGrid = $('img-lib-grid');
   if (imgLibGrid) imgLibGrid.addEventListener('click', handleImageLibraryClick);
+  const fileLibImport = $('file-lib-import-btn');
+  if (fileLibImport) {
+    fileLibImport.addEventListener('click', function () {
+      const input = $('file-lib-input');
+      if (input) { input.value = ''; input.click(); }
+    });
+  }
+  const fileLibInput = $('file-lib-input');
+  if (fileLibInput) fileLibInput.addEventListener('change', handleFileLibraryInputChange);
+  const fileLibList = $('file-lib-list');
+  if (fileLibList) fileLibList.addEventListener('click', handleFileLibraryClick);
+  const leftFilesPanel = $('left-files-panel');
+  if (leftFilesPanel) leftFilesPanel.addEventListener('change', handleMediaFolderChange);
+  const mediaFolderList = $('media-folder-list');
+  if (mediaFolderList) mediaFolderList.addEventListener('click', handleMediaFolderClick);
+  const mediaSearch = $('media-library-search');
+  if (mediaSearch) mediaSearch.addEventListener('input', renderImagesPanel);
+  const mediaFolderUp = $('media-folder-up-btn');
+  if (mediaFolderUp) {
+    mediaFolderUp.addEventListener('click', async function () {
+      if (!state.mediaFolderPath) return;
+      state.mediaFolderPath = folderParent(state.mediaFolderPath);
+      await renderImagesPanel();
+    });
+  }
+  const mediaFolderNew = $('media-folder-new-btn');
+  if (mediaFolderNew) {
+    mediaFolderNew.addEventListener('click', function () {
+      const row = $('media-folder-create-row');
+      const input = $('media-folder-create-input');
+      if (row) row.classList.remove('hidden');
+      if (input) { input.value = ''; input.focus(); }
+    });
+  }
+  const mediaFolderCreateCancel = $('media-folder-create-cancel');
+  if (mediaFolderCreateCancel) {
+    mediaFolderCreateCancel.addEventListener('click', function () {
+      const row = $('media-folder-create-row');
+      if (row) row.classList.add('hidden');
+    });
+  }
+  const mediaFolderCreateOk = $('media-folder-create-ok');
+  const mediaFolderCreateInput = $('media-folder-create-input');
+  const createMediaFolderFromInput = async function () {
+    if (!mediaFolderCreateInput) return;
+    const name = normalizeFolderPath(mediaFolderCreateInput.value).replace(/\//g, ' ');
+    if (!name) return;
+    const path = state.mediaFolderPath ? state.mediaFolderPath + '/' + name : name;
+    if (!state.mediaFolders.includes(path)) state.mediaFolders.push(path);
+    await persistMediaFolders();
+    if (mediaFolderCreateInput) mediaFolderCreateInput.value = '';
+    const row = $('media-folder-create-row');
+    if (row) row.classList.add('hidden');
+    await renderImagesPanel();
+  };
+  if (mediaFolderCreateOk) mediaFolderCreateOk.addEventListener('click', createMediaFolderFromInput);
+  if (mediaFolderCreateInput) {
+    mediaFolderCreateInput.addEventListener('keydown', function (event) {
+      if (event.key === 'Enter') { event.preventDefault(); createMediaFolderFromInput(); }
+      else if (event.key === 'Escape') { event.preventDefault(); const row = $('media-folder-create-row'); if (row) row.classList.add('hidden'); }
+    });
+  }
 
   document.querySelectorAll('#insert-panel [data-link-kind]').forEach(function (btn) {
     btn.addEventListener('click', function () { setLinkPanelKind(btn.getAttribute('data-link-kind')); });
   });
+  const linkFileSelect = $('link-file-select');
+  if (linkFileSelect) {
+    linkFileSelect.addEventListener('change', function () {
+      const textInput = $('link-text-input');
+      if (textInput && !textInput.value.trim()) {
+        const opt = linkFileSelect.options[linkFileSelect.selectedIndex];
+        if (opt) textInput.value = opt.textContent;
+      }
+    });
+  }
   const linkDocSelect = $('link-doc-select');
   if (linkDocSelect) {
     linkDocSelect.addEventListener('change', function () {
@@ -7317,6 +7949,7 @@ async function init() {
   }
   await refreshDocs();
   await ensureImagesLoaded();
+  await ensureAttachmentsLoaded();
   updateLibraryCounts();
   let lastId = await storage.getSetting('last_doc_id', '');
   let doc = lastId ? await storage.loadDoc(lastId) : null;

@@ -100,10 +100,26 @@
 
           <div class="left-panel-body hidden" id="left-files-panel">
             <div class="img-lib-toolbar">
-              <button class="btn btn-accent" id="img-lib-import-btn" type="button">Importer des images…</button>
+              <button class="btn btn-accent" id="img-lib-import-btn" type="button" title="Importer des images dans le dossier courant">Images</button>
+              <button class="btn btn-ghost" id="file-lib-import-btn" type="button" title="Importer un document téléchargeable dans le dossier courant">Document</button>
               <span class="img-lib-count" id="img-lib-count"></span>
             </div>
+            <div class="doc-folder-row media-folder-row">
+              <button class="lib-icon-btn" id="media-folder-up-btn" type="button" title="Dossier parent" aria-label="Dossier parent">↑</button>
+              <span class="doc-folder-path" id="media-folder-path">Racine</span>
+              <button class="lib-icon-btn wide" id="media-folder-new-btn" type="button" title="Créer un sous-dossier">+ Dossier</button>
+            </div>
+            <div class="folder-create-row hidden" id="media-folder-create-row">
+              <input class="lib-side-rename-input" id="media-folder-create-input" type="text" placeholder="Nom du dossier…" autocomplete="off">
+              <button class="lib-icon-btn" id="media-folder-create-ok" type="button" title="Créer">OK</button>
+              <button class="lib-icon-btn" id="media-folder-create-cancel" type="button" title="Annuler">✕</button>
+            </div>
+            <input type="search" id="media-library-search" class="lib-side-search" placeholder="Rechercher une image ou un document…" aria-label="Rechercher dans les fichiers" autocomplete="off">
+            <div class="switch-list side-doc-list" id="media-folder-list"></div>
+            <h3 class="media-section-title" id="media-images-title">Images</h3>
             <div class="img-lib-grid" id="img-lib-grid"></div>
+            <h3 class="media-section-title" id="media-files-title">Documents téléchargeables</h3>
+            <div class="file-lib-list" id="file-lib-list"></div>
           </div>
 
           <div class="left-panel-body hidden" id="left-trash-panel">
@@ -300,10 +316,11 @@
             </div>
             <section class="tool-card" id="link-tool-card">
               <h3 id="link-tool-title">Insérer un lien</h3>
-              <p class="tool-hint">Vers un document de la bibliothèque ou une adresse externe (site web, e-mail).</p>
+              <p class="tool-hint">Vers un document de la bibliothèque, un fichier téléchargeable ou une adresse externe (site web, e-mail).</p>
               <div class="link-kind" role="tablist" aria-label="Type de lien">
                 <button type="button" class="link-kind-btn is-active" data-link-kind="external">Lien externe</button>
                 <button type="button" class="link-kind-btn" data-link-kind="doc">Document</button>
+                <button type="button" class="link-kind-btn" data-link-kind="file">Fichier</button>
               </div>
               <label class="field-label" for="link-text-input">Texte affiché</label>
               <input class="modal-input" id="link-text-input" type="text" placeholder="Texte du lien…" autocomplete="off">
@@ -316,6 +333,11 @@
                 <select class="app-select link-doc-select" id="link-doc-select"></select>
                 <label class="field-label" for="link-doc-anchor">Ancre vers un titre</label>
                 <select class="app-select link-doc-select" id="link-doc-anchor"></select>
+              </div>
+              <div id="link-file-fields" class="hidden">
+                <label class="field-label" for="link-file-select">Document téléchargeable</label>
+                <select class="app-select link-doc-select" id="link-file-select"></select>
+                <p class="tool-hint">Le lecteur téléchargera le fichier joint en cliquant sur le lien.</p>
               </div>
               <p class="form-error hidden" id="link-error"></p>
               <div class="tool-actions">
@@ -724,6 +746,7 @@
     <input type="file" id="import-md-input" accept=".md,.markdown,.txt,.docx,.odt,.rtf,.html,.htm,.epub,.tex,text/markdown,text/plain,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.oasis.opendocument.text,application/rtf,text/html,application/epub+zip,text/x-tex" class="hidden">
     <input type="file" id="import-data-input" accept=".json,application/json" class="hidden">
     <input type="file" id="image-file-input" accept="image/*" multiple class="hidden">
+    <input type="file" id="file-lib-input" multiple class="hidden">
   </div>
 
   <script type="module" src="js/app.js"></script>

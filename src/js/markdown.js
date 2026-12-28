@@ -28,6 +28,10 @@ export function renderInline(text) {
       }
       return '<img class="md-inline-image" src="' + href + '" alt="' + alt + '">';
     }
+    if (/^file:/i.test(href)) {
+      const fileId = href.slice(5);
+      return '<a href="file:' + escapeHtml(fileId) + '" data-file-id="' + escapeHtml(fileId) + '" class="md-file-link">' + label + '</a>';
+    }
     if (/^doc:/i.test(href)) {
       const rest = href.slice(4);
       const hashIndex = rest.indexOf('#');

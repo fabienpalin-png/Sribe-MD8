@@ -5,6 +5,7 @@
 const LS_DOCS = 'scribemd8_docs_v1';
 const LS_SETTINGS = 'scribemd8_settings_v1';
 const LS_IMAGES = 'scribemd8_images_v1';
+const LS_FILES = 'scribemd8_files_v1';
 
 function hasTauri() {
   try {
@@ -48,6 +49,23 @@ function writeLocalImages(images) {
   }
 }
 
+function readLocalFiles() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(LS_FILES) || '{}');
+    return raw && typeof raw === 'object' ? raw : {};
+  } catch (e) {
+    return {};
+  }
+}
+
+function writeLocalFiles(files) {
+  try {
+    localStorage.setItem(LS_FILES, JSON.stringify(files));
+  } catch (e) {
+    throw new Error('Espace de stockage local insuffisant pour enregistrer ce document.');
+  }
+}
+
 function imageMetaOnly(image) {
   return {
     id: image.id,
@@ -56,7 +74,19 @@ function imageMetaOnly(image) {
     size: image.size || 0,
     width: image.width || 0,
     height: image.height || 0,
-    createdAt: image.createdAt || 0
+    createdAt: image.createdAt || 0,
+    folder: image.folder || ''
+  };
+}
+
+function attachmentMetaOnly(file) {
+  return {
+    id: file.id,
+    name: file.name || 'fichier',
+    mime: file.mime || '',
+    size: file.size || 0,
+    createdAt: file.createdAt || 0,
+    folder: file.folder || ''
   };
 }
 
@@ -277,7 +307,7 @@ export const storage = {
 
   async updateImageMeta(id, patch) {
     if (!id || !patch) return null;
-    const allowed = ['name', 'mime', 'size', 'width', 'height', 'createdAt'];
+    const allowed = ['name', 'mime', 'size', 'width', 'height', 'createdAt', 'folder'];
     if (hasTauri()) {
       const list = await this.listImages();
       const item = list.find(function (entry) { return entry.id === id; });
@@ -305,6 +335,85 @@ export const storage = {
     const map = readLocalImages();
     delete map[id];
     writeLocalImages(map);
+  },
+
+  async listAttachments() {
+    if (hasTauri()) {
+      const raw = await this.getSetting('files_index_v1', '[]');
+      try {
+        const list = JSON.parse(raw);
+        return Array.isArray(list) ? list.map(attachmentMetaOnly).sort(function (a, b) { return (b.createdAt || 0) - (a.createdAt || 0); }) : [];
+      } catch (e) {
+        return [];
+      }
+    }
+    return Object.values(readLocalFiles())
+      .map(attachmentMetaOnly)
+      .sort(function (a, b) { return (b.createdAt || 0) - (a.createdAt || 0); });
+  },
+
+  async getAttachment(id) {
+    if (!id) return null;
+    if (hasTauri()) {
+      const list = await this.listAttachments();
+      const meta = list.find(function (item) { return item.id === id; });
+      if (!meta) return null;
+      const data = await this.getSetting('file_data_' + id, '');
+      return Object.assign({}, meta, { data: data || '' });
+    }
+    const file = readLocalFiles()[id];
+    return file ? Object.assign({}, file) : null;
+  },
+
+  async saveAttachment(file) {
+    if (!file || !file.id) throw new Error('Document invalide.');
+    const record = Object.assign({}, file, { data: file.data || '' });
+    if (hasTauri()) {
+      await this.setSetting('file_data_' + record.id, record.data);
+      const list = await this.listAttachments();
+      const meta = attachmentMetaOnly(record);
+      const index = list.findIndex(function (item) { return item.id === meta.id; });
+      if (index >= 0) list[index] = meta;
+      else list.push(meta);
+      await this.setSetting('files_index_v1', JSON.stringify(list));
+      return meta;
+    }
+    const map = readLocalFiles();
+    map[record.id] = record;
+    writeLocalFiles(map);
+    return attachmentMetaOnly(record);
+  },
+
+  async updateAttachmentMeta(id, patch) {
+    if (!id || !patch) return null;
+    const allowed = ['name', 'mime', 'size', 'createdAt', 'folder'];
+    if (hasTauri()) {
+      const list = await this.listAttachments();
+      const item = list.find(function (entry) { return entry.id === id; });
+      if (!item) return null;
+      allowed.forEach(function (key) { if (Object.prototype.hasOwnProperty.call(patch, key)) item[key] = patch[key]; });
+      await this.setSetting('files_index_v1', JSON.stringify(list));
+      return attachmentMetaOnly(item);
+    }
+    const map = readLocalFiles();
+    if (!map[id]) return null;
+    allowed.forEach(function (key) { if (Object.prototype.hasOwnProperty.call(patch, key)) map[id][key] = patch[key]; });
+    writeLocalFiles(map);
+    return attachmentMetaOnly(map[id]);
+  },
+
+  async deleteAttachment(id) {
+    if (!id) return;
+    if (hasTauri()) {
+      const list = await this.listAttachments();
+      const next = list.filter(function (item) { return item.id !== id; });
+      await this.setSetting('files_index_v1', JSON.stringify(next));
+      await this.setSetting('file_data_' + id, '');
+      return;
+    }
+    const map = readLocalFiles();
+    delete map[id];
+    writeLocalFiles(map);
   }
 };
 

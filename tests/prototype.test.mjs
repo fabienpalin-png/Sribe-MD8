@@ -38,6 +38,8 @@ check('inline underscore bold', renderInline('__gras__') === '<strong>gras</stro
 check('inline underscore italic', renderInline('_italique_') === '<em>italique</em>');
 check('inline strike', renderInline('~~barré~~') === '<s>barré</s>');
 check('inline doc link', renderInline('[Suite](doc:doc_123)') === '<a href="doc:doc_123" data-doc-id="doc_123" class="md-doc-link">Suite</a>');
+const fileLinkHtml = renderInline('[Dossier PDF](file:file_abc)');
+check('inline file link', fileLinkHtml.includes('data-file-id="file_abc"') && fileLinkHtml.includes('class="md-file-link"') && fileLinkHtml.includes('href="file:file_abc"'));
 check('inline doc link anchor', renderInline('[Suite](doc:doc_123#mon-titre)').includes('href="doc:doc_123#mon-titre"') && renderInline('[Suite](doc:doc_123#mon-titre)').includes('data-doc-anchor="mon-titre"'));
 check('inline mailto link', renderInline('[Écrire](mailto:test@example.fr)').includes('href="mailto:test@example.fr"'));
 check('inline internal image', renderInline('![Photo](img:img_1)').includes('data-image-id="img_1"') && renderInline('![Photo](img:img_1)').includes('alt="Photo"'));
@@ -332,6 +334,19 @@ await storage.updateImageMeta('img_test_1', { name: 'Renommee.png' });
 check('image rename', (await storage.getImage('img_test_1')).name === 'Renommee.png');
 await storage.deleteImage('img_test_1');
 check('image delete', (await storage.listImages()).length === 0 && (await storage.getImage('img_test_1')) === null);
+const imgFolderMeta = await storage.saveImage({ id: 'img_folder_1', name: 'Carte.png', mime: 'image/png', size: 50, width: 8, height: 8, createdAt: 2000, folder: 'Voyage/Italie', data: 'data:image/png;base64,AAAA' });
+check('image folder saved', imgFolderMeta.folder === 'Voyage/Italie' && (await storage.getImage('img_folder_1')).folder === 'Voyage/Italie');
+const movedImage = await storage.updateImageMeta('img_folder_1', { folder: 'Voyage' });
+check('image folder moved', movedImage.folder === 'Voyage');
+await storage.deleteImage('img_folder_1');
+const fileMeta = await storage.saveAttachment({ id: 'file_test_1', name: 'Guide.pdf', mime: 'application/pdf', size: 42, createdAt: 3000, folder: 'Guides', data: 'data:application/pdf;base64,aGVsbG8=' });
+check('attachment save meta', fileMeta.id === 'file_test_1' && fileMeta.folder === 'Guides');
+check('attachment list', (await storage.listAttachments()).some(f => f.id === 'file_test_1' && f.name === 'Guide.pdf'));
+check('attachment get data', (await storage.getAttachment('file_test_1')).data === 'data:application/pdf;base64,aGVsbG8=');
+const renamedFile = await storage.updateAttachmentMeta('file_test_1', { name: 'Manuel.pdf', folder: '' });
+check('attachment rename and move', renamedFile.name === 'Manuel.pdf' && renamedFile.folder === '');
+await storage.deleteAttachment('file_test_1');
+check('attachment delete', (await storage.listAttachments()).length === 0 && (await storage.getAttachment('file_test_1')) === null);
 await storage.deleteDoc(id);
 check('delete removes doc', (await storage.loadDoc(id)) === null);
 

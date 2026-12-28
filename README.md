@@ -26,9 +26,16 @@ La version 7 reste intacte dans `MD7/` (sauvegarde) ; la maquette validée est d
   `.tex` et livre EPUB `.epub` ; import `.md/.txt`, `.docx`, `.odt`, `.rtf`, HTML, EPUB et LaTeX
   par le bouton Importer. Tout est généré localement sans dépendance externe (`src/js/convert.js`,
   écriture ZIP dans `src/js/zip.js`, lecture ZIP pour les imports).
-- En attente (étapes suivantes du plan validé) : dossiers de la médiathèque Fichiers et documents
-  téléchargeables, polices manuelles/système, raccourcis éditables, synchronisation cloud,
-  serveur MD8 Cloud + console d’administration, mises à jour Pi et mini-site OVH.
+- **Médiathèque Fichiers (images et documents téléchargeables)** : onglet Fichiers avec dossiers
+  et sous-dossiers (créer, renommer, supprimer, déplacer une image ou un fichier par son sélecteur
+  de dossier, recherche globale), import d’images et de **documents téléchargeables** (PDF, DOCX,
+  ODT, ZIP…) conservés localement avec nom, type et taille. Un document peut être téléchargé ou
+  inséré dans le texte sous forme de **lien téléchargeable** `[nom](file:<id>)` (clic = téléchargement,
+  troisième type « Fichier » dans la tuile Lien, flèche ↓ dans l’éditeur). Les images, fichiers et
+  dossiers sont inclus dans l’export/restauration complet des données (JSON).
+- En attente (étapes suivantes du plan validé) : polices manuelles/système, raccourcis éditables,
+  synchronisation cloud, serveur MD8 Cloud + console d’administration, mises à jour Pi et
+  mini-site OVH.
 
 ## Ce qui fonctionne dans ce prototype (étape 2 → 3)
 
