@@ -89,6 +89,7 @@ const state = {
   contextLink: null,
   images: [],
   imageCache: {},
+  selectedImageFigure: null,
   activeTableCell: null,
   pendingImageMode: null,
   pendingImageInsert: null,
@@ -787,7 +788,9 @@ function renderDoc(current) {
   $('doc-title').textContent = doc.title || 'Sans titre';
   document.title = (doc.title || 'Sans titre') + ' — ScribeMD 8';
   resetProofState();
+  state.selectedImageFigure = null;
   renderBlocksIntoEditor(parseMarkdown(doc.markdown || ''));
+  if (state.rightPanelTab === 'image') renderImagePanel();
   updateSubline();
   updateToc();
   renderDocSwitcher();
@@ -846,7 +849,7 @@ const TOOL_VIEW_TITLES = {
 };
 
 function setRightPanelTab(tab) {
-  const valid = ['toc', 'stats', 'proof', 'dictionary', 'tools', 'menu'];
+  const valid = ['toc', 'stats', 'proof', 'dictionary', 'tools', 'image', 'menu'];
   state.rightPanelTab = valid.indexOf(tab) !== -1 ? tab : 'toc';
   const tabs = document.querySelectorAll('#right-panel-tabs .side-tab');
   tabs.forEach(function (btn) {
@@ -854,14 +857,14 @@ function setRightPanelTab(tab) {
     btn.classList.toggle('is-active', active);
     btn.setAttribute('aria-selected', active ? 'true' : 'false');
   });
-  ['toc', 'stats', 'proof', 'dictionary', 'tools', 'menu'].forEach(function (name) {
+  ['toc', 'stats', 'proof', 'dictionary', 'tools', 'image', 'menu'].forEach(function (name) {
     const panel = $(name + '-panel');
     if (panel) panel.classList.toggle('hidden', state.rightPanelTab !== name);
   });
   const shell = $('editor-shell');
   if (shell) {
     shell.classList.toggle('proof-open', state.rightPanelTab === 'proof');
-    shell.classList.toggle('tool-open', state.rightPanelTab === 'tools' || state.rightPanelTab === 'dictionary' || state.rightPanelTab === 'menu');
+    shell.classList.toggle('tool-open', state.rightPanelTab === 'tools' || state.rightPanelTab === 'dictionary' || state.rightPanelTab === 'menu' || state.rightPanelTab === 'image');
   }
   applyPanelWidths();
   const proofBtn = $('proofread-btn');
@@ -881,6 +884,7 @@ function setRightPanelTab(tab) {
     const input = $('dict-input');
     renderDictionaryEntry(input && input.value ? input.value : '');
   }
+  if (state.rightPanelTab === 'image') renderImagePanel();
 }
 
 function showRightPanel(tab) {
@@ -3103,18 +3107,110 @@ function handleSurfaceClick(event) {
   if (target) focusBlock(target, 'end');
 }
 
+function renderImagePanel() {
+  const empty = $('image-panel-empty');
+  const content = $('image-panel-content');
+  if (!empty || !content) return;
+  const figure = state.selectedImageFigure && state.selectedImageFigure.isConnected && state.selectedImageFigure.closest('#editor-surface')
+    ? state.selectedImageFigure
+    : null;
+  state.selectedImageFigure = figure;
+  if (!figure) {
+    empty.classList.remove('hidden');
+    content.classList.add('hidden');
+    return;
+  }
+  empty.classList.add('hidden');
+  content.classList.remove('hidden');
+  const size = figure.getAttribute('data-size') || 'md';
+  const align = figure.getAttribute('data-align') || 'center';
+  const color = figure.getAttribute('data-color') || 'color';
+  const hasCaption = figure.classList.contains('has-caption');
+  document.querySelectorAll('#image-panel-sizes [data-img-panel-size]').forEach(function (btn) {
+    btn.classList.toggle('is-active', btn.getAttribute('data-img-panel-size') === size);
+  });
+  document.querySelectorAll('#image-panel-aligns [data-img-panel-align]').forEach(function (btn) {
+    btn.classList.toggle('is-active', btn.getAttribute('data-img-panel-align') === align);
+  });
+  const colorSelect = $('image-panel-color');
+  if (colorSelect) colorSelect.value = color;
+  const captionToggle = $('image-panel-caption-toggle');
+  if (captionToggle) captionToggle.checked = hasCaption;
+  const captionInput = $('image-panel-caption-input');
+  if (captionInput) {
+    captionInput.disabled = !hasCaption;
+    const value = figure.getAttribute('data-alt') || '';
+    if (document.activeElement !== captionInput || captionInput.value !== value) captionInput.value = value;
+  }
+  const thumb = $('image-panel-preview-img');
+  const img = figure.querySelector('img');
+  if (thumb && img) thumb.src = img.getAttribute('src') || '';
+}
+
 function selectImageFigure(figure) {
   const previous = document.querySelectorAll('#editor-surface .md-image-block.is-selected');
   previous.forEach(function (item) {
     if (item !== figure) item.classList.remove('is-selected');
   });
-  if (figure) figure.classList.add('is-selected');
+  state.selectedImageFigure = figure || null;
+  if (figure) {
+    figure.classList.add('is-selected');
+    renderImagePanel();
+    if (state.rightPanelTab !== 'image' || !state.panelToc) showRightPanel('image');
+  } else {
+    renderImagePanel();
+  }
 }
 
 function clearImageSelection() {
   document.querySelectorAll('#editor-surface .md-image-block.is-selected').forEach(function (item) {
     item.classList.remove('is-selected');
   });
+  state.selectedImageFigure = null;
+  renderImagePanel();
+}
+
+function setImageSize(figure, size) {
+  if (!figure || !/^(sm|md|lg)$/.test(size || '')) return;
+  figure.setAttribute('data-size', size);
+  figure.classList.remove('size-sm', 'size-md', 'size-lg');
+  figure.classList.add('size-' + size);
+  finishBlockEdit();
+  renderImagePanel();
+}
+
+function setImageAlign(figure, align) {
+  if (!figure || !/^(left|center|right)$/.test(align || '')) return;
+  figure.setAttribute('data-align', align);
+  figure.classList.remove('align-left', 'align-center', 'align-right');
+  figure.classList.add('align-' + align);
+  finishBlockEdit();
+  renderImagePanel();
+}
+
+function deleteImageFigure(figure) {
+  if (!figure) return;
+  const surface = $('editor-surface');
+  const next = figure.nextElementSibling;
+  const wasSelected = state.selectedImageFigure === figure;
+  figure.remove();
+  if (next && next.classList.contains('blk')) focusBlock(next, 'start');
+  else if (surface) {
+    let p = surface.querySelector('.blk');
+    if (!p) {
+      p = document.createElement('div');
+      p.className = 'blk';
+      p.setAttribute('data-type', 'p');
+      p.setAttribute('contenteditable', 'true');
+      surface.appendChild(p);
+    }
+    focusBlock(p, 'start');
+  }
+  if (wasSelected) {
+    state.selectedImageFigure = null;
+    renderImagePanel();
+  }
+  finishBlockEdit();
 }
 
 function setImageCaptionEnabled(figure, enabled, focusCaption) {
@@ -3703,6 +3799,7 @@ async function applyImageMetaToFigure(figure, meta) {
   }
   hydrateImages(figure.closest('#editor-surface') || figure);
   finishBlockEdit();
+  if (state.selectedImageFigure === figure) renderImagePanel();
 }
 
 async function importAndInsertImages(files, options) {
@@ -3790,6 +3887,7 @@ function setImageColor(figure, color) {
   figure.classList.add('color-' + next);
   refreshImageToolbar(figure);
   finishBlockEdit();
+  renderImagePanel();
 }
 
 function handleImageAction(button) {
@@ -3832,16 +3930,7 @@ function handleImageAction(button) {
     return;
   }
   if (action === 'delete') {
-    const surface = $('editor-surface');
-    const next = figure.nextElementSibling;
-    figure.remove();
-    if (next && next.classList.contains('blk')) focusBlock(next, 'start');
-    else if (surface) {
-      let p = surface.querySelector('.blk');
-      if (!p) { p = document.createElement('div'); p.className = 'blk'; p.setAttribute('data-type', 'p'); p.setAttribute('contenteditable', 'true'); surface.appendChild(p); }
-      focusBlock(p, 'start');
-    }
-    finishBlockEdit();
+    deleteImageFigure(figure);
   }
 }
 
@@ -5812,7 +5901,7 @@ function renderHelpTool() {
     '<p><strong>Relecteur :</strong> bouton ✓ en haut à droite, <kbd>Ctrl</kbd>+<kbd>R</kbd> ou onglet « Relecteur » du panneau de droite. Correcteur local Grammalecte hors ligne : fautes surlignées par couleur, suggestions cliquables, remplacer / ignorer / tout corriger. <strong>Clic droit sur un mot surligné</strong> : propositions à valider directement.</p>' +
     '<p><strong>Bibliothèque (colonne de gauche) :</strong> onglets <strong>Docs</strong> (recherche, nouveau, importer, ouvrir un .md lié ; épingler, dupliquer, renommer en ligne, exporter, corbeille), <strong>Images</strong> (importer, insérer, renommer en ligne, supprimer en deux clics ; <code>/image</code>, glisser-déposer ou collage), <strong>Corbeille</strong> (restaurer, supprimer définitivement) et <strong>Histo</strong> (versions du document courant : créer, restaurer et comparer dans le cadre central — ajouts en vert, suppressions barrées en rouge).</p>' +
     '<p><strong>Panneau de droite :</strong> onglets <strong>Sommaire</strong> (avec <strong>Rechercher et remplacer</strong> intégré, <kbd>Ctrl</kbd>+<kbd>H</kbd>), <strong>Stats</strong>, <strong>Relecteur</strong>, <strong>Dictionnaire</strong> (définitions et étymologies Littré, synonymes, famille, mots proches — aussi <code>/dictionnaire</code> ou clic droit sur un mot), <strong>Outils</strong> (<strong>Insérer</strong> : lien externe ou vers un document avec ancre vers un titre, tableau éditable, image avec taille S/M/L, alignement et couleur couleur/noir et blanc/sépia — aussi <code>/lien</code>, <code>/tableau</code>, <code>/image</code> ; <strong>Aide</strong> <kbd>F1</kbd> et <strong>À propos</strong>) et <strong>Menu</strong> (réglages en direct avec curseurs, cases à cocher, sélecteurs et boutons de commandes — remplace le menu flottant et le tiroir de réglages).</p>' +
-    '<p><strong>Image :</strong> cliquez sur une image pour afficher sa barre de gestion (taille, alignement, couleur, case <strong>Légende</strong> pour afficher et saisir une légende sous l’image, remplacer, supprimer) ; elle disparaît en cliquant ailleurs ou avec <kbd>Échap</kbd>.</p>' +
+    '<p><strong>Image :</strong> cliquez sur une image pour ouvrir ses réglages dans l’onglet <strong>Image</strong> de la colonne de droite (taille, alignement, couleur, case <strong>Légende</strong> et champ de saisie, remplacer, supprimer, bibliothèque) ; cliquer ailleurs désélectionne l’image.</p>' +
     '<p><strong>Panneaux :</strong> glissez la bordure verticale entre le document et un panneau pour modifier sa largeur (double-clic ou <kbd>Origine</kbd> pour la largeur par défaut, flèches au clavier). Les boutons de repli dans l’en-tête de chaque panneau, ou le menu Affichage, masquent un panneau ; un onglet sur le bord permet de le réafficher.</p>' +
     '<p><strong>Raccourcis :</strong><br>' +
     '<kbd>Ctrl</kbd>+<kbd>K</kbd> palette de commandes · <kbd>Ctrl</kbd>+<kbd>P</kbd> basculer de document · <kbd>Ctrl</kbd>+<kbd>S</kbd> enregistrer · <kbd>Ctrl</kbd>+<kbd>E</kbd> exporter en .md · <kbd>Ctrl</kbd>+<kbd>L</kbd> mode lecture · <kbd>Ctrl</kbd>+<kbd>N</kbd> nouveau document · <kbd>Ctrl</kbd>+<kbd>,</kbd> réglages · <kbd>Ctrl</kbd>+<kbd>Maj</kbd>+<kbd>M</kbd> code Markdown brut · <kbd>F1</kbd> aide · <kbd>Échap</kbd> fermer.</p>' +
@@ -5863,6 +5952,7 @@ function bindEvents() {
     figure.setAttribute('data-alt', text);
     const img = figure.querySelector('img');
     if (img) img.setAttribute('alt', text);
+    if (state.selectedImageFigure === figure) renderImagePanel();
   });
   surface.addEventListener('mousedown', function (event) {
     const actionBtn = event.target && event.target.closest ? event.target.closest('[data-img-action], [data-table-action]') : null;
@@ -5922,10 +6012,10 @@ function bindEvents() {
     if (state.slashOpen && slashMenu && !slashMenu.contains(event.target)) closeSlashMenu();
     const predBar = $('prediction-bar');
     if (state.prediction.items.length && predBar && !predBar.contains(event.target)) hidePredictionBar();
-    if (!event.target || !event.target.closest || !event.target.closest('.md-image-block')) clearImageSelection();
+    if (!event.target || !event.target.closest || !event.target.closest('.md-image-block, #image-panel, #image-file-input')) clearImageSelection();
   });
   document.addEventListener('click', function (event) {
-    if (!event.target || !event.target.closest || !event.target.closest('.md-image-block')) clearImageSelection();
+    if (!event.target || !event.target.closest || !event.target.closest('.md-image-block, #image-panel, #image-file-input')) clearImageSelection();
   });
   const predictionBar = $('prediction-bar');
   if (predictionBar) {
@@ -6325,6 +6415,55 @@ function bindEvents() {
       if (!btn) return;
       event.preventDefault();
       runCommand(btn.getAttribute('data-menu-cmd'));
+    });
+  }
+  const imagePanelContent = $('image-panel-content');
+  if (imagePanelContent) {
+    imagePanelContent.addEventListener('click', function (event) {
+      const figure = state.selectedImageFigure;
+      if (!figure) return;
+      const sizeBtn = event.target.closest('[data-img-panel-size]');
+      if (sizeBtn) { setImageSize(figure, sizeBtn.getAttribute('data-img-panel-size')); return; }
+      const alignBtn = event.target.closest('[data-img-panel-align]');
+      if (alignBtn) { setImageAlign(figure, alignBtn.getAttribute('data-img-panel-align')); return; }
+      if (event.target.closest('#image-panel-replace-btn')) { openImagePicker('replace', { replaceFigure: figure }); return; }
+      if (event.target.closest('#image-panel-delete-btn')) { deleteImageFigure(figure); return; }
+      if (event.target.closest('#image-panel-library-btn')) { openLeftTab('images'); }
+    });
+  }
+  const imagePanelColor = $('image-panel-color');
+  if (imagePanelColor) {
+    imagePanelColor.addEventListener('change', function () {
+      if (state.selectedImageFigure) setImageColor(state.selectedImageFigure, imagePanelColor.value);
+    });
+  }
+  const imagePanelCaptionToggle = $('image-panel-caption-toggle');
+  if (imagePanelCaptionToggle) {
+    imagePanelCaptionToggle.addEventListener('change', function () {
+      const figure = state.selectedImageFigure;
+      if (!figure) return;
+      const checked = imagePanelCaptionToggle.checked;
+      setImageCaptionEnabled(figure, checked, false);
+      renderImagePanel();
+      if (checked) {
+        const input = $('image-panel-caption-input');
+        if (input) setTimeout(function () { input.focus(); }, 20);
+      }
+    });
+  }
+  const imagePanelCaptionInput = $('image-panel-caption-input');
+  if (imagePanelCaptionInput) {
+    imagePanelCaptionInput.addEventListener('input', function () {
+      const figure = state.selectedImageFigure;
+      if (!figure) return;
+      const text = String(imagePanelCaptionInput.value || '').replace(/\r?\n/g, ' ').trim();
+      figure.classList.add('has-caption');
+      figure.setAttribute('data-alt', text);
+      const caption = figure.querySelector('figcaption');
+      if (caption) caption.textContent = text;
+      const img = figure.querySelector('img');
+      if (img) img.setAttribute('alt', text);
+      finishBlockEdit();
     });
   }
 

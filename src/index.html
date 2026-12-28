@@ -128,6 +128,7 @@
               <button type="button" class="side-tab" data-right-tab="proof" role="tab" aria-selected="false">Relecteur</button>
               <button type="button" class="side-tab" data-right-tab="dictionary" role="tab" aria-selected="false" title="Dictionnaire">Dictionnaire</button>
               <button type="button" class="side-tab" data-right-tab="tools" role="tab" aria-selected="false" title="Outils">Outils</button>
+              <button type="button" class="side-tab" data-right-tab="image" role="tab" aria-selected="false" title="Réglages de l’image sélectionnée">Image</button>
               <button type="button" class="side-tab" data-right-tab="menu" role="tab" aria-selected="false" title="Menu et réglages">Menu</button>
             </div>
             <button class="panel-fold" id="fold-toc-btn" type="button" aria-label="Masquer le panneau de droite" title="Masquer le panneau (bordure à gauche pour le rouvrir)">
@@ -408,6 +409,49 @@
                 <button class="btn btn-ghost" id="open-reading-btn" type="button">Mode lecture</button>
               </div>
             </section>
+          </div>
+
+          <div class="right-panel-body hidden" id="image-panel">
+            <p class="image-panel-empty" id="image-panel-empty">Cliquez sur une image dans le document pour afficher ici ses réglages : taille, alignement, couleur, légende, remplacement ou suppression.</p>
+            <div id="image-panel-content" class="hidden">
+              <div class="image-panel-preview"><img id="image-panel-preview-img" alt=""></div>
+              <section class="tool-card">
+                <h3>Réglages de l’image</h3>
+                <div class="field-label">Taille</div>
+                <div class="img-panel-row" id="image-panel-sizes">
+                  <button type="button" data-img-panel-size="sm">Petite</button>
+                  <button type="button" data-img-panel-size="md">Moyenne</button>
+                  <button type="button" data-img-panel-size="lg">Grande</button>
+                </div>
+                <div class="field-label">Alignement</div>
+                <div class="img-panel-row" id="image-panel-aligns">
+                  <button type="button" data-img-panel-align="left">Gauche</button>
+                  <button type="button" data-img-panel-align="center">Centre</button>
+                  <button type="button" data-img-panel-align="right">Droite</button>
+                </div>
+                <label class="field-label" for="image-panel-color">Couleur</label>
+                <select id="image-panel-color" class="app-select">
+                  <option value="color">Couleur</option>
+                  <option value="bw">Noir et blanc</option>
+                  <option value="sepia">Sépia</option>
+                </select>
+                <div class="setting-row image-panel-caption-row">
+                  <div class="label">
+                    <strong>Légende</strong>
+                    <span>Afficher et saisir une légende sous l’image.</span>
+                  </div>
+                  <input type="checkbox" id="image-panel-caption-toggle" class="app-switch">
+                </div>
+                <input class="modal-input" id="image-panel-caption-input" type="text" placeholder="Écrire une légende…" autocomplete="off">
+                <div class="tool-actions">
+                  <button class="btn btn-ghost" id="image-panel-replace-btn" type="button">Remplacer…</button>
+                  <button class="btn btn-quiet" id="image-panel-delete-btn" type="button">Supprimer</button>
+                </div>
+                <div class="tool-actions">
+                  <button class="btn btn-ghost" id="image-panel-library-btn" type="button">Bibliothèque d’images</button>
+                </div>
+              </section>
+            </div>
           </div>
 
         </aside>

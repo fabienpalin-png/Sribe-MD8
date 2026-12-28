@@ -79,9 +79,9 @@ La version 7 reste intacte dans `MD7/` ; la maquette validée est dans `maquette
   prédiction.
 - **Panneau de droite** : onglets **Sommaire** (avec **Rechercher et remplacer** intégré en bas du
   sommaire), **Stats**, **Relecteur**, **Dictionnaire** (onglet de premier niveau à côté du
-  relecteur), **Outils** (Insérer : lien, tableau, image ; Aide ; À propos) et **Menu** (réglages
-  et commandes avec curseurs, cases à cocher et boutons). Le panneau s'élargit automatiquement à
-  320 px pour ces onglets et reste redimensionnable.
+  relecteur), **Outils** (Insérer : lien, tableau, image ; Aide ; À propos), **Image** (réglages
+  de l'image sélectionnée) et **Menu** (réglages et commandes avec curseurs, cases à cocher et
+  boutons). Le panneau s'élargit automatiquement à 320 px pour ces onglets et reste redimensionnable.
 - **Dictionnaire hors ligne** (onglet **Dictionnaire**, menu Édition → Dictionnaire, palette
   `Ctrl+K`, clic droit sur un mot, ou `/dictionnaire` dans le texte) : recherche d'un mot avec
   **définition** et **étymologie** (Littré, 12 000 mots courants, `src/js/lexique.js`),
@@ -95,12 +95,13 @@ La version 7 reste intacte dans `MD7/` ; la maquette validée est dans `maquette
   l'ouverture). Clic pour ouvrir, clic droit sur un lien pour l'ouvrir ou le modifier.
 - **Images locales** : import par le disque (menu Édition → Insérer une image…, `/image`),
   glisser-déposer dans l'éditeur ou collage ; redimensionnement automatique (max 1 600 px),
-  stockage local (`img:<id>`, plus de données binaires dans le Markdown). La barre de gestion
-  d'une image n'apparaît qu'au **clic sur l'image** et disparaît dès qu'on clique ailleurs (ou
-  `Échap`) : taille S/M/L, alignement gauche/centre/droite, **couleur** (couleur, noir et blanc,
-  sépia), case **Légende** (affiche une légende éditable sous l'image), remplacer, supprimer ;
-  elle suit le thème clair/sombre. L'onglet **Outils → Insérer** propose aussi l'insertion
-  d'image avec choix de la taille, de l'alignement et de la couleur avant import.
+  stockage local (`img:<id>`, plus de données binaires dans le Markdown). Un **clic sur une image**
+  ouvre l'onglet **Image** de la colonne de droite (plus de barre flottante sur l'image) : aperçu,
+  taille S/M/L, alignement gauche/centre/droite, **couleur** (couleur, noir et blanc, sépia), case
+  **Légende** avec champ de saisie, remplacer, supprimer et accès à la bibliothèque d'images.
+  Cliquer ailleurs dans le document désélectionne l'image et vide le panneau ; l'ensemble suit le
+  thème clair/sombre. L'onglet **Outils → Insérer** propose aussi l'insertion d'image avec choix
+  de la taille, de l'alignement et de la couleur avant import.
   L'onglet **Images** de la colonne de gauche liste les images importées (insérer, renommer en
   ligne, supprimer avec confirmation en deux clics) et permet d'en importer d'autres.
 - **Tableaux Markdown** (menu Édition → Insérer un tableau…, `/tableau`) : syntaxe GFM

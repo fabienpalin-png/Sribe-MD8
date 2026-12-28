@@ -316,31 +316,9 @@ function imageBlockHtml(block, id, reading) {
   } else if (safeSrc) {
     imgTag = '<img class="md-block-image" src="' + escapeHtml(safeSrc) + '" alt="' + escapeHtml(alt) + '">';
   }
-  const toolbar = reading ? '' :
-    '<div class="image-toolbar" role="toolbar" aria-label="Gestion de l\'image">' +
-      '<span class="it-label">Image</span>' +
-      '<button type="button" class="it-btn' + (size === 'sm' ? ' is-active' : '') + '" data-img-action="size-sm" title="Petite">S</button>' +
-      '<button type="button" class="it-btn' + (size === 'md' ? ' is-active' : '') + '" data-img-action="size-md" title="Moyenne">M</button>' +
-      '<button type="button" class="it-btn' + (size === 'lg' ? ' is-active' : '') + '" data-img-action="size-lg" title="Grande">L</button>' +
-      '<span class="it-sep"></span>' +
-      '<button type="button" class="it-btn' + (align === 'left' ? ' is-active' : '') + '" data-img-action="align-left" title="Aligner à gauche">Gauche</button>' +
-      '<button type="button" class="it-btn' + (align === 'center' ? ' is-active' : '') + '" data-img-action="align-center" title="Centrer">Centre</button>' +
-      '<button type="button" class="it-btn' + (align === 'right' ? ' is-active' : '') + '" data-img-action="align-right" title="Aligner à droite">Droite</button>' +
-      '<span class="it-sep"></span>' +
-      '<select class="it-select" data-img-color aria-label="Couleur de l’image">' +
-        '<option value="color"' + (color === 'color' ? ' selected' : '') + '>Couleur</option>' +
-        '<option value="bw"' + (color === 'bw' ? ' selected' : '') + '>Noir et blanc</option>' +
-        '<option value="sepia"' + (color === 'sepia' ? ' selected' : '') + '>Sépia</option>' +
-      '</select>' +
-      '<span class="it-sep"></span>' +
-      '<label class="it-check"><input type="checkbox" data-img-caption-toggle' + (alt ? ' checked' : '') + '> Légende</label>' +
-      '<button type="button" class="it-btn" data-img-action="replace">Remplacer</button>' +
-      '<button type="button" class="it-btn danger" data-img-action="delete">Supprimer</button>' +
-    '</div>';
   return '<figure class="blk md-image-block book-figure size-' + size + ' align-' + align + ' color-' + color + (alt ? ' has-caption' : '') + '" data-type="image" data-id="' + id + '" data-src="' + escapeHtml(safeSrc) + '" data-alt="' + escapeHtml(alt) + '" data-size="' + size + '" data-align="' + align + '" data-color="' + color + '" contenteditable="false">' +
     '<div class="fig-frame"><div class="book-image">' + imgTag + '</div></div>' +
     '<figcaption' + (reading ? '' : ' contenteditable="true" data-img-caption="1"') + '>' + escapeHtml(alt) + '</figcaption>' +
-    toolbar +
   '</figure>';
 }
 
