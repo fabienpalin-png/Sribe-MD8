@@ -1,0 +1,323 @@
+<?php
+declare(strict_types=1);
+
+/**
+ * ScribeMD 8 - socle de l'API cloud (PHP + MySQL).
+ * Contrat utilise par src/js/cloud.js :
+ *   GET  /health.php
+ *   POST /auth.php?action=login
+ *   POST /sync.php?action=pull|push
+ */
+
+const MD8_API_VERSION = '8.0';
+const MD8_TOKEN_TTL = 90 * 86400;
+const MD8_MAX_WORKSPACE_BYTES = 64 * 1024 * 1024;
+
+function md8_load_local_config(string $name): array
+{
+    $path = __DIR__ . '/' . $name . '.local.php';
+    if (!is_file($path)) {
+        return [];
+    }
+    $data = require $path;
+    return is_array($data) ? $data : [];
+}
+
+function md8_db(): PDO
+{
+    static $pdo = null;
+    if ($pdo instanceof PDO) {
+        return $pdo;
+    }
+    $cfg = md8_load_local_config('db');
+    $host = (string) ($cfg['host'] ?? getenv('MD8_DB_HOST') ?: '127.0.0.1');
+    $port = (string) ($cfg['port'] ?? getenv('MD8_DB_PORT') ?: '3306');
+    $name = (string) ($cfg['name'] ?? getenv('MD8_DB_NAME') ?: '');
+    $user = (string) ($cfg['user'] ?? getenv('MD8_DB_USER') ?: '');
+    $pass = (string) ($cfg['pass'] ?? getenv('MD8_DB_PASS') ?: '');
+    if ($name === '' || $user === '') {
+        throw new RuntimeException('Base de donnees non configuree (db.local.php).');
+    }
+    $dsn = 'mysql:host=' . $host . ';port=' . $port . ';dbname=' . $name . ';charset=utf8mb4';
+    try {
+        $pdo = new PDO($dsn, $user, $pass, [
+            PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
+            PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+            PDO::ATTR_EMULATE_PREPARES => false,
+        ]);
+    } catch (Throwable $e) {
+        error_log('MD8 DB error: ' . $e->getMessage());
+        throw new RuntimeException('Connexion MySQL impossible.');
+    }
+    return $pdo;
+}
+
+function md8_secret(): string
+{
+    $cfg = md8_load_local_config('secrets');
+    $secret = (string) ($cfg['secret'] ?? getenv('MD8_SECRET') ?: '');
+    if (strlen($secret) < 32) {
+        throw new RuntimeException('Secret serveur manquant ou trop court (secrets.local.php).');
+    }
+    return $secret;
+}
+
+function md8_instance_name(): string
+{
+    $cfg = md8_load_local_config('instance');
+    $name = (string) ($cfg['name'] ?? getenv('MD8_INSTANCE') ?: 'MD8-CLOUD');
+    return $name !== '' ? $name : 'MD8-CLOUD';
+}
+
+function md8_allowed_origins(): array
+{
+    $cfg = md8_load_local_config('cors');
+    $origins = $cfg['origins'] ?? null;
+    if (is_array($origins) && count($origins) > 0) {
+        return array_values(array_map('strval', $origins));
+    }
+    return ['*'];
+}
+
+function md8_apply_cors(): void
+{
+    $origin = (string) ($_SERVER['HTTP_ORIGIN'] ?? '');
+    $allowed = md8_allowed_origins();
+    if (in_array('*', $allowed, true)) {
+        header('Access-Control-Allow-Origin: *');
+    } elseif ($origin !== '' && in_array($origin, $allowed, true)) {
+        header('Access-Control-Allow-Origin: ' . $origin);
+        header('Vary: Origin');
+    }
+    header('Access-Control-Allow-Headers: Authorization, Content-Type, Accept');
+    header('Access-Control-Allow-Methods: GET, POST, OPTIONS');
+    header('Access-Control-Max-Age: 600');
+}
+
+function md8_handle_preflight(): void
+{
+    md8_apply_cors();
+    if (($_SERVER['REQUEST_METHOD'] ?? '') === 'OPTIONS') {
+        http_response_code(204);
+        exit;
+    }
+}
+
+function md8_json_response(int $status, array $payload): never
+{
+    md8_apply_cors();
+    http_response_code($status);
+    header('Content-Type: application/json; charset=utf-8');
+    header('Cache-Control: no-store');
+    header('X-Content-Type-Options: nosniff');
+    echo json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    exit;
+}
+
+function md8_require_method(string $method): void
+{
+    $actual = strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET'));
+    if ($actual !== $method) {
+        header('Allow: ' . $method . ', OPTIONS');
+        md8_json_response(405, ['ok' => false, 'error' => 'Methode non autorisee.']);
+    }
+}
+
+function md8_read_json_body(): array
+{
+    $raw = file_get_contents('php://input');
+    if ($raw === false || trim($raw) === '') {
+        return [];
+    }
+    $data = json_decode($raw, true);
+    if (!is_array($data)) {
+        md8_json_response(400, ['ok' => false, 'error' => 'Corps JSON invalide.']);
+    }
+    return $data;
+}
+
+function md8_b64url_encode(string $data): string
+{
+    return rtrim(strtr(base64_encode($data), '+/', '-_'), '=');
+}
+
+function md8_b64url_decode(string $data): string|false
+{
+    $pad = strlen($data) % 4;
+    if ($pad > 0) {
+        $data .= str_repeat('=', 4 - $pad);
+    }
+    return base64_decode(strtr($data, '-_', '+/'), true);
+}
+
+function md8_token_issue(int $userId, string $email): string
+{
+    $now = time();
+    $payload = [
+        'uid' => $userId,
+        'email' => $email,
+        'iat' => $now,
+        'exp' => $now + MD8_TOKEN_TTL,
+        'n' => bin2hex(random_bytes(8)),
+    ];
+    $body = md8_b64url_encode(json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+    $sig = hash_hmac('sha256', $body, md8_secret(), true);
+    return $body . '.' . md8_b64url_encode($sig);
+}
+
+function md8_bearer_token(): string
+{
+    $header = (string) ($_SERVER['HTTP_AUTHORIZATION'] ?? $_SERVER['REDIRECT_HTTP_AUTHORIZATION'] ?? '');
+    if ($header === '' && function_exists('getallheaders')) {
+        $headers = getallheaders();
+        if (is_array($headers)) {
+            foreach ($headers as $key => $value) {
+                if (strcasecmp((string) $key, 'Authorization') === 0) {
+                    $header = (string) $value;
+                    break;
+                }
+            }
+        }
+    }
+    if (preg_match('/^\s*Bearer\s+(\S+)\s*$/i', $header, $m)) {
+        return $m[1];
+    }
+    return '';
+}
+
+function md8_token_verify(string $token): ?array
+{
+    $parts = explode('.', $token);
+    if (count($parts) !== 2) {
+        return null;
+    }
+    [$body, $sigEncoded] = $parts;
+    $expected = md8_b64url_encode(hash_hmac('sha256', $body, md8_secret(), true));
+    if (!hash_equals($expected, $sigEncoded)) {
+        return null;
+    }
+    $json = md8_b64url_decode($body);
+    if ($json === false) {
+        return null;
+    }
+    $payload = json_decode($json, true);
+    if (!is_array($payload) || !isset($payload['uid'], $payload['exp'])) {
+        return null;
+    }
+    if ((int) $payload['exp'] < time()) {
+        return null;
+    }
+    return $payload;
+}
+
+function md8_require_auth(): array
+{
+    $token = md8_bearer_token();
+    if ($token === '') {
+        md8_json_response(401, ['ok' => false, 'error' => 'Authentification requise.']);
+    }
+    $payload = md8_token_verify($token);
+    if (!$payload) {
+        md8_json_response(401, ['ok' => false, 'error' => 'Jeton invalide ou expire.']);
+    }
+    $pdo = md8_db();
+    $stmt = $pdo->prepare('SELECT id, email FROM md8_users WHERE id = ? LIMIT 1');
+    $stmt->execute([(int) $payload['uid']]);
+    $user = $stmt->fetch();
+    if (!$user) {
+        md8_json_response(401, ['ok' => false, 'error' => 'Compte introuvable.']);
+    }
+    return ['id' => (int) $user['id'], 'email' => (string) $user['email']];
+}
+
+function md8_install_schema(PDO $pdo): void
+{
+    $pdo->exec(
+        'CREATE TABLE IF NOT EXISTS md8_users (
+            id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+            email VARCHAR(190) NOT NULL,
+            password_hash VARCHAR(255) NOT NULL,
+            created_at DATETIME NOT NULL,
+            updated_at DATETIME NOT NULL,
+            PRIMARY KEY (id),
+            UNIQUE KEY uniq_md8_users_email (email)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci'
+    );
+    $pdo->exec(
+        'CREATE TABLE IF NOT EXISTS md8_workspaces (
+            user_id INT UNSIGNED NOT NULL,
+            revision BIGINT UNSIGNED NOT NULL DEFAULT 0,
+            data LONGTEXT NULL,
+            updated_at DATETIME NOT NULL,
+            PRIMARY KEY (user_id),
+            CONSTRAINT fk_md8_workspaces_user FOREIGN KEY (user_id) REFERENCES md8_users (id) ON DELETE CASCADE
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci'
+    );
+}
+
+function md8_empty_workspace(): array
+{
+    return ['docs' => [], 'images' => [], 'files' => [], 'customFolders' => [], 'mediaFolders' => []];
+}
+
+function md8_normalize_workspace(mixed $data): array
+{
+    $out = md8_empty_workspace();
+    if (!is_array($data)) {
+        return $out;
+    }
+    foreach (['docs', 'images', 'files'] as $key) {
+        if (!isset($data[$key]) || !is_array($data[$key])) {
+            continue;
+        }
+        foreach ($data[$key] as $item) {
+            if (is_array($item) && isset($item['id']) && is_string($item['id']) && $item['id'] !== '') {
+                $out[$key][] = $item;
+            }
+        }
+    }
+    foreach (['customFolders', 'mediaFolders'] as $key) {
+        if (!isset($data[$key]) || !is_array($data[$key])) {
+            continue;
+        }
+        $seen = [];
+        foreach ($data[$key] as $folder) {
+            if (!is_string($folder)) {
+                continue;
+            }
+            $clean = trim(preg_replace('#/+#', '/', str_replace('\\', '/', $folder)), '/ ');
+            if ($clean !== '' && !isset($seen[$clean])) {
+                $seen[$clean] = true;
+                $out[$key][] = $clean;
+            }
+        }
+    }
+    return $out;
+}
+
+function md8_decode_workspace(mixed $raw): array
+{
+    if (!is_string($raw) || trim($raw) === '') {
+        return md8_empty_workspace();
+    }
+    $decoded = json_decode($raw, true);
+    if (!is_array($decoded)) {
+        return md8_empty_workspace();
+    }
+    return md8_normalize_workspace($decoded);
+}
+
+function md8_ensure_secret_file(): string
+{
+    $path = __DIR__ . '/secrets.local.php';
+    if (is_file($path)) {
+        return $path;
+    }
+    $secret = bin2hex(random_bytes(32));
+    $content = "<?php\n// Genere par install.php - ne pas versionner.\nreturn ['secret' => '" . $secret . "'];\n";
+    if (file_put_contents($path, $content, LOCK_EX) === false) {
+        throw new RuntimeException('Impossible d ecrire secrets.local.php.');
+    }
+    @chmod($path, 0600);
+    return $path;
+}

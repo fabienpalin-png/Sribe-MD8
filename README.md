@@ -68,8 +68,13 @@ La version 7 reste intacte dans `MD7/` (sauvegarde) ; la maquette validée est d
   recherche du Sommaire en haut ; lien de relecture demandant le nom du commentateur, affichant
   tout le contenu en lecture seule avec commentaires actifs ; sommaire de l’aide à droite ;
   panneaux du mode vertical deux fois moins hauts.
-- En attente (étapes suivantes du plan validé) : serveur MD8 Cloud (backend PHP/MySQL),
-  console d’administration OVH/Pi, mises à jour Pi et mini-site OVH.
+- **Serveur MD8 Cloud (PHP/MySQL)** dans `server/` : `health.php`, `auth.php` (connexion,
+  jeton HMAC-SHA256 90 jours), `sync.php` (`pull`/`push` avec révision optimiste et `409` en cas
+  de conflit), `install.php` (CLI : tables MySQL et premier compte), `schema.sql`, exemples de
+  configuration locale et `.htaccess`. Validé sur le Pi avec PHP 8.4 + MariaDB (connexion,
+  mauvaise authentification 401, pull/push, conflit 409, jeton). Voir `server/README.md`.
+- En attente (étapes suivantes du plan validé) : console d’administration OVH/Pi, mises à jour Pi
+  et mini-site OVH.
 
 ## Ce qui fonctionne dans ce prototype (étape 2 → 3)
 
@@ -239,6 +244,7 @@ MD8/v1/
     js/zip.js       écriture et lecture d’archives ZIP (sans dépendance)
     js/shortcuts.js raccourcis clavier éditables (logique pure)
     js/cloud.js     synchronisation cloud local-first (fusion, client HTTP)
+  server/           backend PHP/MySQL (health, auth, sync, install)
     js/app.js       application (éditeur, bibliothèque, palette, réglages, lecture)
   src-tauri/        coque Tauri 2 + commandes SQLite (rusqlite)
   tests/            auto-checks Node

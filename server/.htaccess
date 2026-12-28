@@ -1,0 +1,5 @@
+Options -Indexes
+
+<FilesMatch "\.(local\.php|local\.example\.php|sql|md)$">
+  Require all denied
+</FilesMatch>
