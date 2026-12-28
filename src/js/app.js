@@ -12,6 +12,7 @@ import { diffTexts } from './diff.js';
 import { buildZip, dataUrlToBytes } from './zip.js';
 import { markdownToHtml, markdownToRtf, markdownToLatex, markdownToDocx, markdownToOdt, markdownToPdf, markdownToEpub, importDocument } from './convert.js';
 import { SHORTCUT_DEFS, DEFAULT_SHORTCUTS, comboFromKeyEvent, formatShortcutCombo, mergeShortcuts, findShortcutConflict, actionForCombo } from './shortcuts.js';
+import { normalizeServerUrl, normalizeWorkspace, createCloudClient } from './cloud.js';
 import { computeStatistics, formatDecimal, escapeRegExp, countWordOccurrences } from './stats.js';
 import { predictCompletions, predictNextWords, currentWordContext, setDictionary, isDictionaryLoaded, isDictionaryWord } from './prediction.js';
 
@@ -103,6 +104,10 @@ const state = {
   pendingFontDeleteId: '',
   shortcuts: mergeShortcuts(null),
   shortcutCapture: null,
+  cloudConfig: { url: '', email: '', token: '', deviceId: '', autoSync: false, lastSyncAt: 0, revision: 0, lastError: '' },
+  cloudSyncing: false,
+  cloudSyncTimer: null,
+  cloudStatusOverride: null,
   mediaFolders: [],
   mediaFolderPath: '',
   pendingAttachmentDeleteId: '',
@@ -161,6 +166,397 @@ function wordCountOfDoc(doc) {
 // Reglages
 // ------------------------------------------------------------
 
+// ------------------------------------------------------------
+// Synchronisation cloud (profil serveur local-first)
+// ------------------------------------------------------------
+
+async function loadCloudConfig() {
+  const cfg = { url: '', email: '', token: '', deviceId: '', autoSync: false, lastSyncAt: 0, revision: 0, lastError: '' };
+  try {
+    const raw = JSON.parse(await storage.getSetting('cloud_config_v1', '{}'));
+    if (raw && typeof raw === 'object') Object.assign(cfg, raw);
+  } catch (e) { /* configuration par defaut */ }
+  if (!cfg.deviceId) {
+    cfg.deviceId = newId('device');
+    await storage.setSetting('cloud_config_v1', JSON.stringify(cfg));
+  }
+  return cfg;
+}
+
+async function persistCloudConfig() {
+  await storage.setSetting('cloud_config_v1', JSON.stringify(state.cloudConfig || {}));
+}
+
+function cloudSetStatus(message, kind) {
+  state.cloudStatusOverride = { text: message || '', kind: kind || '' };
+  const el = $('cloud-status');
+  if (el) {
+    el.textContent = message || '';
+    el.className = 'tool-status' + (kind ? ' is-' + kind : '');
+  }
+}
+
+function renderCloudPanel() {
+  const cfg = state.cloudConfig || {};
+  const urlInput = $('cloud-url');
+  if (urlInput && document.activeElement !== urlInput) urlInput.value = cfg.url || '';
+  const emailInput = $('cloud-email');
+  if (emailInput && document.activeElement !== emailInput) emailInput.value = cfg.email || '';
+  const auto = $('cloud-auto-sync');
+  if (auto) auto.checked = Boolean(cfg.autoSync);
+  const syncBtn = $('cloud-sync-btn');
+  if (syncBtn) syncBtn.disabled = !cfg.token || state.cloudSyncing;
+  const discBtn = $('cloud-disconnect-btn');
+  if (discBtn) discBtn.disabled = !cfg.token;
+  const connectBtn = $('cloud-connect-btn');
+  if (connectBtn) connectBtn.disabled = Boolean(state.cloudSyncing);
+  const status = $('cloud-status');
+  if (status) {
+    if (state.cloudStatusOverride) {
+      status.textContent = state.cloudStatusOverride.text;
+      status.className = 'tool-status' + (state.cloudStatusOverride.kind ? ' is-' + state.cloudStatusOverride.kind : '');
+    } else if (state.cloudSyncing) {
+      status.textContent = 'Synchronisation en cours…';
+      status.className = 'tool-status is-busy';
+    } else if (cfg.lastError) {
+      status.textContent = 'Dernière erreur : ' + cfg.lastError;
+      status.className = 'tool-status is-error';
+    } else if (cfg.token) {
+      status.textContent = 'Connecté : ' + (cfg.email || 'compte') +
+        (cfg.lastSyncAt ? ' — dernière synchronisation : ' + new Date(cfg.lastSyncAt).toLocaleString('fr-FR') : ' — jamais synchronisé');
+      status.className = 'tool-status is-ok';
+    } else {
+      status.textContent = 'Local — aucune connexion requise.';
+      status.className = 'tool-status';
+    }
+  }
+  const info = $('cloud-sync-info');
+  if (info) {
+    const parts = [];
+    if (cfg.revision) parts.push('Révision serveur : ' + cfg.revision);
+    if (cfg.deviceId) parts.push('Appareil : ' + cfg.deviceId);
+    info.textContent = parts.join(' · ');
+  }
+}
+
+async function buildLocalWorkspace() {
+  await flushSave();
+  const docs = [];
+  const docMetas = await storage.listDocs(true);
+  for (let i = 0; i < docMetas.length; i++) {
+    const full = await storage.loadDoc(docMetas[i].id);
+    if (!full) continue;
+    docs.push({
+      id: full.id,
+      title: full.title || 'Sans titre',
+      markdown: full.markdown || '',
+      createdAt: full.createdAt || 0,
+      updatedAt: full.updatedAt || 0,
+      pinned: Boolean(full.pinned),
+      deletedAt: full.deletedAt != null ? full.deletedAt : null,
+      folder: normalizeFolderPath(state.docFolders[full.id] || '')
+    });
+  }
+  const images = [];
+  const imageMetas = await storage.listImages();
+  for (let i = 0; i < imageMetas.length; i++) {
+    const full = await storage.getImage(imageMetas[i].id);
+    if (!full) continue;
+    images.push({
+      id: full.id,
+      name: full.name || 'image',
+      mime: full.mime || '',
+      size: full.size || 0,
+      width: full.width || 0,
+      height: full.height || 0,
+      createdAt: full.createdAt || 0,
+      folder: normalizeFolderPath(full.folder || ''),
+      data: full.data || ''
+    });
+  }
+  const files = [];
+  const fileMetas = await storage.listAttachments();
+  for (let i = 0; i < fileMetas.length; i++) {
+    const full = await storage.getAttachment(fileMetas[i].id);
+    if (!full) continue;
+    files.push({
+      id: full.id,
+      name: full.name || 'fichier',
+      mime: full.mime || '',
+      size: full.size || 0,
+      createdAt: full.createdAt || 0,
+      folder: normalizeFolderPath(full.folder || ''),
+      data: full.data || ''
+    });
+  }
+  return normalizeWorkspace({
+    docs: docs,
+    images: images,
+    files: files,
+    customFolders: state.customFolders || [],
+    mediaFolders: state.mediaFolders || []
+  });
+}
+
+async function applyCloudWorkspace(merged) {
+  const ws = normalizeWorkspace(merged);
+  const currentId = state.current && state.current.id;
+  const currentBefore = currentId ? await storage.loadDoc(currentId) : null;
+
+  const keepDocs = {};
+  ws.docs.forEach(function (doc) { keepDocs[doc.id] = true; });
+  const existingDocs = await storage.listDocs(true);
+  for (let i = 0; i < existingDocs.length; i++) {
+    if (!keepDocs[existingDocs[i].id]) await storage.deleteDoc(existingDocs[i].id);
+  }
+  for (let i = 0; i < ws.docs.length; i++) {
+    const doc = ws.docs[i];
+    const existing = await storage.loadDoc(doc.id);
+    const saved = await storage.saveDoc({
+      id: doc.id,
+      title: doc.title || 'Sans titre',
+      markdown: doc.markdown || '',
+      createdAt: doc.createdAt || Date.now(),
+      updatedAt: doc.updatedAt || Date.now()
+    });
+    await storage.setPinned(saved.id, Boolean(doc.pinned));
+    if (doc.deletedAt != null) {
+      if (!existing || existing.deletedAt == null) await storage.trashDoc(saved.id);
+    } else if (existing && existing.deletedAt != null) {
+      await storage.restoreDoc(saved.id);
+    }
+    if (doc.folder) state.docFolders[saved.id] = doc.folder;
+    else delete state.docFolders[saved.id];
+  }
+  Object.keys(state.docFolders || {}).forEach(function (id) { if (!keepDocs[id]) delete state.docFolders[id]; });
+
+  const keepImages = {};
+  ws.images.forEach(function (item) { keepImages[item.id] = true; });
+  const localImages = await storage.listImages();
+  for (let i = 0; i < localImages.length; i++) {
+    if (!keepImages[localImages[i].id]) {
+      await storage.deleteImage(localImages[i].id);
+      delete state.imageCache[localImages[i].id];
+    }
+  }
+  for (let i = 0; i < ws.images.length; i++) {
+    const image = ws.images[i];
+    const current = await storage.getImage(image.id);
+    const changed = !current || current.data !== image.data || current.name !== image.name ||
+      normalizeFolderPath(current.folder || '') !== normalizeFolderPath(image.folder || '') ||
+      Number(current.width || 0) !== Number(image.width || 0) || Number(current.height || 0) !== Number(image.height || 0);
+    if (changed) {
+      await storage.saveImage(image);
+      state.imageCache[image.id] = image.data || '';
+    }
+  }
+
+  const keepFiles = {};
+  ws.files.forEach(function (item) { keepFiles[item.id] = true; });
+  const localFiles = await storage.listAttachments();
+  for (let i = 0; i < localFiles.length; i++) {
+    if (!keepFiles[localFiles[i].id]) await storage.deleteAttachment(localFiles[i].id);
+  }
+  for (let i = 0; i < ws.files.length; i++) {
+    const file = ws.files[i];
+    const current = await storage.getAttachment(file.id);
+    const changed = !current || current.data !== file.data || current.name !== file.name ||
+      normalizeFolderPath(current.folder || '') !== normalizeFolderPath(file.folder || '');
+    if (changed) await storage.saveAttachment(file);
+  }
+
+  state.customFolders = ws.customFolders || [];
+  state.mediaFolders = ws.mediaFolders || [];
+  await persistDocFolders();
+  await persistMediaFolders();
+
+  await refreshDocs();
+  await ensureImagesLoaded();
+  await ensureAttachmentsLoaded();
+  updateLibraryCounts();
+  if (state.leftTab === 'files') await renderImagesPanel();
+  else if (state.leftTab === 'documents') renderDocSwitcher();
+  else if (state.leftTab === 'trash') renderTrashList();
+  else if (state.leftTab === 'history') renderHistoryDiff();
+
+  if (currentId) {
+    const after = await storage.loadDoc(currentId);
+    if (!after || after.deletedAt != null) {
+      const next = state.docs.find(function (d) { return d.deletedAt == null; });
+      if (next) await openDoc(next.id, { skipSave: true });
+    } else if (!currentBefore || currentBefore.title !== after.title || currentBefore.markdown !== after.markdown) {
+      if (state.current && !state.dirty) await openDoc(after.id, { skipSave: true });
+    }
+  }
+  hydrateImages($('editor-surface'));
+}
+
+async function cloudTestServer() {
+  if (state.cloudSyncing) return;
+  const urlInput = $('cloud-url');
+  const url = normalizeServerUrl(urlInput ? urlInput.value : '');
+  if (!url) { cloudSetStatus('Adresse du serveur requise.', 'error'); return; }
+  cloudSetStatus('Test du serveur…', 'busy');
+  try {
+    const client = createCloudClient({ url: url });
+    const health = await client.health();
+    state.cloudConfig.url = url;
+    await persistCloudConfig();
+    const label = health && (health.server || health.name)
+      ? ' (' + (health.server || health.name) + (health.version ? ' ' + health.version : '') + ')'
+      : '';
+    cloudSetStatus('Serveur joignable' + label + '.', 'ok');
+    renderCloudPanel();
+  } catch (error) {
+    cloudSetStatus('Serveur injoignable : ' + String(error && error.message ? error.message : error), 'error');
+    renderCloudPanel();
+  }
+}
+
+async function cloudConnect() {
+  if (state.cloudSyncing) return;
+  const cfg = state.cloudConfig;
+  const urlInput = $('cloud-url');
+  const emailInput = $('cloud-email');
+  const passwordInput = $('cloud-password');
+  const url = normalizeServerUrl(urlInput ? urlInput.value : '');
+  const email = String(emailInput ? emailInput.value : '').trim();
+  const password = passwordInput ? passwordInput.value : '';
+  if (!url || !email || !password) {
+    cloudSetStatus('Renseignez l’adresse du serveur, l’e-mail et le mot de passe.', 'error');
+    renderCloudPanel();
+    return;
+  }
+  cfg.url = url;
+  cfg.email = email;
+  await persistCloudConfig();
+  cloudSetStatus('Connexion au serveur…', 'busy');
+  renderCloudPanel();
+  try {
+    const client = createCloudClient({ url: url });
+    await client.health();
+    const result = await client.login(email, password);
+    cfg.token = result.token;
+    cfg.lastError = '';
+    await persistCloudConfig();
+    if (passwordInput) passwordInput.value = '';
+    cloudSetStatus('Connecté : ' + email + '. Cliquez sur Synchroniser pour lancer la synchronisation.', 'ok');
+    renderCloudPanel();
+    setupCloudAutoSync();
+    if (cfg.autoSync) cloudSyncNow({ silent: false });
+  } catch (error) {
+    cfg.lastError = String(error && error.message ? error.message : error);
+    await persistCloudConfig();
+    cloudSetStatus('Connexion impossible : ' + cfg.lastError, 'error');
+    renderCloudPanel();
+  }
+}
+
+async function cloudDisconnect() {
+  const cfg = state.cloudConfig;
+  cfg.token = '';
+  cfg.lastError = '';
+  await persistCloudConfig();
+  stopCloudAutoSync();
+  state.cloudStatusOverride = null;
+  renderCloudPanel();
+  cloudSetStatus('Déconnecté — mode local.', '');
+  renderCloudPanel();
+}
+
+async function cloudSyncNow(options) {
+  const opts = options || {};
+  const cfg = state.cloudConfig;
+  if (state.cloudSyncing) {
+    if (!opts.silent) cloudSetStatus('Synchronisation déjà en cours…', 'busy');
+    return null;
+  }
+  if (!cfg.url || !cfg.token) {
+    if (!opts.silent) cloudSetStatus('Connectez-vous à un serveur avant de synchroniser.', 'error');
+    renderCloudPanel();
+    return null;
+  }
+  state.cloudSyncing = true;
+  cloudSetStatus('Synchronisation en cours…', 'busy');
+  renderCloudPanel();
+  try {
+    const client = createCloudClient(cfg);
+    const local = await buildLocalWorkspace();
+    let baseline = { docs: {}, images: {}, files: {} };
+    try {
+      const raw = JSON.parse(await storage.getSetting('cloud_baseline_v1', '{}'));
+      if (raw && typeof raw === 'object') baseline = raw;
+    } catch (e) { baseline = { docs: {}, images: {}, files: {} }; }
+    const result = await client.syncOnce(local, baseline, {});
+    await applyCloudWorkspace(result.merged);
+    await storage.setSetting('cloud_baseline_v1', JSON.stringify(result.baseline));
+    cfg.revision = result.revision;
+    cfg.lastSyncAt = Date.now();
+    cfg.lastError = '';
+    await persistCloudConfig();
+    const conflictCount = (result.conflicts || []).length;
+    cloudSetStatus('Synchronisé — ' + new Date(cfg.lastSyncAt).toLocaleTimeString('fr-FR') +
+      (conflictCount ? ' · ' + conflictCount + ' conflit(s) résolu(s) par copie locale' : ''), conflictCount ? 'warn' : 'ok');
+    renderCloudPanel();
+    return result;
+  } catch (error) {
+    cfg.lastError = String(error && error.message ? error.message : error);
+    await persistCloudConfig();
+    cloudSetStatus('Échec de la synchronisation : ' + cfg.lastError, 'error');
+    renderCloudPanel();
+    return null;
+  } finally {
+    state.cloudSyncing = false;
+    renderCloudPanel();
+  }
+}
+
+function stopCloudAutoSync() {
+  if (state.cloudSyncTimer) {
+    clearInterval(state.cloudSyncTimer);
+    state.cloudSyncTimer = null;
+  }
+}
+
+function setupCloudAutoSync() {
+  stopCloudAutoSync();
+  const cfg = state.cloudConfig || {};
+  if (!cfg.autoSync || !cfg.token) return;
+  state.cloudSyncTimer = setInterval(function () {
+    const current = state.cloudConfig || {};
+    if (current.autoSync && current.token && !state.cloudSyncing) cloudSyncNow({ silent: true });
+  }, 60000);
+}
+
+function bindCloudEvents() {
+  const testBtn = $('cloud-test-btn');
+  if (testBtn) testBtn.addEventListener('click', cloudTestServer);
+  const connectBtn = $('cloud-connect-btn');
+  if (connectBtn) connectBtn.addEventListener('click', cloudConnect);
+  const syncBtn = $('cloud-sync-btn');
+  if (syncBtn) syncBtn.addEventListener('click', function () { cloudSyncNow({ silent: false }); });
+  const discBtn = $('cloud-disconnect-btn');
+  if (discBtn) discBtn.addEventListener('click', cloudDisconnect);
+  const auto = $('cloud-auto-sync');
+  if (auto) {
+    auto.addEventListener('change', async function () {
+      state.cloudConfig.autoSync = Boolean(auto.checked);
+      await persistCloudConfig();
+      setupCloudAutoSync();
+    });
+  }
+  const passwordInput = $('cloud-password');
+  if (passwordInput) {
+    passwordInput.addEventListener('keydown', function (event) {
+      if (event.key === 'Enter') { event.preventDefault(); cloudConnect(); }
+    });
+  }
+  window.addEventListener('online', function () {
+    const cfg = state.cloudConfig || {};
+    if (cfg.autoSync && cfg.token && !state.cloudSyncing) cloudSyncNow({ silent: false });
+  });
+}
+
 async function loadSettings() {
   const s = state.settings;
   s.autosave = (await storage.getSetting('ui_autosave', 'true')) !== 'false';
@@ -187,6 +583,7 @@ async function loadSettings() {
     state.shortcuts = mergeShortcuts(parsedShortcuts);
   } catch (e) { state.shortcuts = mergeShortcuts(null); }
   state.customFonts = await storage.listFonts();
+  state.cloudConfig = await loadCloudConfig();
 }
 
 async function saveSetting(key, value) {
@@ -461,6 +858,7 @@ function applySettings() {
   populateFontSelects(s.font);
   renderFontCustomList();
   renderShortcutsEditor();
+  renderCloudPanel();
   const set = function (id, value) { const el = $(id); if (el) el.value = value; };
   set('set-size', s.size);
   set('set-lh', s.lh);
@@ -7182,6 +7580,7 @@ function renderHelpTool() {
     '<p><strong>Import / export :</strong> <kbd>Ctrl</kbd>+<kbd>E</kbd> ouvre le choix du format d’export : Markdown (.md), HTML, Word (.docx), OpenDocument (.odt), RTF, PDF, LaTeX et EPUB. Le bouton Importer accepte aussi les fichiers .md, .txt, .docx, .odt, .rtf, HTML, EPUB et LaTeX ; le titre est repris du premier titre et le contenu est converti en Markdown.</p>' +
     '<p><strong>Aide et À propos :</strong> bouton <kbd>?</kbd> en haut à droite.</p>' +
     '<p><strong>Raccourcis :</strong> <kbd>Ctrl</kbd>+<kbd>Z</kbd> annuler · <kbd>Ctrl</kbd>+<kbd>F</kbd> rechercher (Stats) · <kbd>Ctrl</kbd>+<kbd>H</kbd> historique · <kbd>Ctrl</kbd>+<kbd>K</kbd> palette · <kbd>Ctrl</kbd>+<kbd>P</kbd> documents · <kbd>Ctrl</kbd>+<kbd>S</kbd> enregistrer · <kbd>Ctrl</kbd>+<kbd>E</kbd> exporter · <kbd>Ctrl</kbd>+<kbd>L</kbd> lecture · <kbd>Ctrl</kbd>+<kbd>R</kbd> relecteur · <kbd>Ctrl</kbd>+<kbd>Maj</kbd>+<kbd>M</kbd> code brut · <kbd>Ctrl</kbd>+<kbd>Maj</kbd>+<kbd>D</kbd> dictionnaire · <kbd>Ctrl</kbd>+<kbd>,</kbd> paramètres · <kbd>F1</kbd> aide · <kbd>F11</kbd> plein écran · <kbd>Échap</kbd> fermer. Tous ces raccourcis sont modifiables dans Paramètres › Raccourcis clavier (clic sur la touche, puis nouvelle combinaison).</p>' +
+    '<p><strong>Serveur / synchronisation cloud :</strong> dans Paramètres › Réglage serveur, indiquez l’adresse du serveur, l’e-mail et le mot de passe, puis « Se connecter ». « Synchroniser » envoie et récupère documents, images, fichiers et dossiers ; en cas de modification concurrente, la version locale est conservée dans une copie « version locale ». La synchronisation automatique (toutes les 60 s) est optionnelle.</p>' +
     '<p><strong>Stockage :</strong> vos documents et images restent sur cet appareil (SQLite dans l’application, repli localStorage dans le navigateur).</p>';
 }
 
@@ -8282,6 +8681,8 @@ async function init() {
   await registerCustomFonts();
   applySettings();
   bindEvents();
+  bindCloudEvents();
+  setupCloudAutoSync();
   if (state.settings.prediction) ensureDictionary();
   setTimeout(function () { ensureSynonyms(); }, 600);
   setTimeout(function () { ensureLexique(); }, 900);

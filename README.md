@@ -41,8 +41,14 @@ La version 7 reste intacte dans `MD7/` (sauvegarde) ; la maquette validée est d
   clic sur un raccourci puis combinaison à capturer (Échap annule), détection des conflits,
   réinitialisation individuelle ou globale, persistance dans `shortcuts_v1` et application
   immédiate au clavier (les raccourcis par défaut restent disponibles).
-- En attente (étapes suivantes du plan validé) : synchronisation cloud, serveur MD8 Cloud +
-  console d’administration, mises à jour Pi et mini-site OVH.
+- **Synchronisation cloud (client)** : carte Paramètres › Réglage serveur (adresse, e-mail,
+  mot de passe, tester, connecter, déconnecter, synchroniser, synchronisation automatique toutes
+  les 60 s). Contrat HTTP : `health.php`, `auth.php?action=login`, `sync.php?action=pull/push`
+  avec révision et reprise sur `409`. Fusion à trois points des documents, images et fichiers
+  (baseline locale `cloud_baseline_v1`), propagation des suppressions, union des dossiers,
+  conflits résolus en conservant la version distante et une copie locale « version locale ».
+- En attente (étapes suivantes du plan validé) : serveur MD8 Cloud (backend PHP/MySQL),
+  console d’administration OVH/Pi, mises à jour Pi et mini-site OVH.
 
 ## Ce qui fonctionne dans ce prototype (étape 2 → 3)
 
@@ -210,6 +216,8 @@ MD8/v1/
     js/lexique.js   dictionnaire hors ligne (définitions, étymologies, famille, paronymes)
     js/convert.js   conversions import/export (DOCX, ODT, RTF, PDF, LaTeX, EPUB, HTML)
     js/zip.js       écriture et lecture d’archives ZIP (sans dépendance)
+    js/shortcuts.js raccourcis clavier éditables (logique pure)
+    js/cloud.js     synchronisation cloud local-first (fusion, client HTTP)
     js/app.js       application (éditeur, bibliothèque, palette, réglages, lecture)
   src-tauri/        coque Tauri 2 + commandes SQLite (rusqlite)
   tests/            auto-checks Node

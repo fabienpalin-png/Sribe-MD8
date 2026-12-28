@@ -14,6 +14,9 @@ import {
   formatShortcutCombo, mergeShortcuts, findShortcutConflict, actionForCombo
 } from '../src/js/shortcuts.js';
 import {
+  normalizeServerUrl, normalizeWorkspace, hashWorkspace, hashDoc, mergeWorkspaces, createCloudClient
+} from '../src/js/cloud.js';
+import {
   parseInlineRuns, markdownToHtml, markdownToRtf, markdownToLatex, markdownToDocx,
   markdownToOdt, markdownToPdf, markdownToEpub, docxToMarkdown, odtToMarkdown,
   rtfToMarkdown, htmlToMarkdown, epubToMarkdown, texToMarkdown, importDocument
@@ -319,6 +322,89 @@ check('lexique étymologie homme', String(lexData.homme && lexData.homme.e || ''
 check('lexique famille maison', Array.isArray(lexData.maison && lexData.maison.f) && lexData.maison.f.includes('maisonnette'));
 check('lexique mots proches maison', Array.isArray(lexData.maison && lexData.maison.p) && lexData.maison.p.includes('raison') && lexData.maison.p.includes('saison'));
 check('lexique mots proches homme', Array.isArray(lexData.homme && lexData.homme.p) && lexData.homme.p.includes('comme') && lexData.homme.p.includes('pomme'));
+
+// --- Synchronisation cloud (fusion a trois points + client) -------
+check('cloud url normalize', normalizeServerUrl('exemple.fr/md8/') === 'https://exemple.fr/md8' && normalizeServerUrl('http://localhost:8000/') === 'http://localhost:8000');
+const syncDoc = (id, title, md, extra) => Object.assign({ id, title, markdown: md, createdAt: 100, updatedAt: 100, deletedAt: null, pinned: false, folder: '' }, extra || {});
+const baseDocA = syncDoc('doc_a', 'A', 'base');
+const baseWs = normalizeWorkspace({ docs: [baseDocA] });
+const baseHashes = await hashWorkspace(baseWs);
+const localA = syncDoc('doc_a', 'A', 'modifie local', { updatedAt: 200 });
+const remoteA = syncDoc('doc_a', 'A', 'modifie distant', { updatedAt: 300 });
+const resLocalOnly = await mergeWorkspaces({ docs: [localA] }, { docs: [baseDocA] }, baseHashes, { now: 1000, makeId: () => 'doc_copy_1' });
+check('cloud merge local change kept', resLocalOnly.merged.docs.length === 1 && resLocalOnly.merged.docs[0].markdown === 'modifie local' && resLocalOnly.conflicts.length === 0);
+const resRemoteOnly = await mergeWorkspaces({ docs: [baseDocA] }, { docs: [remoteA] }, baseHashes, { now: 1000, makeId: () => 'doc_copy_1' });
+check('cloud merge remote change applied', resRemoteOnly.merged.docs.length === 1 && resRemoteOnly.merged.docs[0].markdown === 'modifie distant');
+const resConflict = await mergeWorkspaces({ docs: [localA] }, { docs: [remoteA] }, baseHashes, { now: 1700000000000, makeId: () => 'doc_copy_1' });
+check('cloud merge conflict keeps remote + local copy', resConflict.merged.docs.length === 2 && resConflict.merged.docs.some(d => d.id === 'doc_a' && d.markdown === 'modifie distant') && resConflict.merged.docs.some(d => d.id === 'doc_copy_1' && d.markdown === 'modifie local' && d.title.includes('version locale')));
+check('cloud merge conflict reported', resConflict.conflicts.length === 1 && resConflict.stats.docsConflicts === 1);
+const resDeletedRemote = await mergeWorkspaces({ docs: [baseDocA] }, { docs: [] }, baseHashes, { now: 1000 });
+check('cloud merge remote deletion applied', resDeletedRemote.merged.docs.length === 0);
+const resDeletedLocal = await mergeWorkspaces({ docs: [] }, { docs: [baseDocA] }, baseHashes, { now: 1000 });
+check('cloud merge local deletion applied', resDeletedLocal.merged.docs.length === 0);
+const folderLocal = syncDoc('doc_a', 'A', 'base', { folder: 'Roman' });
+const resFolder = await mergeWorkspaces({ docs: [folderLocal], customFolders: ['Essais'] }, { docs: [baseDocA], customFolders: ['Voyage'] }, baseHashes, { now: 1000 });
+check('cloud merge folder change and folder union', resFolder.merged.docs[0].folder === 'Roman' && resFolder.merged.customFolders.includes('Roman') && resFolder.merged.customFolders.includes('Essais') && resFolder.merged.customFolders.includes('Voyage'));
+const hashDiffFolder = await hashDoc(folderLocal) !== await hashDoc(baseDocA);
+check('cloud hash includes folder', hashDiffFolder);
+const baseImg = { id: 'img_1', name: 'P.png', mime: 'image/png', size: 4, width: 1, height: 1, createdAt: 1, folder: '', data: 'data:image/png;base64,AAAA' };
+const baseImgHashes = await hashWorkspace({ images: [baseImg] });
+const localImg = Object.assign({}, baseImg, { name: 'P_local.png' });
+const remoteImgEdited = Object.assign({}, baseImg, { name: 'P_remote.png' });
+const resImgLocal = await mergeWorkspaces({ images: [localImg] }, { images: [baseImg] }, baseImgHashes, { now: 1000 });
+check('cloud merge image local change kept', resImgLocal.merged.images.length === 1 && resImgLocal.merged.images[0].name === 'P_local.png');
+const resImgRemote = await mergeWorkspaces({ images: [baseImg] }, { images: [remoteImgEdited] }, baseImgHashes, { now: 1000 });
+check('cloud merge image remote change applied', resImgRemote.merged.images.length === 1 && resImgRemote.merged.images[0].name === 'P_remote.png');
+const resImgDelete = await mergeWorkspaces({ images: [] }, { images: [baseImg] }, baseImgHashes, { now: 1000 });
+check('cloud merge image local deletion applied', resImgDelete.merged.images.length === 0);
+
+// Client HTTP mocke
+const calls = [];
+const mockFetch = async (url, options) => {
+  calls.push({ url, method: options && options.method, headers: options && options.headers, body: options && options.body ? JSON.parse(options.body) : null });
+  if (url.endsWith('/health.php')) return new Response(JSON.stringify({ ok: true, server: 'PI', version: '8' }), { status: 200 });
+  if (url.includes('/auth.php')) return new Response(JSON.stringify({ token: 'jeton_test', user: { email: 'a@b.fr' } }), { status: 200 });
+  if (url.includes('/sync.php?action=pull')) return new Response(JSON.stringify({ revision: 5, data: { docs: [baseDocA] } }), { status: 200 });
+  if (url.includes('/sync.php?action=push')) return new Response(JSON.stringify({ revision: 6 }), { status: 200 });
+  return new Response('{}', { status: 404 });
+};
+const mockClient = createCloudClient({ url: 'https://cloud.test/md8/', token: 'jeton_test', deviceId: 'dev_1' }, mockFetch);
+const healthRes = await mockClient.health();
+check('cloud client health', healthRes.server === 'PI' && calls[0].url === 'https://cloud.test/md8/health.php');
+const loginRes = await mockClient.login('a@b.fr', 'secret');
+check('cloud client login', loginRes.token === 'jeton_test' && calls[1].url.includes('auth.php?action=login') && calls[1].body.email === 'a@b.fr');
+const pulled = await mockClient.pull('dev_1');
+check('cloud client pull', pulled.revision === 5 && pulled.data.docs.length === 1 && calls[2].headers.Authorization === 'Bearer jeton_test');
+const pushed = await mockClient.push('dev_1', 5, pulled.data);
+check('cloud client push', pushed.revision === 6 && calls[3].body.baseRevision === 5);
+
+// syncOnce avec conflit de revision (409) puis reprise
+let serverRev = 1;
+let serverData = { docs: [syncDoc('doc_remote', 'Distant', 'v1')] };
+let pushCount = 0;
+const conflictFetch = async (url, options) => {
+  const body = options && options.body ? JSON.parse(options.body) : {};
+  if (url.endsWith('/health.php')) return new Response(JSON.stringify({ ok: true }), { status: 200 });
+  if (url.includes('action=pull')) return new Response(JSON.stringify({ revision: serverRev, data: serverData }), { status: 200 });
+  if (url.includes('action=push')) {
+    pushCount += 1;
+    if (pushCount === 1) {
+      serverRev = 2;
+      serverData = { docs: [syncDoc('doc_remote', 'Distant', 'v2'), syncDoc('doc_other', 'Autre', 'texte')], customFolders: ['Dossier'] };
+      return new Response(JSON.stringify({ error: 'conflict', revision: 2, data: serverData }), { status: 409 });
+    }
+    if (body.baseRevision !== serverRev) return new Response(JSON.stringify({ error: 'conflict', revision: serverRev, data: serverData }), { status: 409 });
+    serverRev += 1;
+    serverData = body.data;
+    return new Response(JSON.stringify({ revision: serverRev }), { status: 200 });
+  }
+  return new Response('{}', { status: 404 });
+};
+const conflictClient = createCloudClient({ url: 'https://cloud.test/md8', token: 't', deviceId: 'dev_2' }, conflictFetch);
+const syncRes = await conflictClient.syncOnce({ docs: [syncDoc('doc_local', 'Local', 'mon texte')] }, { docs: {}, images: {}, files: {} }, { now: 1000 });
+check('cloud sync retries after 409', syncRes.attempts === 2 && syncRes.revision === 3);
+check('cloud sync merged local and remote', syncRes.merged.docs.some(d => d.id === 'doc_local') && syncRes.merged.docs.some(d => d.id === 'doc_remote' && d.markdown === 'v2') && syncRes.merged.docs.some(d => d.id === 'doc_other'));
+check('cloud sync baseline hashes', syncRes.baseline.docs.doc_local && syncRes.baseline.docs.doc_remote && syncRes.baseline.docs.doc_other);
 
 // --- Storage fallback (localStorage) ------------------------------
 const mem = {};

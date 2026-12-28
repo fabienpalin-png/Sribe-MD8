@@ -7231,3 +7231,22 @@ html.dark .font-custom-row { background: rgba(255, 255, 255, .03); }
 }
 .shortcut-editor-row .lib-icon-btn:disabled { opacity: .35; cursor: default; }
 html.dark .shortcut-editor-key { background: var(--paper-deep); }
+
+/* Synchronisation cloud */
+#server-card .modal-input { height: 30px; margin-bottom: 5px; font-size: 10.5px; }
+#server-card .field-label { margin-top: 4px; }
+#server-card .cloud-actions { margin-top: 7px; }
+.cloud-check {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 7px 0 2px;
+  font-size: 10px;
+  color: var(--muted);
+  cursor: pointer;
+}
+.cloud-check input { accent-color: var(--accent); }
+#cloud-status.is-ok { color: var(--moss); }
+#cloud-status.is-error { color: var(--accent-strong); }
+#cloud-status.is-warn { color: var(--gold); }
+#cloud-status.is-busy { color: var(--muted); font-style: italic; }

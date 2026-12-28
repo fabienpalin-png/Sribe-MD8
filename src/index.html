@@ -232,7 +232,22 @@
 
             <section class="setting-card" id="server-card">
               <h2>Réglage serveur</h2>
-              <p class="tool-hint">Scribe-MD8 Cloud (API HTTPS + MySQL) : Pi prioritaire, OVH en secours. Module serveur, liens uniques et liste des machines connectées à connecter dans une prochaine étape.</p>
+              <p class="tool-hint">Synchronisation cloud ScribeMD (API HTTPS + MySQL) : le document reste local-first ; les conflits sont résolus par fusion à trois points et copie locale.</p>
+              <label class="field-label" for="cloud-url">Adresse du serveur</label>
+              <input class="modal-input" id="cloud-url" type="url" placeholder="https://exemple.fr/MD8" autocomplete="off" spellcheck="false">
+              <label class="field-label" for="cloud-email">E-mail du compte</label>
+              <input class="modal-input" id="cloud-email" type="email" placeholder="vous@exemple.fr" autocomplete="username">
+              <label class="field-label" for="cloud-password">Mot de passe</label>
+              <input class="modal-input" id="cloud-password" type="password" placeholder="Mot de passe" autocomplete="current-password">
+              <div class="card-actions cloud-actions">
+                <button class="btn btn-accent" id="cloud-connect-btn" type="button">Se connecter</button>
+                <button class="btn btn-ghost" id="cloud-test-btn" type="button">Tester le serveur</button>
+                <button class="btn btn-ghost" id="cloud-sync-btn" type="button">Synchroniser</button>
+                <button class="btn btn-quiet" id="cloud-disconnect-btn" type="button">Se déconnecter</button>
+              </div>
+              <label class="cloud-check"><input type="checkbox" id="cloud-auto-sync"> Synchronisation automatique (toutes les 60 s)</label>
+              <p class="tool-status" id="cloud-status">Local — aucune connexion requise.</p>
+              <p class="tool-hint" id="cloud-sync-info"></p>
             </section>
 
             <section class="setting-card" id="updates-card">
