@@ -1340,7 +1340,11 @@ function applyLeftTab() {
     if (el) el.classList.toggle('hidden', name !== state.leftTab);
   });
   const title = $('left-panel-title');
-  if (title) title.textContent = state.leftTab === 'params' ? 'Paramètres' : '';
+  if (title) {
+    title.textContent = state.leftTab === 'params' ? 'Paramètres' : '';
+    const head = title.closest('.panel-head');
+    if (head) head.classList.toggle('hidden', state.leftTab !== 'params');
+  }
 }
 
 function normalizeFolderPath(value) {
@@ -8779,7 +8783,8 @@ function bindEvents() {
   }
 
   // Panneaux
-  $('open-library-btn').addEventListener('click', function () { showLibrary(false); });
+  const openLibraryBtn = $('open-library-btn');
+  if (openLibraryBtn) openLibraryBtn.addEventListener('click', function () { showLibrary(false); });
   const leftTitleEl = $('left-panel-title');
   if (leftTitleEl) {
     leftTitleEl.style.cursor = 'pointer';
@@ -9102,7 +9107,8 @@ function bindEvents() {
       }
     });
   }
-  $('fold-side-btn').addEventListener('click', function () {
+  const foldSideBtn = $('fold-side-btn');
+  if (foldSideBtn) foldSideBtn.addEventListener('click', function () {
     if (isCompactPanelLayout()) { state.mobilePanel = ''; applyPanels(); return; }
     state.panelSide = false;
     persistPanelVisibility();
