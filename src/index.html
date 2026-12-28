@@ -50,9 +50,10 @@
           <button class="icon-btn" id="palette-open-btn" type="button" aria-label="Commandes" title="Palette de commandes (Ctrl+K)">
             <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="9" cy="9" r="5.2"/><path d="m13 13 3.5 3.5"/></svg>
           </button>
-          <button class="menu-trigger" id="menu-btn" type="button" aria-label="Menu" title="Menu">
+          <button class="icon-btn" id="help-open-btn" type="button" aria-label="Aide et à propos" title="Aide et à propos">?</button>
+          <button class="menu-trigger" id="menu-btn" type="button" aria-label="Paramètres" title="Paramètres">
             <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M4 6h12M4 10h12M4 14h8"/></svg>
-            <span>Menu</span>
+            <span>Paramètres</span>
           </button>
         </div>
       </header>
@@ -60,18 +61,19 @@
       <div class="editor-layout" id="editor-layout">
 
         <!-- Gauche : bibliothèque complète (documents, images, corbeille, historique) -->
-        <aside class="editor-side" id="doc-side" aria-label="Bibliothèque">
+        <aside class="editor-side" id="doc-side" aria-label="Bibliothèque et paramètres">
           <div class="panel-head">
-            <h2>Bibliothèque</h2>
-            <button class="panel-fold" id="fold-side-btn" type="button" aria-label="Masquer le panneau Bibliothèque" title="Masquer le panneau (bordure à droite pour le rouvrir)">
+            <h2 id="left-panel-title">Bibliothèque</h2>
+            <button class="panel-fold" id="fold-side-btn" type="button" aria-label="Masquer le panneau gauche" title="Masquer le panneau (bordure à droite pour le rouvrir)">
               <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4.5 7 10l5 5.5"/></svg>
             </button>
           </div>
-          <div class="side-tabs left-tabs" id="left-panel-tabs" role="tablist" aria-label="Bibliothèque">
+          <div class="side-tabs left-tabs" id="left-panel-tabs" role="tablist" aria-label="Bibliothèque et paramètres">
             <button type="button" class="side-tab is-active" data-left-tab="documents" role="tab" aria-selected="true" title="Documents">Docs <span class="left-tab-count" id="side-doc-count">0</span></button>
-            <button type="button" class="side-tab" data-left-tab="images" role="tab" aria-selected="false" title="Images">Images <span class="left-tab-count" id="side-image-count">0</span></button>
+            <button type="button" class="side-tab" data-left-tab="files" role="tab" aria-selected="false" title="Images et fichiers">Fichiers <span class="left-tab-count" id="side-image-count">0</span></button>
             <button type="button" class="side-tab" data-left-tab="trash" role="tab" aria-selected="false" title="Corbeille">Corbeille <span class="left-tab-count" id="side-trash-count">0</span></button>
             <button type="button" class="side-tab" data-left-tab="history" role="tab" aria-selected="false" title="Historique des versions">Histo</button>
+            <button type="button" class="side-tab" data-left-tab="params" role="tab" aria-selected="false" title="Paramètres généraux">Paramètres</button>
           </div>
 
           <div class="left-panel-body" id="left-documents-panel">
@@ -80,13 +82,12 @@
             </div>
             <div class="left-actions">
               <button class="switch-new left-action-btn" id="side-new-doc-btn" type="button" title="Nouveau document">+ Nouveau</button>
-              <button class="switch-new left-action-btn" id="side-import-md-btn" type="button" title="Importer un fichier .md (copie)">Importer</button>
-              <button class="switch-new left-action-btn" id="side-open-file-btn" type="button" title="Ouvrir un fichier .md lié">Ouvrir</button>
+              <button class="switch-new left-action-btn" id="side-import-md-btn" type="button" title="Importer un fichier">Importer</button>
             </div>
             <div class="switch-list side-doc-list" id="doc-switch-list"></div>
           </div>
 
-          <div class="left-panel-body hidden" id="left-images-panel">
+          <div class="left-panel-body hidden" id="left-files-panel">
             <div class="img-lib-toolbar">
               <button class="btn btn-accent" id="img-lib-import-btn" type="button">Importer des images…</button>
               <span class="img-lib-count" id="img-lib-count"></span>
@@ -101,226 +102,31 @@
           <div class="left-panel-body hidden" id="left-history-panel">
             <div id="history-panel-content"></div>
           </div>
-          <p class="side-hint">Gérez ici vos documents, images, corbeille et historique. <code>Ctrl+K</code> ouvre toutes les commandes.</p>
-        </aside>
 
-        <!-- Centre : la page -->
-        <div class="editor-center">
-          <div class="editor-scroll" id="editor-scroll">
-            <article class="page" id="editor-page">
-              <div class="prose" id="editor-surface" contenteditable="true" spellcheck="true" lang="fr" role="textbox" aria-multiline="true" aria-label="Texte du document"></div>
-              <textarea class="source-editor hidden" id="source-editor" spellcheck="false" aria-label="Code Markdown brut" placeholder="# Titre&#10;&#10;Votre Markdown ici…"></textarea>
-            </article>
-          </div>
-          <div class="history-diff-view hidden" id="history-diff-view" aria-live="polite"></div>
-          <footer class="editor-foot">
-            <span id="foot-status">Local · sauvegarde automatique</span>
-            <span class="kbd"><kbd>Ctrl</kbd>+<kbd>K</kbd> Commandes · <kbd>Ctrl</kbd>+<kbd>S</kbd> Enregistrer</span>
-          </footer>
-        </div>
-
-        <!-- Droite : sommaire cliquable -->
-        <aside class="editor-toc" id="doc-toc" aria-label="Sommaire, statistiques et outils">
-          <div class="panel-head right-panel-head">
-            <div class="side-tabs" id="right-panel-tabs" role="tablist" aria-label="Panneau de droite">
-              <button type="button" class="side-tab is-active" data-right-tab="toc" role="tab" aria-selected="true">Sommaire</button>
-              <button type="button" class="side-tab" data-right-tab="stats" role="tab" aria-selected="false">Stats</button>
-              <button type="button" class="side-tab" data-right-tab="proof" role="tab" aria-selected="false">Relecteur</button>
-              <button type="button" class="side-tab" data-right-tab="dictionary" role="tab" aria-selected="false" title="Dictionnaire">Dictionnaire</button>
-              <button type="button" class="side-tab" data-right-tab="tools" role="tab" aria-selected="false" title="Outils">Outils</button>
-              <button type="button" class="side-tab" data-right-tab="image" role="tab" aria-selected="false" title="Réglages de l’image sélectionnée">Image</button>
-              <button type="button" class="side-tab" data-right-tab="menu" role="tab" aria-selected="false" title="Menu et réglages">Menu</button>
-            </div>
-            <button class="panel-fold" id="fold-toc-btn" type="button" aria-label="Masquer le panneau de droite" title="Masquer le panneau (bordure à gauche pour le rouvrir)">
-              <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 4.5 13 10l-5 5.5"/></svg>
-            </button>
-          </div>
-
-          <div class="right-panel-body" id="toc-panel">
-            <nav class="toc-list" id="toc-list" aria-label="Titres du document"></nav>
-            <div class="toc-find">
-              <div class="toc-find-title">Rechercher et remplacer</div>
-              <input class="modal-input" id="fr-find" type="text" placeholder="Rechercher…" autocomplete="off" aria-label="Rechercher dans le document">
-              <input class="modal-input" id="fr-replace" type="text" placeholder="Remplacer par…" autocomplete="off" aria-label="Remplacer par">
-              <div class="toc-find-actions">
-                <button class="btn btn-ghost" id="fr-count-btn" type="button">Compter</button>
-                <button class="btn btn-accent" id="fr-all-btn" type="button">Tout remplacer</button>
-              </div>
-              <p id="fr-result" class="tool-status"></p>
-            </div>
-            <div class="toc-progress">
-              <div class="bar"><i id="toc-progress-bar"></i></div>
-              <span id="toc-progress-text">0 mot</span>
-            </div>
-          </div>
-
-          <div class="right-panel-body hidden" id="stats-panel">
-            <div id="stats-content"></div>
-          </div>
-
-          <div class="right-panel-body hidden" id="proof-panel">
-            <div class="proof-subtabs" id="proof-subtabs" role="tablist" aria-label="Relecteur">
-              <button type="button" class="proof-subtab is-active" data-proof-tab="corrections" role="tab" aria-selected="true">Corrections</button>
-              <button type="button" class="proof-subtab" data-proof-tab="comments" role="tab" aria-selected="false">Commentaires <span id="proof-comments-count"></span></button>
-            </div>
-            <div id="proof-content"></div>
-            <div id="comments-content" class="hidden"></div>
-          </div>
-
-          <div class="right-panel-body hidden" id="dictionary-panel">
-            <div class="dict-search">
-              <input class="modal-input" id="dict-input" type="text" placeholder="Rechercher un mot…" autocomplete="off" spellcheck="false">
-              <button class="btn btn-accent" id="dict-search-btn" type="button">Chercher</button>
-            </div>
-            <div class="dict-content" id="dict-content"></div>
-          </div>
-
-          <div class="right-panel-body hidden" id="tools-panel">
-            <div class="tools-launcher" id="tools-launcher">
-              <button class="tool-launch" type="button" data-tool-view="insert">
-                <strong>Insérer</strong>
-                <span>Lien vers un document ou une adresse externe ; tableau éditable.</span>
-              </button>
-              <button class="tool-launch" type="button" data-tool-view="help">
-                <strong>Aide</strong>
-                <span>Guide Markdown, raccourcis et fonctions.</span>
-              </button>
-              <button class="tool-launch" type="button" data-tool-view="about">
-                <strong>À propos</strong>
-                <span>Version et informations de l'application.</span>
-              </button>
-            </div>
-
-            <div class="tool-view-head hidden" id="tools-view-head">
-              <button class="tool-back-btn" id="tools-back-btn" type="button">← Outils</button>
-              <strong id="tools-view-title"></strong>
-            </div>
-
-            <div class="tool-view hidden" id="tool-insert">
-              <section class="tool-card" id="link-tool-card">
-                <h3 id="link-tool-title">Insérer un lien</h3>
-                <p class="tool-hint">Vers un document de la bibliothèque ou une adresse externe (site web, e-mail).</p>
-                <div class="link-kind" role="tablist" aria-label="Type de lien">
-                  <button type="button" class="link-kind-btn is-active" data-link-kind="external">Lien externe</button>
-                  <button type="button" class="link-kind-btn" data-link-kind="doc">Document</button>
-                </div>
-                <label class="field-label" for="link-text-input">Texte affiché</label>
-                <input class="modal-input" id="link-text-input" type="text" placeholder="Texte du lien…" autocomplete="off">
-                <div id="link-external-fields">
-                  <label class="field-label" for="link-url-input">Adresse (URL ou e-mail)</label>
-                  <input class="modal-input" id="link-url-input" type="text" placeholder="https://exemple.fr/…" autocomplete="off" spellcheck="false">
-                </div>
-                <div id="link-doc-fields" class="hidden">
-                  <label class="field-label" for="link-doc-select">Document cible</label>
-                  <select class="app-select link-doc-select" id="link-doc-select"></select>
-                  <label class="field-label" for="link-doc-anchor">Ancre vers un titre</label>
-                  <select class="app-select link-doc-select" id="link-doc-anchor"></select>
-                </div>
-                <p class="form-error hidden" id="link-error"></p>
-                <div class="tool-actions">
-                  <button class="btn btn-accent" id="link-ok-btn" type="button">Insérer le lien</button>
-                  <button class="btn btn-ghost" id="link-reset-btn" type="button">Effacer</button>
-                </div>
-                <p class="tool-status hidden" id="link-status"></p>
-              </section>
-
-              <section class="tool-card" id="table-tool-card">
-                <h3>Insérer un tableau</h3>
-                <p class="tool-hint">Choisissez le nombre de lignes (en-tête comprise) et de colonnes. Les cellules restent modifiables dans la page.</p>
-                <div class="table-form-grid">
-                  <label>Lignes<input class="modal-input" id="table-rows-input" type="number" min="2" max="20" value="3"></label>
-                  <label>Colonnes<input class="modal-input" id="table-cols-input" type="number" min="1" max="8" value="3"></label>
-                </div>
-                <p class="form-error hidden" id="table-error"></p>
-                <div class="tool-actions">
-                  <button class="btn btn-accent" id="table-ok-btn" type="button">Insérer le tableau</button>
-                </div>
-                <p class="tool-status hidden" id="table-status"></p>
-              </section>
-
-              <section class="tool-card" id="image-tool-card">
-                <h3>Insérer une image</h3>
-                <p class="tool-hint">Choisissez une image du disque, sa taille, son alignement et sa couleur. Elle est copiée dans la bibliothèque locale.</p>
-                <div class="table-form-grid">
-                  <label>Taille
-                    <select class="app-select" id="image-insert-size">
-                      <option value="sm">Petite (S)</option>
-                      <option value="md" selected>Moyenne (M)</option>
-                      <option value="lg">Grande (L)</option>
-                    </select>
-                  </label>
-                  <label>Couleur
-                    <select class="app-select" id="image-insert-color">
-                      <option value="color" selected>Couleur</option>
-                      <option value="bw">Noir et blanc</option>
-                      <option value="sepia">Sépia</option>
-                    </select>
-                  </label>
-                </div>
-                <label class="field-label" for="image-insert-align">Alignement</label>
-                <select class="app-select link-doc-select" id="image-insert-align">
-                  <option value="left">Gauche</option>
-                  <option value="center" selected>Centrer</option>
-                  <option value="right">Droite</option>
-                </select>
-                <p class="form-error hidden" id="image-insert-error"></p>
-                <div class="tool-actions">
-                  <button class="btn btn-accent" id="image-insert-btn" type="button">Choisir une image…</button>
-                  <button class="btn btn-ghost" id="image-open-library-btn" type="button">Bibliothèque d’images</button>
-                </div>
-                <p class="tool-status hidden" id="image-tool-status"></p>
-              </section>
-            </div>
-
-            <div class="tool-view hidden" id="tool-help">
-              <div class="modal-help" id="help-tool-content"></div>
-            </div>
-
-            <div class="tool-view hidden" id="tool-about">
-              <div class="about-tool">
-                <h3>ScribeMD 8</h3>
-                <p>Version 8.0.0 — prototype bureau local-first.</p>
-                <p>Écrire sans être perturbé, outils à un geste.<br>Markdown natif, stockage local, aucune connexion requise.</p>
-              </div>
-            </div>
-          </div>
-          <div class="right-panel-body hidden" id="menu-panel">
-            <p class="menu-panel-hint">Réglages et commandes, intégrés à la colonne de droite — aucun fenêtrage.</p>
-
+          <div class="left-panel-body hidden" id="left-params-panel">
+            <p class="menu-panel-hint">Réglages généraux, valables pour tous les documents.</p>
             <section class="setting-card">
               <h2>Écriture</h2>
               <div class="setting-row">
-                <div class="label">
-                  <strong>Sauvegarde automatique</strong>
-                  <span>Silencieuse, après chaque modification.</span>
-                </div>
+                <div class="label"><strong>Sauvegarde automatique</strong><span>Silencieuse, après chaque modification.</span></div>
                 <input type="checkbox" id="set-autosave" class="app-switch">
               </div>
               <div class="setting-row">
-                <div class="label">
-                  <strong>Prédiction des mots</strong>
-                  <span>Propose des mots du dictionnaire français pendant la frappe.</span>
-                </div>
+                <div class="label"><strong>Prédiction des mots</strong><span>Propose des mots du dictionnaire pendant la frappe.</span></div>
                 <input type="checkbox" id="set-prediction" class="app-switch">
               </div>
               <div class="setting-row">
-                <div class="label">
-                  <strong>Markdown vivant</strong>
-                  <span>Reconnaît la syntaxe pendant la frappe.</span>
-                </div>
+                <div class="label"><strong>Markdown vivant</strong><span>Reconnaît la syntaxe pendant la frappe.</span></div>
                 <input type="checkbox" id="set-live-md" class="app-switch" checked disabled>
               </div>
               <div class="setting-row">
-                <div class="label">
-                  <strong>Afficher les panneaux</strong>
-                  <span>Bibliothèque à gauche, sommaire/outils à droite.</span>
-                </div>
-                <input type="checkbox" id="set-panels" class="app-switch" checked>
+                <div class="label"><strong>Recentrer le curseur</strong><span>Mode machine à écrire : le curseur reste au milieu de l’écran.</span></div>
+                <input type="checkbox" id="set-recenter" class="app-switch">
               </div>
             </section>
 
             <section class="setting-card" id="appearance-card">
-              <h2>Apparence</h2>
+              <h2>Apparence &amp; affichage</h2>
               <div class="setting-row">
                 <div class="label"><strong>Police</strong><span>Police du texte.</span></div>
                 <select id="set-font" class="app-select">
@@ -349,10 +155,10 @@
                   <option value="dark">Sombre</option>
                 </select>
               </div>
-            </section>
-
-            <section class="setting-card">
-              <h2>Panneaux &amp; affichage</h2>
+              <div class="setting-row">
+                <div class="label"><strong>Afficher les panneaux</strong><span>Panneaux gauche et droit.</span></div>
+                <input type="checkbox" id="set-panels" class="app-switch" checked>
+              </div>
               <div class="menu-action-grid">
                 <button class="btn btn-ghost" type="button" data-menu-cmd="toggle-side-panel">Panneau gauche</button>
                 <button class="btn btn-ghost" type="button" data-menu-cmd="toggle-toc-panel">Panneau droit</button>
@@ -360,35 +166,6 @@
                 <button class="btn btn-ghost" type="button" data-menu-cmd="fullscreen">Plein écran</button>
                 <button class="btn btn-ghost" type="button" data-menu-cmd="toggle-source">Code brut</button>
                 <button class="btn btn-ghost" type="button" data-menu-cmd="reading">Mode lecture</button>
-              </div>
-            </section>
-
-            <section class="setting-card">
-              <h2>Commandes</h2>
-              <div class="menu-action-grid">
-                <button class="btn btn-ghost" type="button" data-menu-cmd="new-doc">Nouveau</button>
-                <button class="btn btn-ghost" type="button" data-menu-cmd="open-library">Bibliothèque</button>
-                <button class="btn btn-ghost" type="button" data-menu-cmd="open-file">Ouvrir .md</button>
-                <button class="btn btn-ghost" type="button" data-menu-cmd="import-md">Importer .md</button>
-                <button class="btn btn-ghost" type="button" data-menu-cmd="save">Enregistrer</button>
-                <button class="btn btn-ghost" type="button" data-menu-cmd="save-file">Fichier lié</button>
-                <button class="btn btn-ghost" type="button" data-menu-cmd="save-file-as">Enregistrer sous…</button>
-                <button class="btn btn-ghost" type="button" data-menu-cmd="export-md">Exporter .md</button>
-                <button class="btn btn-ghost" type="button" data-menu-cmd="undo">Annuler</button>
-                <button class="btn btn-ghost" type="button" data-menu-cmd="redo">Rétablir</button>
-                <button class="btn btn-ghost" type="button" data-menu-cmd="find-replace">Rechercher…</button>
-                <button class="btn btn-ghost" type="button" data-menu-cmd="relecteur">Relecteur</button>
-                <button class="btn btn-ghost" type="button" data-menu-cmd="dictionary">Dictionnaire</button>
-                <button class="btn btn-ghost" type="button" data-menu-cmd="insert-link">Insérer lien</button>
-                <button class="btn btn-ghost" type="button" data-menu-cmd="insert-image">Insérer image</button>
-                <button class="btn btn-ghost" type="button" data-menu-cmd="insert-table">Insérer tableau</button>
-                <button class="btn btn-ghost" type="button" data-menu-cmd="image-library">Images</button>
-                <button class="btn btn-ghost" type="button" data-menu-cmd="history">Historique</button>
-                <button class="btn btn-ghost" type="button" data-menu-cmd="stats">Statistiques</button>
-                <button class="btn btn-ghost" type="button" data-menu-cmd="palette">Palette</button>
-                <button class="btn btn-ghost" type="button" data-menu-cmd="help">Aide</button>
-                <button class="btn btn-ghost" type="button" data-menu-cmd="about">À propos</button>
-                <button class="btn btn-ghost" type="button" data-menu-cmd="quit">Quitter</button>
               </div>
             </section>
 
@@ -402,12 +179,186 @@
               </div>
             </section>
 
-            <section class="setting-card">
-              <h2>Document en cours</h2>
-              <div class="card-actions">
-                <button class="btn btn-accent" id="export-md-settings-btn" type="button">Exporter en .md</button>
-                <button class="btn btn-ghost" id="open-reading-btn" type="button">Mode lecture</button>
+            <section class="setting-card" id="shortcuts-card">
+              <h2>Raccourcis clavier</h2>
+              <p class="tool-hint">Annuler : Ctrl+Z · Rechercher : Ctrl+F · Historique : Ctrl+H · Palette : Ctrl+K · Bibliothèque : Ctrl+P · Enregistrer : Ctrl+S · Exporter : Ctrl+E · Lecture : Ctrl+L · Relecteur : Ctrl+R · Code brut : Ctrl+Maj+M · Aide : F1 · Dictionnaire : Ctrl+Maj+D.</p>
+            </section>
+
+            <section class="setting-card" id="server-card">
+              <h2>Réglage serveur</h2>
+              <p class="tool-hint">Scribe-MD8 Cloud (API HTTPS + MySQL) : Pi prioritaire, OVH en secours. Module serveur, liens uniques et liste des machines connectées à connecter dans une prochaine étape.</p>
+            </section>
+
+            <section class="setting-card" id="updates-card">
+              <h2>Mise à jour</h2>
+              <p class="tool-hint">Mises à jour hébergées sur le Pi (OVH en secours) ; retour arrière possible avec avertissement si la base ne le permet plus. Module à connecter.</p>
+            </section>
+          </div>
+          <p class="side-hint">Bibliothèque et paramètres généraux. <code>Ctrl+K</code> ouvre toutes les commandes.</p>
+        </aside>
+
+        <!-- Centre : la page -->
+        <div class="editor-center">
+          <div class="editor-scroll" id="editor-scroll">
+            <article class="page" id="editor-page">
+              <div class="prose" id="editor-surface" contenteditable="true" spellcheck="true" lang="fr" role="textbox" aria-multiline="true" aria-label="Texte du document"></div>
+              <textarea class="source-editor hidden" id="source-editor" spellcheck="false" aria-label="Code Markdown brut" placeholder="# Titre&#10;&#10;Votre Markdown ici…"></textarea>
+            </article>
+          </div>
+          <div class="history-diff-view hidden" id="history-diff-view" aria-live="polite"></div>
+          <footer class="editor-foot">
+            <span id="foot-status">Local · sauvegarde automatique</span>
+            <span class="kbd"><kbd>Ctrl</kbd>+<kbd>K</kbd> Commandes · <kbd>Ctrl</kbd>+<kbd>S</kbd> Enregistrer</span>
+          </footer>
+        </div>
+
+        <!-- Droite : sommaire cliquable -->
+        <aside class="editor-toc" id="doc-toc" aria-label="Outils du document">
+          <div class="panel-head right-panel-head">
+            <div class="side-tabs" id="right-panel-tabs" role="tablist" aria-label="Panneau de droite">
+              <button type="button" class="side-tab is-active" data-right-tab="toc" role="tab" aria-selected="true">Sommaire</button>
+              <button type="button" class="side-tab" data-right-tab="stats" role="tab" aria-selected="false">Stats</button>
+              <button type="button" class="side-tab" data-right-tab="proof" role="tab" aria-selected="false">Relecteur</button>
+            </div>
+            <button class="panel-fold" id="fold-toc-btn" type="button" aria-label="Masquer le panneau de droite" title="Masquer le panneau (bordure à gauche pour le rouvrir)">
+              <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 4.5 13 10l-5 5.5"/></svg>
+            </button>
+          </div>
+
+          <div class="right-panel-body" id="toc-panel">
+            <nav class="toc-list" id="toc-list" aria-label="Titres du document"></nav>
+            <div class="toc-progress">
+              <div class="bar"><i id="toc-progress-bar"></i></div>
+              <span id="toc-progress-text">0 mot</span>
+            </div>
+          </div>
+
+          <div class="right-panel-body hidden" id="stats-panel">
+            <div class="stats-search-card">
+              <div class="toc-find-title">Rechercher et remplacer</div>
+              <input class="modal-input" id="fr-find" type="text" placeholder="Rechercher…" autocomplete="off" aria-label="Rechercher dans le document">
+              <input class="modal-input" id="fr-replace" type="text" placeholder="Remplacer par…" autocomplete="off" aria-label="Remplacer par">
+              <div class="toc-find-actions">
+                <button class="btn btn-ghost" id="fr-count-btn" type="button">Compter</button>
+                <button class="btn btn-accent" id="fr-all-btn" type="button">Tout remplacer</button>
               </div>
+              <p id="fr-result" class="tool-status"></p>
+            </div>
+            <div id="stats-content"></div>
+          </div>
+
+          <div class="right-panel-body hidden" id="proof-panel">
+            <div class="proof-tools-row">
+              <button class="proof-btn" id="open-proof-dictionary-btn" type="button">Dictionnaire</button>
+              <button class="proof-btn" id="open-proof-doc-dict-btn" type="button">Dictionnaire du document (<span id="proof-doc-dict-count">0</span>)</button>
+            </div>
+            <div class="context-tile hidden" id="proof-dictionary-tile">
+              <div class="context-tile-head">
+                <strong>Dictionnaire</strong>
+                <button class="tool-back-btn" id="dict-tile-close-btn" type="button">Sortir du dictionnaire</button>
+              </div>
+              <div class="dict-search">
+                <input class="modal-input" id="dict-input" type="text" placeholder="Rechercher un mot…" autocomplete="off" spellcheck="false">
+                <button class="btn btn-accent" id="dict-search-btn" type="button">Chercher</button>
+              </div>
+              <div class="dict-content" id="dict-content"></div>
+            </div>
+            <div class="context-tile hidden" id="proof-doc-dict-tile">
+              <div class="context-tile-head">
+                <strong>Dictionnaire du document</strong>
+                <button class="tool-back-btn" id="doc-dict-close-btn" type="button">Sortir du dictionnaire</button>
+              </div>
+              <div class="doc-dict-list" id="doc-dict-list"></div>
+              <div class="doc-dict-add">
+                <input class="modal-input" id="doc-dict-input" type="text" placeholder="Ajouter un mot…" autocomplete="off" spellcheck="false">
+                <button class="btn btn-accent" id="doc-dict-add-btn" type="button">Ajouter</button>
+              </div>
+            </div>
+            <div class="proof-subtabs" id="proof-subtabs" role="tablist" aria-label="Relecteur">
+              <button type="button" class="proof-subtab is-active" data-proof-tab="corrections" role="tab" aria-selected="true">Corrections</button>
+              <button type="button" class="proof-subtab" data-proof-tab="comments" role="tab" aria-selected="false">Commentaires <span id="proof-comments-count"></span></button>
+            </div>
+            <div id="proof-content"></div>
+            <div id="comments-content" class="hidden"></div>
+          </div>
+
+          <div class="right-panel-body hidden" id="insert-panel">
+            <div class="context-tile-head">
+              <button class="tool-back-btn" id="insert-panel-close-btn" type="button">← Retour</button>
+              <strong id="insert-panel-title">Insérer</strong>
+            </div>
+            <section class="tool-card" id="link-tool-card">
+              <h3 id="link-tool-title">Insérer un lien</h3>
+              <p class="tool-hint">Vers un document de la bibliothèque ou une adresse externe (site web, e-mail).</p>
+              <div class="link-kind" role="tablist" aria-label="Type de lien">
+                <button type="button" class="link-kind-btn is-active" data-link-kind="external">Lien externe</button>
+                <button type="button" class="link-kind-btn" data-link-kind="doc">Document</button>
+              </div>
+              <label class="field-label" for="link-text-input">Texte affiché</label>
+              <input class="modal-input" id="link-text-input" type="text" placeholder="Texte du lien…" autocomplete="off">
+              <div id="link-external-fields">
+                <label class="field-label" for="link-url-input">Adresse (URL ou e-mail)</label>
+                <input class="modal-input" id="link-url-input" type="text" placeholder="https://exemple.fr/…" autocomplete="off" spellcheck="false">
+              </div>
+              <div id="link-doc-fields" class="hidden">
+                <label class="field-label" for="link-doc-select">Document cible</label>
+                <select class="app-select link-doc-select" id="link-doc-select"></select>
+                <label class="field-label" for="link-doc-anchor">Ancre vers un titre</label>
+                <select class="app-select link-doc-select" id="link-doc-anchor"></select>
+              </div>
+              <p class="form-error hidden" id="link-error"></p>
+              <div class="tool-actions">
+                <button class="btn btn-accent" id="link-ok-btn" type="button">Insérer le lien</button>
+                <button class="btn btn-ghost" id="link-reset-btn" type="button">Effacer</button>
+              </div>
+              <p class="tool-status hidden" id="link-status"></p>
+            </section>
+
+            <section class="tool-card hidden" id="table-tool-card">
+              <h3>Insérer un tableau</h3>
+              <p class="tool-hint">Choisissez le nombre de lignes (en-tête comprise) et de colonnes. Les cellules restent modifiables dans la page.</p>
+              <div class="table-form-grid">
+                <label>Lignes<input class="modal-input" id="table-rows-input" type="number" min="2" max="20" value="3"></label>
+                <label>Colonnes<input class="modal-input" id="table-cols-input" type="number" min="1" max="8" value="3"></label>
+              </div>
+              <p class="form-error hidden" id="table-error"></p>
+              <div class="tool-actions">
+                <button class="btn btn-accent" id="table-ok-btn" type="button">Insérer le tableau</button>
+              </div>
+              <p class="tool-status hidden" id="table-status"></p>
+            </section>
+
+            <section class="tool-card hidden" id="image-tool-card">
+              <h3>Insérer une image</h3>
+              <p class="tool-hint">Choisissez une image du disque, sa taille, son alignement et sa couleur. Elle est copiée dans la bibliothèque locale.</p>
+              <div class="table-form-grid">
+                <label>Taille
+                  <select class="app-select" id="image-insert-size">
+                    <option value="sm">Petite (S)</option>
+                    <option value="md" selected>Moyenne (M)</option>
+                    <option value="lg">Grande (L)</option>
+                  </select>
+                </label>
+                <label>Couleur
+                  <select class="app-select" id="image-insert-color">
+                    <option value="color" selected>Couleur</option>
+                    <option value="bw">Noir et blanc</option>
+                    <option value="sepia">Sépia</option>
+                  </select>
+                </label>
+              </div>
+              <label class="field-label" for="image-insert-align">Alignement</label>
+              <select class="app-select link-doc-select" id="image-insert-align">
+                <option value="left">Gauche</option>
+                <option value="center" selected>Centrer</option>
+                <option value="right">Droite</option>
+              </select>
+              <p class="form-error hidden" id="image-insert-error"></p>
+              <div class="tool-actions">
+                <button class="btn btn-accent" id="image-insert-btn" type="button">Choisir une image…</button>
+                <button class="btn btn-ghost" id="image-open-library-btn" type="button">Bibliothèque d’images</button>
+              </div>
+              <p class="tool-status hidden" id="image-tool-status"></p>
             </section>
           </div>
 
@@ -436,10 +387,7 @@
                   <option value="sepia">Sépia</option>
                 </select>
                 <div class="setting-row image-panel-caption-row">
-                  <div class="label">
-                    <strong>Légende</strong>
-                    <span>Afficher et saisir une légende sous l’image.</span>
-                  </div>
+                  <div class="label"><strong>Légende</strong><span>Afficher et saisir une légende sous l’image.</span></div>
                   <input type="checkbox" id="image-panel-caption-toggle" class="app-switch">
                 </div>
                 <input class="modal-input" id="image-panel-caption-input" type="text" placeholder="Écrire une légende…" autocomplete="off">
@@ -454,6 +402,18 @@
             </div>
           </div>
 
+          <div class="right-panel-body hidden" id="help-panel">
+            <div class="context-tile-head">
+              <button class="tool-back-btn" id="help-panel-close-btn" type="button">← Retour</button>
+              <strong>Aide &amp; À propos</strong>
+            </div>
+            <div class="modal-help" id="help-tool-content"></div>
+            <div class="about-tool" id="about-tool-content">
+              <h3>ScribeMD 8</h3>
+              <p>Version 8.0.0 — prototype bureau local-first, évolution de ScribeMD 7.</p>
+              <p>Écrire sans être perturbé, outils à un geste.<br>Markdown natif, stockage local, aucune connexion requise.</p>
+            </div>
+          </div>
         </aside>
 
         <!-- Poignées de redimensionnement et boutons d'affichage des panneaux -->

@@ -6894,6 +6894,112 @@ html.dark .img-panel-row button.is-active {
 #image-panel #image-panel-caption-input:disabled { opacity: .45; }
 #image-panel .tool-actions { margin-top: 8px; }
 #image-panel .tool-card h3 { font-size: 14px; }
+
+/* ============================================================
+   Réorganisation : paramètres à gauche, tuiles contextuelles à droite
+   ============================================================ */
+
+#left-params-panel { gap: 10px; }
+#left-params-panel .menu-panel-hint { margin: 0; font-size: 9.5px; line-height: 1.4; color: var(--faint); }
+#left-params-panel .setting-card {
+  padding: 9px 9px 8px;
+  border-radius: 10px;
+  background: rgba(255, 253, 248, .6);
+  box-shadow: none;
+}
+html.dark #left-params-panel .setting-card { background: rgba(255, 255, 255, .03); }
+#left-params-panel .setting-card h2 { margin: 0 0 4px; font-size: 12px; }
+#left-params-panel .setting-row { padding: 6px 0; gap: 7px; }
+#left-params-panel .setting-row:last-child { padding-bottom: 2px; }
+#left-params-panel .setting-row .label strong { font-size: 10.5px; }
+#left-params-panel .setting-row .label span { margin-top: 1px; font-size: 9px; }
+#left-params-panel .app-select { height: 27px; max-width: 112px; font-size: 10px; }
+#left-params-panel .app-range { min-width: 0; flex: 0 0 auto; gap: 4px; }
+#left-params-panel .app-range input[type="range"] { width: 72px; }
+#left-params-panel .app-range span { min-width: 32px; text-align: right; font-size: 8.5px; color: var(--muted); }
+#left-params-panel .card-actions { margin-top: 6px; gap: 4px; }
+#left-params-panel .card-actions .btn { height: 27px; padding: 0 7px; font-size: 9px; white-space: normal; text-align: center; }
+#left-params-panel .path-box { margin-top: 4px; padding: 5px 7px; font-size: 9px; background: var(--paper-soft); }
+html.dark #left-params-panel .path-box { background: var(--paper-deep); }
+#left-params-panel .menu-action-grid { margin-top: 5px; }
+#left-params-panel .menu-action-grid .btn { height: 26px; padding: 0 4px; font-size: 8.5px; }
+#left-params-panel .setting-row .app-switch { flex: 0 0 auto; }
+#left-params-panel .tool-hint { font-size: 9.5px; line-height: 1.45; }
+
+.stats-search-card {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 8px;
+  margin-bottom: 9px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: rgba(255, 253, 248, .55);
+}
+html.dark .stats-search-card { background: rgba(255, 255, 255, .03); }
+.stats-search-card .modal-input { margin-bottom: 0; height: 28px; font-size: 10.5px; padding: 0 7px; }
+.stats-search-card .tool-status { margin: 0; min-height: 0; font-size: 9.5px; }
+.stats-search-card .tool-status:empty { display: none; }
+
+.proof-tools-row { display: flex; gap: 5px; flex-wrap: wrap; flex: 0 0 auto; }
+.proof-tools-row .proof-btn { flex: 1 1 0; text-align: center; }
+.context-tile {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: rgba(255, 253, 248, .6);
+}
+html.dark .context-tile { background: rgba(255, 255, 255, .035); }
+.context-tile-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 2px;
+}
+.context-tile-head strong {
+  font-family: var(--serif);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.context-tile .dict-search { margin-bottom: 0; }
+.context-tile .dict-search .modal-input { height: 30px; font-size: 10.5px; }
+.context-tile .dict-search .btn { height: 30px; padding: 0 8px; font-size: 9.5px; }
+.context-tile .dict-content { max-height: 340px; overflow-y: auto; margin: 0; padding-right: 2px; }
+.context-tile .dict-word { font-size: 17px; }
+.context-tile .dict-def, .context-tile .dict-etymology { font-size: 11.5px; line-height: 1.55; }
+#proof-doc-dict-tile .doc-dict-list { margin: 0; max-height: 160px; }
+#proof-doc-dict-tile .doc-dict-add { margin-bottom: 0; }
+#proof-doc-dict-tile .doc-dict-add .modal-input { height: 30px; font-size: 10.5px; }
+#proof-doc-dict-tile .doc-dict-add .btn { height: 30px; padding: 0 8px; font-size: 9.5px; }
+.doc-dict-chip button { padding: 0 2px; }
+.doc-dict-edit-input {
+  width: 84px;
+  height: 22px;
+  padding: 0 4px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: #fffdf8;
+  color: var(--ink);
+  font: inherit;
+  font-size: 10.5px;
+}
+html.dark .doc-dict-edit-input { background: var(--paper-deep); color: var(--ink); }
+#insert-panel { display: flex; flex-direction: column; gap: 10px; }
+#insert-panel .tool-card { flex: 0 0 auto; }
+#help-panel { display: flex; flex-direction: column; gap: 10px; }
+#help-panel .about-tool { border-top: 1px solid var(--line-soft); padding-top: 10px; }
+#help-tool-content { font-size: 10.5px; }
+#help-tool-content p { margin: 0 0 8px; }
+#help-tool-content code, #help-tool-content kbd { font-size: 9.5px; }
+.left-tabs { flex-wrap: wrap; }
+.left-tabs .side-tab { flex: 1 1 auto; }
 html.dark .side-tab.is-active {
   background: var(--paper-deep);
   color: var(--ink);

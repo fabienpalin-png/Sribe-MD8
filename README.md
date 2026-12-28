@@ -2,7 +2,25 @@
 
 Version 8, construite **du bureau vers le cloud** : application locale-first (SQLite), utilisable
 sans compte et sans réseau, avec un socle d'interface réutilisable pour la future version cloud.
-La version 7 reste intacte dans `MD7/` ; la maquette validée est dans `maquette/`.
+La version 7 reste intacte dans `MD7/` (sauvegarde) ; la maquette validée est dans `maquette/`.
+
+## Réorganisation de l’interface (2026-12-28)
+
+- **Colonne de gauche** : bibliothèque (Docs, Fichiers, Corbeille, Histo) **et Paramètres généraux**
+  (Écriture avec Recentrer le curseur, Apparence & affichage, Stockage local, Raccourcis clavier,
+  Réglage serveur, Mise à jour — ces deux derniers en attente de connexion).
+- **Colonne droite** : outils du document affiché uniquement — **Sommaire**, **Stats** (avec
+  Rechercher / Remplacer par / Tout remplacer) et **Relecteur**. Le dictionnaire et le dictionnaire
+  du document s’ouvrent en tuiles dans Relecteur (bouton Sortir) ; `Ctrl+Maj+D` ou la palette
+  ouvrent aussi le dictionnaire. Le panneau Image est contextuel (clic sur une image). L’insertion
+  (lien, tableau, image) est contextuelle via `/`, clic droit ou `Ctrl+K` et n’affiche que la tuile
+  concernée. Aide / À propos s’ouvrent par le bouton **?** de l’en-tête.
+- **Raccourcis** : `Ctrl+F` recherche, `Ctrl+H` historique, `Ctrl+Maj+D` dictionnaire, `Ctrl+Z`
+  annuler (natif éditeur).
+- En attente (étapes suivantes du plan validé) : dossiers/sous-dossiers et conversions
+  d’import/export, fichiers téléchargeables, polices manuelles/système, raccourcis éditables,
+  synchronisation cloud, serveur MD8 Cloud + console d’administration, mises à jour Pi et
+  mini-site OVH.
 
 ## Ce qui fonctionne dans ce prototype (étape 2 → 3)
 

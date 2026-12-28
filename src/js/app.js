@@ -30,6 +30,7 @@ const state = {
     panels: true,
     prediction: true,
     readingPages: false,
+    recenterCursor: false,
     sideWidth: 218,
     tocWidth: 232
   },
@@ -50,6 +51,8 @@ const state = {
   leftTab: 'documents',
   pendingDocAction: null,
   rightPanelTab: 'toc',
+  previousRightTab: 'toc',
+  contextPanel: null,
   toolView: '',
   panelLinkAnchor: null,
   panelLinkRange: null,
@@ -154,6 +157,7 @@ async function loadSettings() {
   s.panels = (await storage.getSetting('ui_panels', 'true')) !== 'false';
   s.prediction = (await storage.getSetting('ui_prediction', 'true')) !== 'false';
   s.readingPages = (await storage.getSetting('ui_readingPages', 'false')) === 'true';
+  s.recenterCursor = (await storage.getSetting('ui_recenterCursor', 'false')) === 'true';
   state.readingPagesEnabled = s.readingPages;
   state.excludeStopwords = (await storage.getSetting('ui_stats_stopwords', 'true')) !== 'false';
   s.sideWidth = parseInt(await storage.getSetting('ui_sideWidth', '218'), 10) || 218;
@@ -193,6 +197,7 @@ function applySettings() {
   const predictionToggle = $('set-prediction'); if (predictionToggle) predictionToggle.checked = s.prediction;
   if (!s.prediction) hidePredictionBar();
   const panels = $('set-panels'); if (panels) panels.checked = state.panelSide || state.panelToc;
+  const recenter = $('set-recenter'); if (recenter) recenter.checked = Boolean(s.recenterCursor);
   const sizeVal = $('set-size-val'); if (sizeVal) sizeVal.textContent = s.size + ' px';
   const lhVal = $('set-lh-val'); if (lhVal) lhVal.textContent = (s.lh / 100).toFixed(1).replace('.', ',');
   const widthVal = $('set-width-val'); if (widthVal) widthVal.textContent = s.width + ' rem';
@@ -416,7 +421,7 @@ function updateLibraryCounts() {
 }
 
 function openLeftTab(tab) {
-  const valid = ['documents', 'images', 'trash', 'history'];
+  const valid = ['documents', 'files', 'trash', 'history', 'params'];
   const next = valid.indexOf(tab) !== -1 ? tab : 'documents';
   if (!state.panelSide) {
     state.panelSide = true;
@@ -427,9 +432,10 @@ function openLeftTab(tab) {
   applyLeftTab();
   setHistoryDiffVisible(next === 'history');
   if (next === 'documents') renderDocSwitcher();
-  else if (next === 'images') renderImagesPanel();
+  else if (next === 'files') renderImagesPanel();
   else if (next === 'trash') renderTrashList();
   else if (next === 'history') renderHistoryDiff();
+  else if (next === 'params') applySettings();
 }
 
 function applyLeftTab() {
@@ -441,14 +447,17 @@ function applyLeftTab() {
   });
   const panels = {
     documents: 'left-documents-panel',
-    images: 'left-images-panel',
+    files: 'left-files-panel',
     trash: 'left-trash-panel',
-    history: 'left-history-panel'
+    history: 'left-history-panel',
+    params: 'left-params-panel'
   };
   Object.keys(panels).forEach(function (name) {
     const el = $(panels[name]);
     if (el) el.classList.toggle('hidden', name !== state.leftTab);
   });
+  const title = $('left-panel-title');
+  if (title) title.textContent = state.leftTab === 'params' ? 'Paramètres' : 'Bibliothèque';
 }
 
 function renderDocSwitcher() {
@@ -790,7 +799,8 @@ function renderDoc(current) {
   resetProofState();
   state.selectedImageFigure = null;
   renderBlocksIntoEditor(parseMarkdown(doc.markdown || ''));
-  if (state.rightPanelTab === 'image') renderImagePanel();
+  renderImagePanel();
+  renderDocumentDictionaryTile();
   updateSubline();
   updateToc();
   renderDocSwitcher();
@@ -842,29 +852,33 @@ function updateToc() {
 // Panneau de droite : Sommaire / Statistiques + surlignage des répétitions
 // ------------------------------------------------------------
 
-const TOOL_VIEW_TITLES = {
-  insert: 'Insérer',
-  help: 'Aide',
-  about: 'À propos'
-};
-
 function setRightPanelTab(tab) {
-  const valid = ['toc', 'stats', 'proof', 'dictionary', 'tools', 'image', 'menu'];
+  const valid = ['toc', 'stats', 'proof'];
   state.rightPanelTab = valid.indexOf(tab) !== -1 ? tab : 'toc';
+  state.contextPanel = null;
+  state.previousRightTab = state.rightPanelTab;
   const tabs = document.querySelectorAll('#right-panel-tabs .side-tab');
   tabs.forEach(function (btn) {
     const active = btn.getAttribute('data-right-tab') === state.rightPanelTab;
     btn.classList.toggle('is-active', active);
     btn.setAttribute('aria-selected', active ? 'true' : 'false');
   });
-  ['toc', 'stats', 'proof', 'dictionary', 'tools', 'image', 'menu'].forEach(function (name) {
+  ['toc', 'stats', 'proof'].forEach(function (name) {
     const panel = $(name + '-panel');
     if (panel) panel.classList.toggle('hidden', state.rightPanelTab !== name);
   });
+  ['insert-panel', 'image-panel', 'help-panel'].forEach(function (id) {
+    const el = $(id);
+    if (el) el.classList.add('hidden');
+  });
+  const dictTile = $('proof-dictionary-tile');
+  const docTile = $('proof-doc-dict-tile');
+  if (dictTile) dictTile.classList.add('hidden');
+  if (docTile) docTile.classList.add('hidden');
   const shell = $('editor-shell');
   if (shell) {
     shell.classList.toggle('proof-open', state.rightPanelTab === 'proof');
-    shell.classList.toggle('tool-open', state.rightPanelTab === 'tools' || state.rightPanelTab === 'dictionary' || state.rightPanelTab === 'menu' || state.rightPanelTab === 'image');
+    shell.classList.remove('tool-open');
   }
   applyPanelWidths();
   const proofBtn = $('proofread-btn');
@@ -877,13 +891,6 @@ function setRightPanelTab(tab) {
     clearProofHighlights();
     clearCommentHighlights();
   }
-  if (state.rightPanelTab === 'tools') applyToolView();
-  if (state.rightPanelTab === 'dictionary') {
-    ensureLexique();
-    ensureSynonyms();
-    const input = $('dict-input');
-    renderDictionaryEntry(input && input.value ? input.value : '');
-  }
   if (state.rightPanelTab === 'image') renderImagePanel();
 }
 
@@ -893,32 +900,62 @@ function showRightPanel(tab) {
     persistPanelVisibility();
     applyPanels();
   }
-  setRightPanelTab(tab || 'tools');
+  setRightPanelTab(tab || 'toc');
 }
 
-function openToolView(name) {
-  state.toolView = name || '';
-  showRightPanel('tools');
-}
-
-function applyToolView() {
-  const launcher = $('tools-launcher');
-  const head = $('tools-view-head');
-  const title = $('tools-view-title');
-  const views = ['insert', 'help', 'about'];
-  const active = state.toolView || '';
-  if (launcher) launcher.classList.toggle('hidden', Boolean(active));
-  if (head) head.classList.toggle('hidden', !active);
-  views.forEach(function (name) {
-    const el = $('tool-' + name);
-    if (el) el.classList.toggle('hidden', name !== active);
+function openContextPanel(name) {
+  if (!state.panelToc) {
+    state.panelToc = true;
+    persistPanelVisibility();
+    applyPanels();
+  }
+  if (!state.contextPanel) state.previousRightTab = state.rightPanelTab || 'toc';
+  state.contextPanel = name;
+  ['toc', 'stats', 'proof'].forEach(function (t) {
+    const p = $(t + '-panel');
+    if (p) p.classList.add('hidden');
   });
-  if (title) title.textContent = TOOL_VIEW_TITLES[active] || '';
-  if (!active) return;
-  if (active === 'insert') {
+  document.querySelectorAll('#right-panel-tabs .side-tab').forEach(function (btn) {
+    btn.classList.remove('is-active');
+    btn.setAttribute('aria-selected', 'false');
+  });
+  ['insert', 'image', 'help'].forEach(function (n) {
+    const p = $(n + '-panel');
+    if (p) p.classList.toggle('hidden', n !== name);
+  });
+  const shell = $('editor-shell');
+  if (shell) {
+    shell.classList.remove('proof-open');
+    shell.classList.add('tool-open');
+  }
+  const proofBtn = $('proofread-btn');
+  if (proofBtn) proofBtn.classList.remove('is-active');
+  applyPanelWidths();
+}
+
+function closeContextPanel() {
+  const prev = (state.previousRightTab === 'stats' || state.previousRightTab === 'proof') ? state.previousRightTab : 'toc';
+  state.contextPanel = null;
+  setRightPanelTab(prev);
+}
+
+function openInsertPanel(kind) {
+  openContextPanel('insert');
+  const cards = { link: 'link-tool-card', table: 'table-tool-card', image: 'image-tool-card' };
+  Object.keys(cards).forEach(function (key) {
+    const card = $(cards[key]);
+    if (card) card.classList.toggle('hidden', key !== kind);
+  });
+  const title = $('insert-panel-title');
+  if (title) title.textContent = kind === 'link' ? 'Insérer un lien' : (kind === 'table' ? 'Insérer un tableau' : 'Insérer une image');
+  if (kind === 'link') {
     prepareInsertPanel();
-  } else if (active === 'help') {
-    renderHelpTool();
+    const input = $('link-text-input');
+    if (input) setTimeout(function () { input.focus(); }, 30);
+  } else if (kind === 'table') {
+    setTimeout(function () { const input = $('table-cols-input'); if (input) { input.focus(); input.select(); } }, 30);
+  } else {
+    setTimeout(function () { const el = $('image-insert-size'); if (el) el.focus(); }, 30);
   }
 }
 
@@ -1256,6 +1293,7 @@ async function addWordToDocumentDictionary(word) {
     state.docDictionary.push(clean);
     await persistDocDictionary();
   }
+  renderDocumentDictionaryTile();
   if (state.rightPanelTab === 'proof' && state.proofAnalyzed) runProofread();
   return true;
 }
@@ -1264,6 +1302,7 @@ async function removeWordFromDocumentDictionary(word) {
   const clean = normalizeDictWord(word);
   state.docDictionary = state.docDictionary.filter(function (w) { return w !== clean; });
   await persistDocDictionary();
+  renderDocumentDictionaryTile();
   if (state.rightPanelTab === 'proof' && state.proofAnalyzed) runProofread();
 }
 
@@ -1641,7 +1680,9 @@ function proofVisibleMatches() {
 }
 
 function proofDictButtonHtml() {
-  return '<div class="proof-dict-row"><button type="button" class="proof-btn" data-proof-action="open-dictionary">Dictionnaire du document (' + state.docDictionary.length + ')</button></div>';
+  const count = $('proof-doc-dict-count');
+  if (count) count.textContent = String(state.docDictionary.length);
+  return '';
 }
 
 function renderProofPanel() {
@@ -1803,49 +1844,74 @@ function invalidateProof() {
 }
 
 function openDocumentDictionary() {
-  const card = showModal(
-    '<h2>Dictionnaire du document</h2>' +
-    '<p>Mots acceptés pour ce document, en plus du dictionnaire français. Ils ne sont plus signalés par le relecteur et servent aussi à la prédiction.</p>' +
-    '<div class="doc-dict-list" id="doc-dict-list"></div>' +
-    '<div class="doc-dict-add">' +
-      '<input class="modal-input" id="doc-dict-input" type="text" placeholder="Ajouter un mot…" autocomplete="off" spellcheck="false">' +
-      '<button class="btn btn-accent" id="doc-dict-add-btn" type="button">Ajouter</button>' +
-    '</div>' +
-    '<div class="modal-actions"><button class="btn btn-primary" id="modal-ok-btn" type="button">Fermer</button></div>'
-  );
-  const list = card.querySelector('#doc-dict-list');
-  const input = card.querySelector('#doc-dict-input');
-  function refresh() {
-    if (!state.docDictionary.length) {
-      list.innerHTML = '<p class="stats-empty">Aucun mot personnalisé pour ce document.</p>';
-      return;
+  showRightPanel('proof');
+  const tile = $('proof-doc-dict-tile');
+  const dictTile = $('proof-dictionary-tile');
+  if (dictTile) dictTile.classList.add('hidden');
+  if (tile) tile.classList.remove('hidden');
+  renderDocumentDictionaryTile();
+  setTimeout(function () { const input = $('doc-dict-input'); if (input) input.focus(); }, 30);
+}
+
+function closeDocumentDictionaryTile() {
+  const tile = $('proof-doc-dict-tile');
+  if (tile) tile.classList.add('hidden');
+}
+
+function renderDocumentDictionaryTile() {
+  const count = $('proof-doc-dict-count');
+  if (count) count.textContent = String(state.docDictionary.length);
+  const list = $('doc-dict-list');
+  if (!list) return;
+  if (!state.docDictionary.length) {
+    list.innerHTML = '<p class="stats-empty">Aucun mot personnalisé pour ce document.</p>';
+    return;
+  }
+  list.innerHTML = state.docDictionary.map(function (word) {
+    return '<span class="doc-dict-chip" data-doc-dict-chip="' + escapeHtml(word) + '">' + escapeHtml(word) +
+      '<button type="button" data-doc-dict-action="edit" data-word="' + escapeHtml(word) + '" aria-label="Modifier ' + escapeHtml(word) + '">✎</button>' +
+      '<button type="button" data-doc-dict-action="delete" data-word="' + escapeHtml(word) + '" aria-label="Retirer ' + escapeHtml(word) + '">✕</button></span>';
+  }).join('');
+}
+
+function startDocumentDictionaryEdit(chip, word) {
+  if (!chip) return;
+  const input = document.createElement('input');
+  input.className = 'doc-dict-edit-input';
+  input.type = 'text';
+  input.value = word;
+  input.setAttribute('aria-label', 'Modifier le mot');
+  chip.textContent = '';
+  chip.appendChild(input);
+  input.focus();
+  input.select();
+  let done = false;
+  const finish = async function (save) {
+    if (done) return;
+    done = true;
+    const next = normalizeDictWord(input.value);
+    if (save && next && next !== word) {
+      await removeWordFromDocumentDictionary(word);
+      await addWordToDocumentDictionary(next);
     }
-    list.innerHTML = state.docDictionary.map(function (word) {
-      return '<span class="doc-dict-chip">' + escapeHtml(word) + '<button type="button" data-dict-remove="' + escapeHtml(word) + '" aria-label="Retirer ' + escapeHtml(word) + '">×</button></span>';
-    }).join('');
-  }
-  async function addFromInput() {
-    const value = input.value;
-    if (!normalizeDictWord(value)) return;
-    await addWordToDocumentDictionary(value);
-    input.value = '';
-    refresh();
-    input.focus();
-  }
-  card.querySelector('#doc-dict-add-btn').addEventListener('click', addFromInput);
+    renderDocumentDictionaryTile();
+  };
   input.addEventListener('keydown', function (event) {
-    if (event.key === 'Enter') { event.preventDefault(); addFromInput(); }
+    if (event.key === 'Enter') { event.preventDefault(); finish(true); }
+    else if (event.key === 'Escape') { event.preventDefault(); finish(false); }
   });
-  list.addEventListener('click', async function (event) {
-    const btn = event.target.closest('[data-dict-remove]');
-    if (!btn) return;
-    await removeWordFromDocumentDictionary(btn.getAttribute('data-dict-remove'));
-    refresh();
-  });
-  card.querySelector('#modal-ok-btn').addEventListener('click', hideModal);
-  $('modal-overlay').onclick = function (event) { if (event.target === $('modal-overlay')) hideModal(); };
-  refresh();
-  setTimeout(function () { input.focus(); }, 20);
+  input.addEventListener('blur', function () { finish(true); });
+}
+
+async function addDocumentDictionaryFromTile() {
+  const input = $('doc-dict-input');
+  if (!input) return;
+  const value = input.value;
+  if (!normalizeDictWord(value)) return;
+  await addWordToDocumentDictionary(value);
+  input.value = '';
+  renderDocumentDictionaryTile();
+  input.focus();
 }
 
 function openProofreadPanel(tab) {
@@ -2038,6 +2104,11 @@ function openGenericContextMenu(x, y, target) {
     (linkInfo ? '<div class="pcm-format-row">' +
       '<button type="button" data-pcm-action="open-link">Ouvrir le lien</button>' +
       '<button type="button" data-pcm-action="edit-link">Modifier le lien…</button>' +
+    '</div>' : '') +
+    (target && target.closest && target.closest('#editor-surface') ? '<div class="pcm-format-row">' +
+      '<button type="button" data-pcm-action="insert-link">Insérer lien</button>' +
+      '<button type="button" data-pcm-action="insert-image">Image</button>' +
+      '<button type="button" data-pcm-action="insert-table">Tableau</button>' +
     '</div>' : '') +
     (selectedText ? '<div class="pcm-comment-row"><button type="button" class="pcm-suggestion soft" data-pcm-action="add-comment">Commenter la sélection</button></div>' : '') +
     (wordInfo ? synonymsBlockFor(wordInfo.word) : '') +
@@ -2453,21 +2524,36 @@ function renderDictionaryEntry(word) {
 }
 
 function openDictionaryModal(initialWord) {
-  showRightPanel('dictionary');
+  openProofDictionaryTile(initialWord);
+}
+
+function openProofDictionaryTile(initialWord) {
+  showRightPanel('proof');
+  const tile = $('proof-dictionary-tile');
+  const docTile = $('proof-doc-dict-tile');
+  if (docTile) docTile.classList.add('hidden');
+  if (tile) tile.classList.remove('hidden');
+  ensureLexique();
+  ensureSynonyms();
   const input = $('dict-input');
-  if (!input) return;
-  if (initialWord != null && String(initialWord).trim()) {
-    input.value = initialWord;
-    renderDictionaryEntry(initialWord);
-  } else if (input.value.trim()) {
-    renderDictionaryEntry(input.value);
-  } else {
-    renderDictionaryEntry('');
+  if (input) {
+    if (initialWord != null && String(initialWord).trim()) {
+      input.value = initialWord;
+      renderDictionaryEntry(initialWord);
+    } else {
+      renderDictionaryEntry(input.value || '');
+    }
   }
   setTimeout(function () {
+    if (!input) return;
     input.focus();
     if (input.value) input.select();
   }, 30);
+}
+
+function closeProofDictionaryTile() {
+  const tile = $('proof-dictionary-tile');
+  if (tile) tile.classList.add('hidden');
 }
 
 function renderSynonymChips(key) {
@@ -3077,6 +3163,29 @@ function ensureSurfaceBlocks() {
   return p;
 }
 
+function centerCaretInEditor() {
+  if (!state.settings.recenterCursor || state.view !== 'editor' || state.sourceMode) return;
+  const scroller = $('editor-scroll');
+  const surface = $('editor-surface');
+  if (!scroller || !surface) return;
+  const sel = window.getSelection();
+  if (!sel || !sel.rangeCount || !sel.isCollapsed) return;
+  const node = sel.focusNode;
+  if (!node || !surface.contains(node)) return;
+  let rect = null;
+  try {
+    const range = document.createRange();
+    range.setStart(node, sel.focusOffset);
+    range.collapse(true);
+    rect = range.getBoundingClientRect();
+  } catch (e) { rect = null; }
+  if ((!rect || (rect.top === 0 && rect.bottom === 0)) && node.nodeType === 1) rect = node.getBoundingClientRect();
+  if (!rect || (rect.top === 0 && rect.bottom === 0)) return;
+  const sr = scroller.getBoundingClientRect();
+  const target = scroller.scrollTop + (rect.top - sr.top) - (scroller.clientHeight / 2);
+  if (Math.abs(target - scroller.scrollTop) > 6) scroller.scrollTop = target;
+}
+
 function handleSurfaceInput() {
   const created = ensureSurfaceBlocks();
   if (created) focusBlock(created, 'end');
@@ -3095,6 +3204,7 @@ function handleSurfaceInput() {
   }
   markDirty();
   updateSubline();
+  centerCaretInEditor();
 }
 
 function handleSurfaceClick(event) {
@@ -3156,7 +3266,7 @@ function selectImageFigure(figure) {
   if (figure) {
     figure.classList.add('is-selected');
     renderImagePanel();
-    if (state.rightPanelTab !== 'image' || !state.panelToc) showRightPanel('image');
+    openContextPanel('image');
   } else {
     renderImagePanel();
   }
@@ -3167,6 +3277,7 @@ function clearImageSelection() {
     item.classList.remove('is-selected');
   });
   state.selectedImageFigure = null;
+  if (state.contextPanel === 'image') closeContextPanel();
   renderImagePanel();
 }
 
@@ -3545,10 +3656,6 @@ function executeSlashItem(index) {
     markDirty();
     updateToc();
     updateSubline();
-  }
-  if (item.command === 'insert-image') {
-    openImagePicker('insert', { afterBlock: block });
-    return;
   }
   if (item.command) runCommand(item.command);
 }
@@ -3981,7 +4088,7 @@ async function renderImagesPanel() {
 }
 
 function openImageLibraryModal() {
-  openLeftTab('images');
+  openLeftTab('files');
   renderImagesPanel();
 }
 
@@ -4326,7 +4433,7 @@ function refreshLinkDocOptions(selectedId) {
       return '<option value="' + escapeHtml(doc.id) + '"' + (doc.id === selectedId ? ' selected' : '') + '>' + escapeHtml(doc.title || 'Sans titre') + '</option>';
     }).join('');
   }
-  const docKindBtn = document.querySelector('#tool-insert [data-link-kind="doc"]');
+  const docKindBtn = document.querySelector('#insert-panel [data-link-kind="doc"]');
   if (docKindBtn) docKindBtn.disabled = !docs.length;
 }
 
@@ -4355,7 +4462,7 @@ async function refreshLinkAnchorOptions(docId, selectedAnchor) {
 }
 
 function currentLinkPanelKind() {
-  const active = document.querySelector('#tool-insert [data-link-kind].is-active');
+  const active = document.querySelector('#insert-panel [data-link-kind].is-active');
   return active ? active.getAttribute('data-link-kind') : 'external';
 }
 
@@ -4364,7 +4471,7 @@ function setLinkPanelKind(kind) {
     const select = $('link-doc-select');
     if (!select || select.disabled) return;
   }
-  document.querySelectorAll('#tool-insert [data-link-kind]').forEach(function (btn) {
+  document.querySelectorAll('#insert-panel [data-link-kind]').forEach(function (btn) {
     btn.classList.toggle('is-active', btn.getAttribute('data-link-kind') === kind);
   });
   const ext = $('link-external-fields');
@@ -4443,7 +4550,7 @@ function openLinkDialog(options) {
   const initialAnchor = initialHash >= 0 ? initialRest.slice(initialHash + 1) : (anchor ? (anchor.getAttribute('data-doc-anchor') || '') : '');
   state.panelLinkAnchor = anchor;
   state.panelLinkRange = range ? range.cloneRange() : null;
-  openToolView('insert');
+  openInsertPanel('link');
   refreshLinkDocOptions(initialDocId);
   refreshLinkAnchorOptions(initialDocId, initialAnchor);
   if (kind === 'doc') {
@@ -4578,7 +4685,7 @@ function submitLinkPanel() {
 }
 
 function openTableDialog() {
-  openToolView('insert');
+  openInsertPanel('table');
   const card = $('table-tool-card');
   if (card && card.scrollIntoView) card.scrollIntoView({ block: 'nearest' });
   setTimeout(function () {
@@ -4815,11 +4922,11 @@ function openSettingsDrawer() {
   closeMenu();
   closeSlashMenu();
   if (state.view !== 'editor') showView('editor');
-  showRightPanel('menu');
+  openLeftTab('params');
   const btn = $('settings-open-btn');
   if (btn) btn.classList.add('is-active');
   applySettings();
-  const panel = $('menu-panel');
+  const panel = $('left-params-panel');
   if (panel) panel.scrollTop = 0;
 }
 
@@ -4829,9 +4936,8 @@ function closeSettingsDrawer() {
 }
 
 function toggleSettingsDrawer() {
-  if (state.rightPanelTab === 'menu' && state.panelToc) {
-    closeSettingsDrawer();
-    setRightPanelTab('toc');
+  if (state.leftTab === 'params' && state.panelSide) {
+    openLeftTab('documents');
   } else {
     openSettingsDrawer();
   }
@@ -5303,13 +5409,9 @@ function closeMenu() {
 function toggleMenu() {
   closeSlashMenu();
   hidePredictionBar();
-  // Le menu vertical est intégré dans la colonne de droite (onglet Menu).
   closeMenu();
-  if (state.rightPanelTab === 'menu' && state.panelToc) {
-    setRightPanelTab('toc');
-  } else {
-    openSettingsDrawer();
-  }
+  if (state.leftTab === 'params' && state.panelSide) openLeftTab('documents');
+  else openSettingsDrawer();
 }
 
 function bindMenuAccordions() {
@@ -5470,7 +5572,7 @@ function runCommand(id) {
     case 'relecteur': openProofreadPanel('corrections'); break;
     case 'dictionary': openDictionaryModal(); break;
     case 'insert-link': openLinkDialog(); break;
-    case 'insert-image': openImagePicker('insert', { afterBlock: currentBlock() }); break;
+    case 'insert-image': openInsertPanel('image'); break;
     case 'insert-table': openTableDialog(); break;
     case 'image-library': openImageLibraryModal(); break;
     case 'citations': notYet('Les citations et sources'); break;
@@ -5589,12 +5691,7 @@ function findReplaceAllInDocument(needle, replacement) {
 
 function openFindReplace() {
   if (state.view !== 'editor') showView('editor');
-  if (!state.panelToc) {
-    state.panelToc = true;
-    persistPanelVisibility();
-    applyPanels();
-  }
-  setRightPanelTab('toc');
+  showRightPanel('stats');
   const input = $('fr-find');
   if (input) setTimeout(function () { input.focus(); input.select(); }, 40);
 }
@@ -5810,9 +5907,6 @@ function renderHistoryPanel() {
     '<p class="history-side-head">« ' + escapeHtml(title) + ' » — ' + history.length + ' version' + (history.length > 1 ? 's' : '') + ' locale' + (history.length > 1 ? 's' : '') + ' (30 max).</p>' +
     '<div class="history-side-wrap">' +
       '<div class="history-side-list history-list" id="history-list">' + listHtml + '</div>' +
-      '<div class="history-side-preview history-preview" id="history-preview">' +
-        (selected ? '<pre class="history-preview-text">' + escapeHtml(selected.markdown) + '</pre>' : '<p class="stats-empty">Créez une version pour la retrouver ici.</p>') +
-      '</div>' +
       '<div class="history-side-create">' +
         '<input class="modal-input" id="history-label-input" type="text" placeholder="Nom de la version (facultatif)" autocomplete="off">' +
         '<button class="btn btn-ghost" id="history-create-btn" type="button">Créer une version</button>' +
@@ -5894,26 +5988,29 @@ function renderHelpTool() {
   if (!host) return;
   host.innerHTML =
     '<p><strong>Markdown vivant :</strong> tapez <code># </code>, <code>## </code>, <code>&gt; </code>, <code>- </code> puis espace pour transformer le bloc ; <code>---</code> puis Entrée pour un séparateur ; <code>**gras**</code>, <code>*italique*</code>, <code>`code`</code> se forment pendant la frappe.</p>' +
-    '<p><strong>Menu slash :</strong> tapez <code>/</code> dans le texte pour ouvrir la liste des commandes au niveau du curseur (Titre 1/2/3/4, Citation, Liste à puces, Liste numérotée, Séparateur, Gras, Italique, Lien, Image, Tableau, actions). Continuez à taper pour filtrer, <kbd>↑</kbd><kbd>↓</kbd> pour choisir, <kbd>Entrée</kbd> pour valider, <kbd>Échap</kbd> pour fermer.</p>' +
-    '<p><strong>Clic droit sur une sélection :</strong> Gras, Italique, Lien, Commenter la sélection, Couper / Copier / Coller / Tout sélectionner. Sur un lien : Ouvrir le lien, Modifier le lien.</p>' +
-    '<p><strong>Prédiction de mots :</strong> <kbd>Espace</kbd> valide la proposition sélectionnée, <kbd>↑</kbd>/<kbd>↓</kbd> change de proposition, <kbd>Tab</kbd> ignore la proposition sans modifier le texte, <kbd>Échap</kbd> masque la barre.</p>' +
-    '<p><strong>Code Markdown brut :</strong> bouton <code>MD</code> en haut à droite ou <kbd>Ctrl</kbd>+<kbd>Maj</kbd>+<kbd>M</kbd> pour afficher/éditer le Markdown source, puis revenir à l’aperçu.</p>' +
-    '<p><strong>Relecteur :</strong> bouton ✓ en haut à droite, <kbd>Ctrl</kbd>+<kbd>R</kbd> ou onglet « Relecteur » du panneau de droite. Correcteur local Grammalecte hors ligne : fautes surlignées par couleur, suggestions cliquables, remplacer / ignorer / tout corriger. <strong>Clic droit sur un mot surligné</strong> : propositions à valider directement.</p>' +
-    '<p><strong>Bibliothèque (colonne de gauche) :</strong> onglets <strong>Docs</strong> (recherche, nouveau, importer, ouvrir un .md lié ; épingler, dupliquer, renommer en ligne, exporter, corbeille), <strong>Images</strong> (importer, insérer, renommer en ligne, supprimer en deux clics ; <code>/image</code>, glisser-déposer ou collage), <strong>Corbeille</strong> (restaurer, supprimer définitivement) et <strong>Histo</strong> (versions du document courant : créer, restaurer et comparer dans le cadre central — ajouts en vert, suppressions barrées en rouge).</p>' +
-    '<p><strong>Panneau de droite :</strong> onglets <strong>Sommaire</strong> (avec <strong>Rechercher et remplacer</strong> intégré, <kbd>Ctrl</kbd>+<kbd>H</kbd>), <strong>Stats</strong>, <strong>Relecteur</strong>, <strong>Dictionnaire</strong> (définitions et étymologies Littré, synonymes, famille, mots proches — aussi <code>/dictionnaire</code> ou clic droit sur un mot), <strong>Outils</strong> (<strong>Insérer</strong> : lien externe ou vers un document avec ancre vers un titre, tableau éditable, image avec taille S/M/L, alignement et couleur couleur/noir et blanc/sépia — aussi <code>/lien</code>, <code>/tableau</code>, <code>/image</code> ; <strong>Aide</strong> <kbd>F1</kbd> et <strong>À propos</strong>) et <strong>Menu</strong> (réglages en direct avec curseurs, cases à cocher, sélecteurs et boutons de commandes — remplace le menu flottant et le tiroir de réglages).</p>' +
-    '<p><strong>Image :</strong> cliquez sur une image pour ouvrir ses réglages dans l’onglet <strong>Image</strong> de la colonne de droite (taille, alignement, couleur, case <strong>Légende</strong> et champ de saisie, remplacer, supprimer, bibliothèque) ; cliquer ailleurs désélectionne l’image.</p>' +
-    '<p><strong>Panneaux :</strong> glissez la bordure verticale entre le document et un panneau pour modifier sa largeur (double-clic ou <kbd>Origine</kbd> pour la largeur par défaut, flèches au clavier). Les boutons de repli dans l’en-tête de chaque panneau, ou le menu Affichage, masquent un panneau ; un onglet sur le bord permet de le réafficher.</p>' +
-    '<p><strong>Raccourcis :</strong><br>' +
-    '<kbd>Ctrl</kbd>+<kbd>K</kbd> palette de commandes · <kbd>Ctrl</kbd>+<kbd>P</kbd> basculer de document · <kbd>Ctrl</kbd>+<kbd>S</kbd> enregistrer · <kbd>Ctrl</kbd>+<kbd>E</kbd> exporter en .md · <kbd>Ctrl</kbd>+<kbd>L</kbd> mode lecture · <kbd>Ctrl</kbd>+<kbd>N</kbd> nouveau document · <kbd>Ctrl</kbd>+<kbd>,</kbd> réglages · <kbd>Ctrl</kbd>+<kbd>Maj</kbd>+<kbd>M</kbd> code Markdown brut · <kbd>F1</kbd> aide · <kbd>Échap</kbd> fermer.</p>' +
+    '<p><strong>Menu slash :</strong> tapez <code>/</code> dans le texte pour ouvrir la liste des commandes au niveau du curseur (Titres, Citation, Listes, Séparateur, Gras, Italique, Lien, Image, Tableau, actions). Continuez à taper pour filtrer, <kbd>↑</kbd><kbd>↓</kbd> pour choisir, <kbd>Entrée</kbd> pour valider, <kbd>Échap</kbd> pour fermer.</p>' +
+    '<p><strong>Clic droit :</strong> sur une sélection : Gras, Italique, Lien, Commenter, Insérer lien/image/tableau, Couper / Copier / Coller / Tout sélectionner. Sur un lien : Ouvrir le lien, Modifier le lien.</p>' +
+    '<p><strong>Colonne de gauche :</strong> onglets Docs (bibliothèque, import, dossiers à venir), Fichiers (images et documents), Corbeille, Histo (versions et comparaison dans le cadre central) et Paramètres (réglages généraux pour tous les documents : écriture, apparence, stockage local, raccourcis, serveur, mise à jour).</p>' +
+    '<p><strong>Colonne de droite :</strong> outils du document affiché : Sommaire, Stats (avec Rechercher/Remplacer) et Relecteur. Dans Relecteur, les boutons Dictionnaire et Dictionnaire du document ouvrent leurs tuiles dans la colonne, avec un bouton Sortir. Le dictionnaire est aussi accessible par <kbd>Ctrl</kbd>+<kbd>Maj</kbd>+<kbd>D</kbd> ou la palette. Au clic sur une image, ses réglages (taille, alignement, couleur, légende, remplacer, supprimer) s’affichent dans la colonne de droite.</p>' +
+    '<p><strong>Insertion :</strong> accessible par <code>/</code>, clic droit ou <kbd>Ctrl</kbd>+<kbd>K</kbd> : seule la tuile correspondante (lien, tableau ou image) s’affiche dans la colonne de droite.</p>' +
+    '<p><strong>Aide et À propos :</strong> bouton <kbd>?</kbd> en haut à droite.</p>' +
+    '<p><strong>Raccourcis :</strong> <kbd>Ctrl</kbd>+<kbd>Z</kbd> annuler · <kbd>Ctrl</kbd>+<kbd>F</kbd> rechercher (Stats) · <kbd>Ctrl</kbd>+<kbd>H</kbd> historique · <kbd>Ctrl</kbd>+<kbd>K</kbd> palette · <kbd>Ctrl</kbd>+<kbd>P</kbd> documents · <kbd>Ctrl</kbd>+<kbd>S</kbd> enregistrer · <kbd>Ctrl</kbd>+<kbd>E</kbd> exporter · <kbd>Ctrl</kbd>+<kbd>L</kbd> lecture · <kbd>Ctrl</kbd>+<kbd>R</kbd> relecteur · <kbd>Ctrl</kbd>+<kbd>Maj</kbd>+<kbd>M</kbd> code brut · <kbd>Ctrl</kbd>+<kbd>Maj</kbd>+<kbd>D</kbd> dictionnaire · <kbd>Ctrl</kbd>+<kbd>,</kbd> paramètres · <kbd>F1</kbd> aide · <kbd>F11</kbd> plein écran · <kbd>Échap</kbd> fermer.</p>' +
     '<p><strong>Stockage :</strong> vos documents et images restent sur cet appareil (SQLite dans l’application, repli localStorage dans le navigateur).</p>';
 }
 
+function openHelpPanel(focusAbout) {
+  openContextPanel('help');
+  renderHelpTool();
+  const about = $('about-tool-content');
+  if (about && focusAbout && about.scrollIntoView) setTimeout(function () { about.scrollIntoView({ block: 'start' }); }, 40);
+}
+
 function showHelp() {
-  openToolView('help');
+  openHelpPanel(false);
 }
 
 function showAbout() {
-  openToolView('about');
+  openHelpPanel(true);
 }
 
 // ------------------------------------------------------------
@@ -5942,6 +6039,7 @@ function bindEvents() {
   const surface = $('editor-surface');
   surface.addEventListener('keydown', handleEditorKeydown);
   surface.addEventListener('input', handleSurfaceInput);
+  surface.addEventListener('keyup', centerCaretInEditor);
   surface.addEventListener('input', function (event) {
     const cap = event.target && event.target.closest ? event.target.closest('figcaption[data-img-caption]') : null;
     if (!cap) return;
@@ -6265,6 +6363,12 @@ function bindEvents() {
         openLinkFromElement(state.contextLink);
       } else if (action === 'edit-link') {
         openLinkDialog({ anchor: state.contextLink });
+      } else if (action === 'insert-link') {
+        openLinkDialog();
+      } else if (action === 'insert-image') {
+        openInsertPanel('image');
+      } else if (action === 'insert-table') {
+        openTableDialog();
       }
     });
   }
@@ -6406,11 +6510,13 @@ function bindEvents() {
       }
     });
   }
-  $('export-md-settings-btn').addEventListener('click', exportMarkdown);
-  $('open-reading-btn').addEventListener('click', function () { showView('editor'); openReading(); });
-  const menuPanel = $('menu-panel');
-  if (menuPanel) {
-    menuPanel.addEventListener('click', function (event) {
+  const exportMdSettingsBtn = $('export-md-settings-btn');
+  if (exportMdSettingsBtn) exportMdSettingsBtn.addEventListener('click', exportMarkdown);
+  const openReadingBtn = $('open-reading-btn');
+  if (openReadingBtn) openReadingBtn.addEventListener('click', function () { showView('editor'); openReading(); });
+  const leftParamsPanel = $('left-params-panel');
+  if (leftParamsPanel) {
+    leftParamsPanel.addEventListener('click', function (event) {
       const btn = event.target.closest('[data-menu-cmd]');
       if (!btn) return;
       event.preventDefault();
@@ -6428,7 +6534,7 @@ function bindEvents() {
       if (alignBtn) { setImageAlign(figure, alignBtn.getAttribute('data-img-panel-align')); return; }
       if (event.target.closest('#image-panel-replace-btn')) { openImagePicker('replace', { replaceFigure: figure }); return; }
       if (event.target.closest('#image-panel-delete-btn')) { deleteImageFigure(figure); return; }
-      if (event.target.closest('#image-panel-library-btn')) { openLeftTab('images'); }
+      if (event.target.closest('#image-panel-library-btn')) { openLeftTab('files'); }
     });
   }
   const imagePanelColor = $('image-panel-color');
@@ -6469,6 +6575,14 @@ function bindEvents() {
 
   // Reglages
   $('set-autosave').addEventListener('change', function (event) { saveSetting('autosave', event.target.checked); });
+  const recenterToggle = $('set-recenter');
+  if (recenterToggle) {
+    recenterToggle.addEventListener('change', function (event) {
+      saveSetting('recenterCursor', event.target.checked).then(function () {
+        if (event.target.checked) centerCaretInEditor();
+      });
+    });
+  }
   $('set-prediction').addEventListener('change', function (event) {
     saveSetting('prediction', event.target.checked).then(function () {
       if (!state.settings.prediction) hidePredictionBar();
@@ -6530,24 +6644,44 @@ function bindEvents() {
     if (state.view === 'reading') scheduleReadingPagesRebuild();
   });
 
-  // Panneau Outils : lanceur, retour, dictionnaire, images, insertion, recherche, historique
-  const toolsLauncher = $('tools-launcher');
-  if (toolsLauncher) {
-    toolsLauncher.addEventListener('click', function (event) {
-      const btn = event.target.closest('[data-tool-view]');
+  // Relecteur : tuiles Dictionnaire et Dictionnaire du document
+  const openProofDictBtn = $('open-proof-dictionary-btn');
+  if (openProofDictBtn) openProofDictBtn.addEventListener('click', function () { openProofDictionaryTile(); });
+  const closeProofDictBtn = $('dict-tile-close-btn');
+  if (closeProofDictBtn) closeProofDictBtn.addEventListener('click', closeProofDictionaryTile);
+  const openProofDocDictBtn = $('open-proof-doc-dict-btn');
+  if (openProofDocDictBtn) openProofDocDictBtn.addEventListener('click', openDocumentDictionary);
+  const closeDocDictBtn = $('doc-dict-close-btn');
+  if (closeDocDictBtn) closeDocDictBtn.addEventListener('click', closeDocumentDictionaryTile);
+  const docDictAddBtn = $('doc-dict-add-btn');
+  if (docDictAddBtn) docDictAddBtn.addEventListener('click', addDocumentDictionaryFromTile);
+  const docDictInput = $('doc-dict-input');
+  if (docDictInput) {
+    docDictInput.addEventListener('keydown', function (event) {
+      if (event.key === 'Enter') { event.preventDefault(); addDocumentDictionaryFromTile(); }
+    });
+  }
+  const docDictList = $('doc-dict-list');
+  if (docDictList) {
+    docDictList.addEventListener('click', async function (event) {
+      const btn = event.target.closest('[data-doc-dict-action]');
       if (!btn) return;
-      openToolView(btn.getAttribute('data-tool-view'));
+      const word = btn.getAttribute('data-word');
+      const action = btn.getAttribute('data-doc-dict-action');
+      if (action === 'edit') {
+        startDocumentDictionaryEdit(btn.closest('.doc-dict-chip'), word);
+      } else if (action === 'delete') {
+        await removeWordFromDocumentDictionary(word);
+        renderDocumentDictionaryTile();
+      }
     });
   }
-  const toolsBackBtn = $('tools-back-btn');
-  if (toolsBackBtn) {
-    toolsBackBtn.addEventListener('click', function () {
-      state.toolView = '';
-      applyToolView();
-      const panel = $('tools-panel');
-      if (panel) panel.scrollTop = 0;
-    });
-  }
+  const insertCloseBtn = $('insert-panel-close-btn');
+  if (insertCloseBtn) insertCloseBtn.addEventListener('click', closeContextPanel);
+  const helpPanelCloseBtn = $('help-panel-close-btn');
+  if (helpPanelCloseBtn) helpPanelCloseBtn.addEventListener('click', closeContextPanel);
+  const helpOpenBtn = $('help-open-btn');
+  if (helpOpenBtn) helpOpenBtn.addEventListener('click', function () { openHelpPanel(false); });
   const dictInput = $('dict-input');
   if (dictInput) {
     let dictTimer = null;
@@ -6594,7 +6728,7 @@ function bindEvents() {
   const imgLibGrid = $('img-lib-grid');
   if (imgLibGrid) imgLibGrid.addEventListener('click', handleImageLibraryClick);
 
-  document.querySelectorAll('#tool-insert [data-link-kind]').forEach(function (btn) {
+  document.querySelectorAll('#insert-panel [data-link-kind]').forEach(function (btn) {
     btn.addEventListener('click', function () { setLinkPanelKind(btn.getAttribute('data-link-kind')); });
   });
   const linkDocSelect = $('link-doc-select');
@@ -6643,7 +6777,7 @@ function bindEvents() {
     });
   }
   const imageOpenLibraryBtn = $('image-open-library-btn');
-  if (imageOpenLibraryBtn) imageOpenLibraryBtn.addEventListener('click', function () { openLeftTab('images'); });
+  if (imageOpenLibraryBtn) imageOpenLibraryBtn.addEventListener('click', function () { openLeftTab('files'); });
 
   const frCountBtn = $('fr-count-btn');
   if (frCountBtn) {
@@ -6692,7 +6826,9 @@ function bindEvents() {
     if (mod && key === 'e') { event.preventDefault(); exportMarkdown(); return; }
     if (mod && key === 'n') { event.preventDefault(); newDocument(); return; }
     if (mod && key === 'l') { event.preventDefault(); if (state.view === 'reading') exitReading(); else openReading(); return; }
-    if (mod && key === 'h') { event.preventDefault(); if (state.view !== 'editor') showView('editor'); openFindReplace(); return; }
+    if (mod && event.shiftKey && key === 'd') { event.preventDefault(); openDictionaryModal(); return; }
+    if (mod && key === 'f') { event.preventDefault(); if (state.view !== 'editor') showView('editor'); openFindReplace(); return; }
+    if (mod && key === 'h') { event.preventDefault(); openHistoryModal(); return; }
     if (mod && key === 'r') { event.preventDefault(); openProofreadPanel('corrections'); return; }
     if (mod && key === 'z') { return; /* laisse le navigateur annuler dans le texte */
     }
@@ -6702,6 +6838,11 @@ function bindEvents() {
       const readingOptions = $('reading-options');
       if (readingOptions && !readingOptions.classList.contains('hidden')) { readingOptions.classList.add('hidden'); $('reading-aa-btn').setAttribute('aria-expanded', 'false'); return; }
       if (document.querySelector('#editor-surface .md-image-block.is-selected')) { clearImageSelection(); return; }
+      const dictTile = $('proof-dictionary-tile');
+      if (dictTile && !dictTile.classList.contains('hidden')) { closeProofDictionaryTile(); return; }
+      const docDictTile = $('proof-doc-dict-tile');
+      if (docDictTile && !docDictTile.classList.contains('hidden')) { closeDocumentDictionaryTile(); return; }
+      if (state.contextPanel) { closeContextPanel(); return; }
       const proofMenu = $('proof-context-menu');
       if (proofMenu && !proofMenu.classList.contains('hidden')) { closeProofContextMenu(); return; }
       if (state.slashOpen) { closeSlashMenu(); return; }
@@ -6740,6 +6881,7 @@ async function init() {
   bindEvents();
   if (state.settings.prediction) ensureDictionary();
   setTimeout(function () { ensureSynonyms(); }, 600);
+  setTimeout(function () { ensureLexique(); }, 900);
   const chipTitle = $('storage-chip-title');
   const chipText = $('storage-chip-text');
   const hint = $('storage-mode-hint');
