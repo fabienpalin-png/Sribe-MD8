@@ -17,9 +17,8 @@
          ============================================================ -->
     <div class="editor-shell" id="editor-shell">
       <header class="editor-top">
-        <button class="editor-back" id="open-library-btn" type="button" title="Bibliothèque (Ctrl+P)">
+        <button class="editor-back" id="open-library-btn" type="button" aria-label="Documents" title="Documents (Ctrl+P)">
           <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11.5 4.5 6 10l5.5 5.5"/></svg>
-          Bibliothèque
         </button>
         <div class="editor-head-center">
           <div class="editor-top-title editable-title" id="doc-title" contenteditable="true" spellcheck="true" role="textbox" aria-label="Titre du document">Sans titre</div>
@@ -46,12 +45,13 @@
         <!-- Gauche : bibliothèque complète (documents, images, corbeille, historique) -->
         <aside class="editor-side" id="doc-side" aria-label="Bibliothèque et paramètres">
           <div class="panel-head">
-            <h2 id="left-panel-title">Bibliothèque</h2>
+            <h2 id="left-panel-title"></h2>
             <button class="panel-fold" id="fold-side-btn" type="button" aria-label="Masquer le panneau gauche" title="Masquer le panneau (bordure à droite pour le rouvrir)">
               <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4.5 7 10l5 5.5"/></svg>
             </button>
           </div>
           <div class="side-tabs left-tabs" id="left-panel-tabs" role="tablist" aria-label="Bibliothèque et paramètres">
+            <button type="button" class="side-tab is-active" data-left-tab="documents" role="tab" aria-selected="true" title="Documents">Docs <span class="left-tab-count" id="side-doc-count">0</span></button>
             <button type="button" class="side-tab" data-left-tab="files" role="tab" aria-selected="false" title="Images et fichiers">Fichiers <span class="left-tab-count" id="side-image-count">0</span></button>
             <button type="button" class="side-tab" data-left-tab="trash" role="tab" aria-selected="false" title="Corbeille">Corbeille <span class="left-tab-count" id="side-trash-count">0</span></button>
             <button type="button" class="side-tab" data-left-tab="history" role="tab" aria-selected="false" title="Historique des versions">Histo</button>
@@ -75,6 +75,27 @@
               <input class="lib-side-rename-input" id="folder-create-input" type="text" placeholder="Nom du dossier…" autocomplete="off">
               <button class="lib-icon-btn" id="folder-create-ok" type="button" title="Créer">OK</button>
               <button class="lib-icon-btn" id="folder-create-cancel" type="button" title="Annuler">✕</button>
+            </div>
+            <div class="folder-export-panel hidden" id="folder-export-panel">
+              <div class="folder-export-title">Exporter le dossier</div>
+              <label class="cloud-check"><input type="checkbox" id="folder-export-merge" checked> Fusionner les fichiers</label>
+              <label class="folder-export-field"><span>Format</span>
+                <select class="app-select" id="folder-export-format">
+                  <option value="md">Markdown (.md)</option>
+                  <option value="html">HTML (.html)</option>
+                  <option value="docx">Word (.docx)</option>
+                  <option value="odt">OpenDocument (.odt)</option>
+                  <option value="rtf">RTF (.rtf)</option>
+                  <option value="pdf">PDF (.pdf)</option>
+                  <option value="tex">LaTeX (.tex)</option>
+                  <option value="epub">EPUB (.epub)</option>
+                </select>
+              </label>
+              <label class="cloud-check"><input type="checkbox" id="folder-export-images" checked> Associer les images</label>
+              <div class="doc-tile-actions">
+                <button class="btn btn-accent" id="folder-export-run" type="button">Exporter</button>
+                <button class="btn btn-ghost" id="folder-export-cancel" type="button">Annuler</button>
+              </div>
             </div>
             <div class="switch-list side-doc-list" id="doc-switch-list"></div>
           </div>
@@ -123,7 +144,7 @@
               </div>
               <div class="setting-row">
                 <div class="label"><strong>Markdown vivant</strong><span>Reconnaît la syntaxe pendant la frappe.</span></div>
-                <input type="checkbox" id="set-live-md" class="app-switch" checked disabled>
+                <input type="checkbox" id="set-live-md" class="app-switch" checked>
               </div>
               <div class="setting-row">
                 <div class="label"><strong>Recentrer le curseur</strong><span>Mode machine à écrire : le curseur reste au milieu de l’écran.</span></div>
@@ -229,6 +250,7 @@
 
         <!-- Centre : la page -->
         <div class="editor-center">
+          <div class="readonly-banner hidden" id="readonly-banner">Document dans la corbeille — lecture seule, les modifications ne sont pas prises en compte.</div>
           <div class="editor-scroll" id="editor-scroll">
             <article class="page" id="editor-page">
               <div class="prose" id="editor-surface" contenteditable="true" spellcheck="true" lang="fr" role="textbox" aria-multiline="true" aria-label="Texte du document"></div>
@@ -238,8 +260,8 @@
           <div class="history-diff-view hidden" id="history-diff-view" aria-live="polite"></div>
           <div class="help-view hidden" id="help-view">
             <div class="help-view-inner">
-              <aside class="help-view-toc" id="help-view-toc" aria-label="Sommaire de l'aide"></aside>
               <main class="help-view-content" id="help-view-content"></main>
+              <aside class="help-view-toc" id="help-view-toc" aria-label="Sommaire de l'aide"></aside>
             </div>
           </div>
           <footer class="editor-foot">
@@ -262,11 +284,6 @@
           </div>
 
           <div class="right-panel-body" id="toc-panel">
-            <nav class="toc-list" id="toc-list" aria-label="Titres du document"></nav>
-            <div class="toc-progress">
-              <div class="bar"><i id="toc-progress-bar"></i></div>
-              <span id="toc-progress-text">0 mot</span>
-            </div>
             <div class="stats-search-card toc-search-card">
               <div class="toc-find-title">Rechercher</div>
               <input class="modal-input" id="toc-find" type="search" placeholder="Rechercher dans le document." autocomplete="off" aria-label="Rechercher dans le document">
@@ -275,6 +292,11 @@
                 <button class="btn btn-ghost" id="toc-find-clear-btn" type="button">Effacer</button>
               </div>
               <p id="toc-find-result" class="tool-status"></p>
+            </div>
+            <nav class="toc-list" id="toc-list" aria-label="Titres du document"></nav>
+            <div class="toc-progress">
+              <div class="bar"><i id="toc-progress-bar"></i></div>
+              <span id="toc-progress-text">0 mot</span>
             </div>
           </div>
 

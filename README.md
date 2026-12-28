@@ -58,6 +58,16 @@ La version 7 reste intacte dans `MD7/` (sauvegarde) ; la maquette validée est d
   droite en mode code ; raccourcis affichés dynamiquement partout ; panneaux en bas sur écran
   étroit ou vertical avec dock Bibliothèque / Outils ; icône menu ouvrant la palette avec
   ascenseur.
+- **Ajustements bibliothèque et exports (suite)** : onglet Docs remis, mot Bibliothèque retiré de
+  l’en-tête et de la colonne ; clic sur un document = ouverture immédiate, bouton dédié pour
+  déplier la tuile ; options d’export par document (8 formats + case « Associer les images »,
+  ZIP avec `liens-images.txt` si des images sont inaccessibles) et par dossier (fusion ou non,
+  format, images) ; arborescence des dossiers et sous-dossiers avec icônes de dépliage ; corbeille
+  en lecture seule avec contenu visible et modifications ignorées ; Paramètres repliés par défaut
+  en accordéon (une seule tuile ouverte) ; option « Markdown vivant » activable/désactivable ;
+  recherche du Sommaire en haut ; lien de relecture demandant le nom du commentateur, affichant
+  tout le contenu en lecture seule avec commentaires actifs ; sommaire de l’aide à droite ;
+  panneaux du mode vertical deux fois moins hauts.
 - En attente (étapes suivantes du plan validé) : serveur MD8 Cloud (backend PHP/MySQL),
   console d’administration OVH/Pi, mises à jour Pi et mini-site OVH.
 

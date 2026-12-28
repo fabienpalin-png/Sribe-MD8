@@ -113,6 +113,11 @@ const state = {
   statsSearchOnly: false,
   helpOpen: false,
   mobilePanel: '',
+  expandedFolders: {},
+  expandedMediaFolders: {},
+  docExportOptionsId: '',
+  folderExportOpen: false,
+  readOnlyDoc: false,
   mediaFolders: [],
   mediaFolderPath: '',
   pendingAttachmentDeleteId: '',
@@ -565,6 +570,7 @@ function bindCloudEvents() {
 async function loadSettings() {
   const s = state.settings;
   s.autosave = (await storage.getSetting('ui_autosave', 'true')) !== 'false';
+  s.liveMd = (await storage.getSetting('ui_liveMd', 'true')) !== 'false';
   s.font = await storage.getSetting('ui_font', 'serif');
   s.size = parseInt(await storage.getSetting('ui_size', '18'), 10) || 18;
   s.lh = parseInt(await storage.getSetting('ui_lh', '182'), 10) || 182;
@@ -905,7 +911,7 @@ function refreshShortcutLabels() {
   const footKbd = document.querySelector('.editor-foot .kbd');
   if (footKbd) footKbd.innerHTML = shortcutKbdHtml('palette') + ' Commandes · ' + shortcutKbdHtml('save') + ' Enregistrer';
   const libBtn = $('open-library-btn');
-  if (libBtn) libBtn.title = 'Bibliothèque (' + shortcutComboForAction('docs') + ')';
+  if (libBtn) libBtn.title = 'Documents (' + shortcutComboForAction('docs') + ')';
   const palBtn = $('palette-open-btn');
   if (palBtn) palBtn.title = 'Menu et commandes (' + shortcutComboForAction('palette') + ')';
   const helpBtn = $('help-open-btn');
@@ -939,6 +945,7 @@ function applySettings() {
   set('set-width', s.width);
   set('set-theme', s.theme);
   const autosave = $('set-autosave'); if (autosave) autosave.checked = s.autosave;
+  const liveMdToggle = $('set-live-md'); if (liveMdToggle) liveMdToggle.checked = s.liveMd !== false;
   const predictionToggle = $('set-prediction'); if (predictionToggle) predictionToggle.checked = s.prediction;
   if (!s.prediction) hidePredictionBar();
   const panels = $('set-panels'); if (panels) panels.checked = state.panelSide || state.panelToc;
@@ -1223,7 +1230,7 @@ function applyLeftTab() {
     if (el) el.classList.toggle('hidden', name !== state.leftTab);
   });
   const title = $('left-panel-title');
-  if (title) title.textContent = state.leftTab === 'params' ? 'Paramètres' : 'Bibliothèque';
+  if (title) title.textContent = state.leftTab === 'params' ? 'Paramètres' : '';
 }
 
 function normalizeFolderPath(value) {
@@ -1403,6 +1410,39 @@ async function openShareLinkDialog(docId) {
   setTimeout(function () { input.focus(); input.select(); }, 30);
 }
 
+function exportFormatOptionsHtml(selected) {
+  return EXPORT_FORMATS.map(function (item) {
+    return '<option value="' + item.id + '"' + (item.id === (selected || 'md') ? ' selected' : '') + '>' + escapeHtml(item.label) + ' ' + item.ext + '</option>';
+  }).join('');
+}
+
+function renderDocFolderRows(parentPath, depth) {
+  const folders = childFolders(parentPath);
+  let html = '';
+  folders.forEach(function (folder) {
+    const name = folderDisplayName(folder);
+    const count = folderDocs(folder, true).length;
+    const children = childFolders(folder);
+    const hasChildren = children.length > 0;
+    const expanded = Boolean(state.expandedFolders[folder]);
+    const armed = state.pendingDocAction && state.pendingDocAction.type === 'folder-delete' && state.pendingDocAction.id === folder;
+    const toggle = '<button type="button" class="folder-toggle" data-folder-toggle="' + escapeHtml(folder) + '" title="Développer ou réduire le dossier" aria-label="Développer ou réduire le dossier"' + (hasChildren ? '' : ' disabled') + '>' + (hasChildren ? (expanded ? '▾' : '▸') : '▸') + '</button>';
+    html += '<div class="folder-row lib-side-item' + (expanded ? ' is-expanded' : '') + '" data-folder="' + escapeHtml(folder) + '" draggable="true" style="margin-left:' + (depth * 10) + 'px">' +
+      toggle +
+      '<button type="button" class="folder-open-btn" data-folder-open-btn="' + escapeHtml(folder) + '">' +
+        '<span class="folder-name">' + escapeHtml(name) + '</span>' +
+        '<span class="folder-count">' + count + '</span>' +
+      '</button>' +
+      '<div class="lib-side-actions">' +
+        '<button type="button" class="lib-icon-btn" data-folder-action="rename" data-folder="' + escapeHtml(folder) + '" title="Renommer le dossier">✎</button>' +
+        '<button type="button" class="lib-icon-btn danger' + (armed ? ' is-armed' : '') + '" data-folder-action="delete" data-folder="' + escapeHtml(folder) + '" title="Supprimer le dossier">' + (armed ? 'Confirmer ?' : '✕') + '</button>' +
+      '</div>' +
+    '</div>';
+    if (expanded && hasChildren) html += renderDocFolderRows(folder, depth + 1);
+  });
+  return html;
+}
+
 function renderDocSwitcher() {
   const host = $('doc-switch-list');
   if (!host) return;
@@ -1424,23 +1464,7 @@ function renderDocSwitcher() {
   } else {
     docs = folderDocs(basePath, false);
   }
-  let html = '';
-  folders.forEach(function (folder) {
-    const name = folderDisplayName(folder);
-    const count = folderDocs(folder, true).length;
-    const armed = state.pendingDocAction && state.pendingDocAction.type === 'folder-delete' && state.pendingDocAction.id === folder;
-    html += '<div class="folder-row lib-side-item" data-folder="' + escapeHtml(folder) + '" draggable="true">' +
-      '<button type="button" class="folder-open-btn" data-folder-open-btn="' + escapeHtml(folder) + '">' +
-        '<span class="folder-symbol" aria-hidden="true">▸</span>' +
-        '<span class="folder-name">' + escapeHtml(name) + '</span>' +
-        '<span class="folder-count">' + count + '</span>' +
-      '</button>' +
-      '<div class="lib-side-actions">' +
-        '<button type="button" class="lib-icon-btn" data-folder-action="rename" data-folder="' + escapeHtml(folder) + '" title="Renommer le dossier">✎</button>' +
-        '<button type="button" class="lib-icon-btn danger' + (armed ? ' is-armed' : '') + '" data-folder-action="delete" data-folder="' + escapeHtml(folder) + '" title="Supprimer le dossier">' + (armed ? 'Confirmer ?' : '✕') + '</button>' +
-      '</div>' +
-    '</div>';
-  });
+  let html = renderDocFolderRows(basePath, 0);
   if (!docs.length && !folders.length) {
     if (!html) html = '<div class="side-empty">' + (query ? 'Aucun document ne correspond à cette recherche.' : 'Ce dossier est vide. Créez un document ou un sous-dossier.') + '</div>';
   }
@@ -1466,20 +1490,28 @@ function renderDocSwitcher() {
         '<div class="lib-side-actions doc-tile-quick">' +
           '<button type="button" class="lib-icon-btn' + (doc.pinned ? ' is-starred' : '') + '" data-doc-action="pin" data-id="' + escapeHtml(doc.id) + '" title="Étoile : toujours visible à la racine">' + starSvg + '</button>' +
           '<button type="button" class="lib-icon-btn" data-doc-action="share" data-id="' + escapeHtml(doc.id) + '" title="Créer un lien cloud de partage">' + cloudSvg + '</button>' +
+          '<button type="button" class="lib-icon-btn' + (expanded ? ' is-active' : '') + '" data-doc-action="toggle" data-id="' + escapeHtml(doc.id) + '" title="Options du document">' + (expanded ? '▾' : '▸') + '</button>' +
           '<button type="button" class="lib-icon-btn danger' + (armedTrash ? ' is-armed' : '') + '" data-doc-action="trash" data-id="' + escapeHtml(doc.id) + '" title="Mettre à la corbeille">' + (armedTrash ? 'Confirmer ?' : trashSvg) + '</button>' +
         '</div>' +
       '</div>' +
       (expanded ? '<div class="doc-tile-expanded">' +
         '<div class="doc-tile-actions">' +
-          '<button type="button" class="btn btn-accent" data-doc-action="open" data-id="' + escapeHtml(doc.id) + '">Ouvrir</button>' +
           '<button type="button" class="btn btn-ghost" data-doc-action="rename" data-id="' + escapeHtml(doc.id) + '">Renommer</button>' +
-          '<button type="button" class="btn btn-ghost" data-doc-action="export" data-id="' + escapeHtml(doc.id) + '">Exporter .md</button>' +
+          '<button type="button" class="btn btn-ghost" data-doc-action="export" data-id="' + escapeHtml(doc.id) + '">Exporter</button>' +
           '<button type="button" class="btn btn-ghost" data-doc-action="share" data-id="' + escapeHtml(doc.id) + '">Lien de partage</button>' +
           '<button type="button" class="btn btn-ghost" data-doc-action="duplicate" data-id="' + escapeHtml(doc.id) + '">Dupliquer</button>' +
         '</div>' +
         '<label class="doc-tile-folder-label"><span>Dossier</span>' +
           '<select class="doc-folder-select doc-tile-folder-select" data-doc-folder-select="' + escapeHtml(doc.id) + '" aria-label="Dossier du document">' + docFolderOptionsHtml(folder) + '</select>' +
         '</label>' +
+        (state.docExportOptionsId === doc.id ? '<div class="doc-tile-export-panel" data-doc-export-panel="' + escapeHtml(doc.id) + '">' +
+          '<label class="folder-export-field"><span>Format</span><select class="app-select" data-doc-export-format="' + escapeHtml(doc.id) + '">' + exportFormatOptionsHtml('md') + '</select></label>' +
+          '<label class="cloud-check"><input type="checkbox" data-doc-export-images="' + escapeHtml(doc.id) + '" checked> Associer les images</label>' +
+          '<div class="doc-tile-actions">' +
+            '<button type="button" class="btn btn-accent" data-doc-action="export-run" data-id="' + escapeHtml(doc.id) + '">Exporter</button>' +
+            '<button type="button" class="btn btn-ghost" data-doc-action="export-cancel" data-id="' + escapeHtml(doc.id) + '">Annuler</button>' +
+          '</div>' +
+        '</div>' : '') +
       '</div>' : '') +
     '</div>';
   });
@@ -2667,21 +2699,35 @@ function updateProofTabCounts() {
   }
 }
 
-function buildReviewLinkForComments() {
+async function buildReviewLinkForComments(reviewerName) {
   const title = currentDocTitle();
+  const markdown = currentMarkdown();
+  await ensureImagesLoaded();
+  const images = {};
+  const ids = documentImageIds(markdown);
+  for (let i = 0; i < ids.length; i++) {
+    try {
+      const full = await storage.getImage(ids[i]);
+      if (full && full.data) images[ids[i]] = full.data;
+    } catch (e) { /* image ignoree */ }
+  }
   const payload = {
     app: 'ScribeMD 8',
     type: 'review',
-    version: 1,
+    version: 2,
     title: title,
+    reviewer: String(reviewerName || '').trim() || 'Lecteur',
     createdAt: Date.now(),
+    markdown: markdown,
+    images: images,
     comments: (state.docComments || []).map(function (comment) {
       return {
         quote: comment.quote || '',
         message: comment.message || '',
         proposal: comment.proposal || '',
         resolved: Boolean(comment.resolved),
-        createdAt: comment.createdAt || 0
+        createdAt: comment.createdAt || 0,
+        author: 'Auteur du document'
       };
     })
   };
@@ -2694,11 +2740,18 @@ function buildReviewLinkForComments() {
 
 async function openReviewLinkDialog() {
   if (!state.current) return;
-  const link = buildReviewLinkForComments();
+  const reviewerInput = await promptDialog('Nom du commentateur', 'Indiquez le nom de la personne qui va relire et commenter le document.', '', 'Créer le lien');
+  if (reviewerInput === null) return;
+  const reviewer = String(reviewerInput || '').trim();
+  if (!reviewer) {
+    await infoDialog('Nom requis', 'Indiquez le nom du commentateur pour créer le lien de relecture.');
+    return;
+  }
+  const link = await buildReviewLinkForComments(reviewer);
   const count = (state.docComments || []).length;
   const card = showModal(
     '<h2>Lien de relecture web</h2>' +
-    '<p>Page web épurée avec uniquement les commentaires (' + count + '). Aucun texte éditable, aucune barre d’outils.</p>' +
+    '<p>Page web avec le contenu complet en lecture seule et uniquement les commentaires actifs. Relecture demandée à <strong>' + escapeHtml(reviewer) + '</strong> (' + count + ' commentaire' + (count > 1 ? 's' : '') + ' existant' + (count > 1 ? 's' : '') + ').</p>' +
     '<input class="modal-input" id="review-link-input" type="text" readonly value="' + escapeHtml(link) + '">' +
     '<p class="tool-status" id="review-link-status"></p>' +
     '<div class="modal-actions">' +
@@ -4126,8 +4179,9 @@ function setSaveLabel(text, mode) {
 }
 
 function markDirty() {
+  if (state.readOnlyDoc) return;
   state.dirty = true;
-  setSaveLabel('Modifié…', 'dirty');
+  setSaveLabel('Modifié.', 'dirty');
   if (state.settings.autosave) scheduleSave();
 }
 
@@ -4137,7 +4191,7 @@ function scheduleSave() {
 }
 
 async function saveCurrent() {
-  if (!state.current || state.saving) return;
+  if (!state.current || state.saving || state.readOnlyDoc) return;
   clearTimeout(state.saveTimer);
   state.saveTimer = null;
   const titleEl = $('doc-title');
@@ -4195,10 +4249,22 @@ async function openDoc(id, options) {
   state.currentCommentId = '';
   state.dirty = false;
   state.trashView = false;
+  const readOnly = Boolean(opts.readOnly);
+  state.readOnlyDoc = readOnly;
   showView('editor');
   renderDoc(doc);
-  await storage.setSetting('last_doc_id', doc.id);
-  if (opts.focus) {
+  const surfaceEl = $('editor-surface');
+  const titleEl = $('doc-title');
+  const bannerEl = $('readonly-banner');
+  if (surfaceEl) surfaceEl.setAttribute('contenteditable', readOnly ? 'false' : 'true');
+  if (titleEl) titleEl.setAttribute('contenteditable', readOnly ? 'false' : 'true');
+  if (bannerEl) bannerEl.classList.toggle('hidden', !readOnly);
+  if (readOnly) {
+    setSaveLabel('Lecture seule (corbeille)', 'idle');
+  } else {
+    await storage.setSetting('last_doc_id', doc.id);
+  }
+  if (opts.focus && !readOnly) {
     const target = firstEditableBlock();
     if (target) focusBlock(target, 'start');
   }
@@ -4361,7 +4427,7 @@ function handleEditorKeydown(event) {
 
   if (event.key === ' ' && !event.shiftKey && !event.ctrlKey && !event.metaKey) {
     const match = block.textContent.match(/^(#{1,4}|>|[-*+]|\d+\.)$/);
-    if (match && caretAtEnd(block)) {
+    if (match && caretAtEnd(block) && state.settings.liveMd !== false) {
       event.preventDefault();
       const transformed = detectPrefixTransform(match[1] + ' ');
       if (transformed) {
@@ -4374,7 +4440,7 @@ function handleEditorKeydown(event) {
         return;
       }
     }
-    setTimeout(function () { autoFormatInline(block); }, 0);
+    if (state.settings.liveMd !== false) setTimeout(function () { autoFormatInline(block); }, 0);
     return;
   }
 
@@ -4406,7 +4472,7 @@ function handleEditorKeydown(event) {
       updateToc();
       return;
     }
-    autoFormatInline(block);
+    if (state.settings.liveMd !== false) autoFormatInline(block);
     event.preventDefault();
     const nextType = (type === 'li' || type === 'oli') ? type : 'p';
     createBlockAfter(block, nextType);
@@ -4467,7 +4533,7 @@ function handleSurfaceInput() {
   const created = ensureSurfaceBlocks();
   if (created) focusBlock(created, 'end');
   const block = currentBlock();
-  if (block) autoFormatInline(block);
+  if (block && state.settings.liveMd !== false) autoFormatInline(block);
   updateSlashFromCaret();
   closeProofContextMenu();
   if (state.slashOpen) hidePredictionBar(); else updatePredictionBar();
@@ -5401,6 +5467,33 @@ function mediaItemMatches(meta, query) {
   return normalizeText((meta.name || '') + ' ' + (meta.folder || '') + ' ' + (meta.mime || '')).indexOf(query) !== -1;
 }
 
+function renderMediaFolderRows(parentPath, depth) {
+  const folders = mediaChildFolders(parentPath);
+  let html = '';
+  folders.forEach(function (folder) {
+    const name = folderDisplayName(folder);
+    const count = mediaFolderCount(folder);
+    const children = mediaChildFolders(folder);
+    const hasChildren = children.length > 0;
+    const expanded = Boolean(state.expandedMediaFolders[folder]);
+    const armed = state.pendingDocAction && state.pendingDocAction.type === 'media-folder-delete' && state.pendingDocAction.id === folder;
+    const toggle = '<button type="button" class="folder-toggle" data-media-folder-toggle="' + escapeHtml(folder) + '" title="Développer ou réduire le dossier" aria-label="Développer ou réduire le dossier"' + (hasChildren ? '' : ' disabled') + '>' + (hasChildren ? (expanded ? '▾' : '▸') : '▸') + '</button>';
+    html += '<div class="folder-row lib-side-item' + (expanded ? ' is-expanded' : '') + '" data-media-folder="' + escapeHtml(folder) + '" draggable="true" style="margin-left:' + (depth * 10) + 'px">' +
+      toggle +
+      '<button type="button" class="folder-open-btn" data-media-folder-open-btn="' + escapeHtml(folder) + '">' +
+        '<span class="folder-name">' + escapeHtml(name) + '</span>' +
+        '<span class="folder-count">' + count + '</span>' +
+      '</button>' +
+      '<div class="lib-side-actions">' +
+        '<button type="button" class="lib-icon-btn" data-media-folder-action="rename" data-folder="' + escapeHtml(folder) + '" title="Renommer le dossier">✎</button>' +
+        '<button type="button" class="lib-icon-btn danger' + (armed ? ' is-armed' : '') + '" data-media-folder-action="delete" data-folder="' + escapeHtml(folder) + '" title="Supprimer le dossier">' + (armed ? 'Confirmer ?' : '✕') + '</button>' +
+      '</div>' +
+    '</div>';
+    if (expanded && hasChildren) html += renderMediaFolderRows(folder, depth + 1);
+  });
+  return html;
+}
+
 async function renderImagesPanel() {
   const grid = $('img-lib-grid');
   if (!grid) return;
@@ -5426,23 +5519,7 @@ async function renderImagesPanel() {
 
   const folderList = $('media-folder-list');
   if (folderList) {
-    let folderHtml = '';
-    folders.forEach(function (folder) {
-      const name = folderDisplayName(folder);
-      const count = mediaFolderCount(folder);
-      const armed = state.pendingDocAction && state.pendingDocAction.type === 'media-folder-delete' && state.pendingDocAction.id === folder;
-      folderHtml += '<div class="folder-row lib-side-item" data-media-folder="' + escapeHtml(folder) + '" draggable="true">' +
-        '<button type="button" class="folder-open-btn" data-media-folder-open-btn="' + escapeHtml(folder) + '">' +
-          '<span class="folder-symbol" aria-hidden="true">▸</span>' +
-          '<span class="folder-name">' + escapeHtml(name) + '</span>' +
-          '<span class="folder-count">' + count + '</span>' +
-        '</button>' +
-        '<div class="lib-side-actions">' +
-          '<button type="button" class="lib-icon-btn" data-media-folder-action="rename" data-folder="' + escapeHtml(folder) + '" title="Renommer le dossier">✎</button>' +
-          '<button type="button" class="lib-icon-btn danger' + (armed ? ' is-armed' : '') + '" data-media-folder-action="delete" data-folder="' + escapeHtml(folder) + '" title="Supprimer le dossier">' + (armed ? 'Confirmer ?' : '✕') + '</button>' +
-        '</div>' +
-      '</div>';
-    });
+    const folderHtml = renderMediaFolderRows(basePath, 0);
     folderList.innerHTML = folderHtml;
     folderList.classList.toggle('hidden', !folderHtml);
   }
@@ -5836,6 +5913,15 @@ async function handleMediaImportInputChange(event) {
 
 async function handleMediaFolderClick(event) {
   if (event.target.closest('.lib-side-rename-input')) return;
+  const toggleBtn = event.target.closest('[data-media-folder-toggle]');
+  if (toggleBtn) {
+    event.stopPropagation();
+    const folderPath = toggleBtn.getAttribute('data-media-folder-toggle');
+    if (state.expandedMediaFolders[folderPath]) delete state.expandedMediaFolders[folderPath];
+    else state.expandedMediaFolders[folderPath] = true;
+    await renderImagesPanel();
+    return;
+  }
   const actionBtn = event.target.closest('[data-media-folder-action]');
   if (actionBtn) {
     event.stopPropagation();
@@ -6726,7 +6812,17 @@ async function deleteDocPermanently(id, skipConfirm) {
   }
   await storage.deleteDoc(id);
   await refreshDocs();
-  if (state.current && state.current.id === id) state.current = null;
+  if (state.current && state.current.id === id) {
+    state.current = null;
+    state.readOnlyDoc = false;
+    const next = state.docs.find(function (d) { return d.deletedAt == null; });
+    if (next) {
+      await openDoc(next.id, { skipSave: true });
+    } else {
+      const created = await createDocRecord('Brouillon sans titre', '');
+      await openDoc(created.id, { skipSave: true });
+    }
+  }
   refreshCurrentView();
 }
 
@@ -7167,6 +7263,184 @@ function saveManual() {
     const id = state.current && state.current.id;
     if (id && state.linkedFiles[id]) saveLinkedFile();
   });
+}
+
+function exportFormatDef(format) {
+  return EXPORT_FORMATS.find(function (item) { return item.id === format; }) || EXPORT_FORMATS[0];
+}
+
+function documentImageIds(markdown) {
+  const ids = [];
+  const seen = {};
+  const matches = String(markdown || '').match(/img:([A-Za-z0-9_-]+)/g) || [];
+  matches.forEach(function (token) {
+    const id = token.slice(4);
+    if (!seen[id]) { seen[id] = true; ids.push(id); }
+  });
+  return ids;
+}
+
+async function buildImageMapForDocs(docs) {
+  await ensureImagesLoaded();
+  const ids = [];
+  const seen = {};
+  docs.forEach(function (doc) {
+    documentImageIds(doc.markdown).forEach(function (id) {
+      if (!seen[id]) { seen[id] = true; ids.push(id); }
+    });
+  });
+  const map = {};
+  const images = [];
+  const missing = [];
+  const usedNames = {};
+  for (let i = 0; i < ids.length; i++) {
+    const id = ids[i];
+    const meta = (state.images || []).find(function (item) { return item.id === id; });
+    let full = null;
+    try { full = await storage.getImage(id); } catch (e) { full = null; }
+    if (full && full.data) {
+      let name = safeZipName(full.name || ('image-' + id));
+      if (!/\.[A-Za-z0-9]{2,5}$/.test(name)) name += extensionForMime(full.mime || '');
+      if (usedNames[name]) {
+        const dot = name.lastIndexOf('.');
+        name = (dot > 0 ? name.slice(0, dot) : name) + '-' + id.slice(-4) + (dot > 0 ? name.slice(dot) : '');
+      }
+      usedNames[name] = true;
+      map[id] = 'images/' + name;
+      images.push({ name: 'images/' + name, data: dataUrlToBytes(full.data) });
+    } else {
+      missing.push((meta && meta.name ? meta.name : id) + ' — img:' + id);
+    }
+  }
+  return { ids: ids, map: map, images: images, missing: missing };
+}
+
+function markdownWithImagePaths(markdown, imageMap) {
+  let md = String(markdown || '');
+  Object.keys(imageMap || {}).forEach(function (id) {
+    md = md.replace(new RegExp('img:' + escapeRegExp(id), 'g'), imageMap[id]);
+  });
+  return md;
+}
+
+function htmlWithImagePaths(title, markdown, imageMap) {
+  let html = markdownToHtml(title, markdown);
+  Object.keys(imageMap || {}).forEach(function (id) {
+    html = html.replace(new RegExp('src="img:' + escapeRegExp(id) + '"', 'g'), 'src="' + escapeHtml(imageMap[id]) + '"');
+    html = html.replace(new RegExp('img:' + escapeRegExp(id), 'g'), imageMap[id]);
+  });
+  return html;
+}
+
+function formatDocumentExport(format, title, markdown, imageMap) {
+  const def = exportFormatDef(format);
+  const cleanTitle = title || 'Sans titre';
+  if (def.id === 'html') {
+    return { filename: safeFileName(cleanTitle) + '.html', mime: def.mime, bytes: new TextEncoder().encode(htmlWithImagePaths(cleanTitle, markdown, imageMap)) };
+  }
+  if (def.id === 'md') {
+    const md = '# ' + cleanTitle + '\n\n' + markdownWithImagePaths(markdown, imageMap) + '\n';
+    return { filename: safeFileName(cleanTitle) + '.md', mime: def.mime, bytes: new TextEncoder().encode(md) };
+  }
+  if (def.id === 'rtf') return { filename: safeFileName(cleanTitle) + '.rtf', mime: def.mime, bytes: new TextEncoder().encode(markdownToRtf(cleanTitle, markdown)) };
+  if (def.id === 'tex') return { filename: safeFileName(cleanTitle) + '.tex', mime: def.mime, bytes: new TextEncoder().encode(markdownToLatex(cleanTitle, markdown)) };
+  if (def.id === 'docx') return { filename: safeFileName(cleanTitle) + '.docx', mime: def.mime, bytes: markdownToDocx(cleanTitle, markdown) };
+  if (def.id === 'odt') return { filename: safeFileName(cleanTitle) + '.odt', mime: def.mime, bytes: markdownToOdt(cleanTitle, markdown) };
+  if (def.id === 'pdf') return { filename: safeFileName(cleanTitle) + '.pdf', mime: def.mime, bytes: markdownToPdf(cleanTitle, markdown) };
+  return { filename: safeFileName(cleanTitle) + '.epub', mime: def.mime, bytes: markdownToEpub(cleanTitle, markdown) };
+}
+
+function downloadExportResult(result) {
+  if (!result) return;
+  if (result.bytes instanceof Uint8Array) downloadBytes(result.filename, result.bytes, result.mime);
+  else downloadText(result.filename, String(result.bytes || ''), result.mime);
+}
+
+async function buildSingleDocumentExport(title, markdown, format, includeImages) {
+  const cleanTitle = title || 'Sans titre';
+  const def = exportFormatDef(format);
+  const mapInfo = includeImages
+    ? await buildImageMapForDocs([{ title: cleanTitle, markdown: markdown }])
+    : { ids: [], map: {}, images: [], missing: [] };
+  const main = formatDocumentExport(def.id, cleanTitle, markdown, mapInfo.map);
+  if (includeImages && mapInfo.ids.length > 0) {
+    const entries = [];
+    if (mapInfo.missing.length) {
+      entries.push({ name: 'liens-images.txt', data: 'Images non accessibles — liens conservés :\n' + mapInfo.missing.join('\n') + '\n' });
+    }
+    mapInfo.images.forEach(function (entry) { entries.push(entry); });
+    entries.push({ name: main.filename, data: main.bytes });
+    return { filename: safeFileName(cleanTitle) + '-export.zip', mime: 'application/zip', bytes: buildZip(entries) };
+  }
+  return main;
+}
+
+async function exportDocWithOptions(docId, format, includeImages) {
+  await flushSave();
+  const doc = await storage.loadDoc(docId);
+  if (!doc) return;
+  try {
+    const result = await buildSingleDocumentExport(doc.title || 'Sans titre', doc.markdown || '', format || 'md', Boolean(includeImages));
+    downloadExportResult(result);
+  } catch (error) {
+    await infoDialog('Export impossible', String(error && error.message ? error.message : error));
+  }
+}
+
+async function exportFolderWithOptions(options) {
+  await flushSave();
+  const opts = options || {};
+  const base = normalizeFolderPath(state.docFolderPath);
+  const metas = folderDocs(base, true);
+  if (!metas.length) {
+    await infoDialog('Export du dossier', 'Aucun document dans ce dossier.');
+    return;
+  }
+  const docs = [];
+  for (let i = 0; i < metas.length; i++) {
+    const doc = await storage.loadDoc(metas[i].id);
+    if (doc) docs.push(doc);
+  }
+  if (!docs.length) return;
+  const format = exportFormatDef(opts.format || 'md').id;
+  const includeImages = Boolean(opts.includeImages);
+  const folderName = base ? folderDisplayName(base) : 'bibliotheque';
+  try {
+    if (opts.merge) {
+      const merged = docs.map(function (doc) {
+        let md = String(doc.markdown || '').trim();
+        const title = doc.title || 'Sans titre';
+        if (!/^#\s+/.test(md.split('\n')[0] || '')) md = '# ' + title + '\n\n' + md;
+        return md;
+      }).join('\n\n---\n\n');
+      const result = await buildSingleDocumentExport(folderName, merged, format, includeImages);
+      result.filename = safeFileName(folderName) + (result.filename.endsWith('-export.zip') ? '-dossier-export.zip' : result.filename.slice(safeFileName(folderName).length));
+      downloadExportResult(result);
+      return;
+    }
+    const mapInfo = includeImages
+      ? await buildImageMapForDocs(docs)
+      : { ids: [], map: {}, images: [], missing: [] };
+    const entries = [];
+    const usedNames = {};
+    docs.forEach(function (doc) {
+      const main = formatDocumentExport(format, doc.title || 'Sans titre', doc.markdown || '', mapInfo.map);
+      let name = safeZipName(main.filename);
+      if (usedNames[name]) {
+        const dot = name.lastIndexOf('.');
+        name = (dot > 0 ? name.slice(0, dot) : name) + '-' + String(doc.id).slice(-4) + (dot > 0 ? name.slice(dot) : '');
+      }
+      usedNames[name] = true;
+      entries.push({ name: name, data: main.bytes });
+    });
+    if (includeImages) {
+      if (mapInfo.missing.length) entries.unshift({ name: 'liens-images.txt', data: 'Images non accessibles — liens conservés :\n' + mapInfo.missing.join('\n') + '\n' });
+      mapInfo.images.forEach(function (entry) { entries.push(entry); });
+    }
+    downloadZipBytes(safeFileName(folderName) + '-export.zip', buildZip(entries));
+  } catch (error) {
+    await infoDialog('Export impossible', String(error && error.message ? error.message : error));
+  }
 }
 
 async function exportMarkdown() {
@@ -8110,6 +8384,7 @@ function bindEvents() {
   // Editeur
   const titleEl = $('doc-title');
   titleEl.addEventListener('input', function () {
+    if (state.readOnlyDoc) return;
     const title = (titleEl.textContent || '').replace(/\s+/g, ' ') || 'Sans titre';
     document.title = title + ' — ScribeMD 8';
     markDirty();
@@ -8294,7 +8569,35 @@ function bindEvents() {
     });
   }
   const folderExportBtn = $('doc-folder-export-btn');
-  if (folderExportBtn) folderExportBtn.addEventListener('click', exportCurrentFolder);
+  if (folderExportBtn) {
+    folderExportBtn.addEventListener('click', function () {
+      state.folderExportOpen = !state.folderExportOpen;
+      const panel = $('folder-export-panel');
+      if (panel) panel.classList.toggle('hidden', !state.folderExportOpen);
+      folderExportBtn.title = state.folderExportOpen ? 'Masquer les options d’export du dossier' : 'Exporter le dossier complet';
+    });
+  }
+  const folderExportCancel = $('folder-export-cancel');
+  if (folderExportCancel) {
+    folderExportCancel.addEventListener('click', function () {
+      state.folderExportOpen = false;
+      const panel = $('folder-export-panel');
+      if (panel) panel.classList.add('hidden');
+    });
+  }
+  const folderExportRun = $('folder-export-run');
+  if (folderExportRun) {
+    folderExportRun.addEventListener('click', async function () {
+      const mergeBox = $('folder-export-merge');
+      const formatSel = $('folder-export-format');
+      const imagesBox = $('folder-export-images');
+      await exportFolderWithOptions({
+        merge: mergeBox ? mergeBox.checked : true,
+        format: formatSel ? formatSel.value : 'md',
+        includeImages: imagesBox ? imagesBox.checked : true
+      });
+    });
+  }
   const docPathEl = $('doc-folder-path');
   if (docPathEl) {
     docPathEl.addEventListener('click', function (event) {
@@ -8307,6 +8610,15 @@ function bindEvents() {
   }
   $('doc-switch-list').addEventListener('click', async function (event) {
     if (event.target.closest('.lib-side-rename-input') || event.target.closest('.doc-folder-select')) return;
+    const folderToggleBtn = event.target.closest('[data-folder-toggle]');
+    if (folderToggleBtn) {
+      event.stopPropagation();
+      const folderPath = folderToggleBtn.getAttribute('data-folder-toggle');
+      if (state.expandedFolders[folderPath]) delete state.expandedFolders[folderPath];
+      else state.expandedFolders[folderPath] = true;
+      renderDocSwitcher();
+      return;
+    }
     const folderActionBtn = event.target.closest('[data-folder-action]');
     if (folderActionBtn) {
       event.stopPropagation();
@@ -8344,9 +8656,15 @@ function bindEvents() {
       } else if (action === 'share') {
         state.pendingDocAction = null;
         await openShareLinkDialog(id);
+      } else if (action === 'toggle') {
+        state.pendingDocAction = null;
+        state.expandedDocId = state.expandedDocId === id ? '' : id;
+        if (state.expandedDocId !== id) state.docExportOptionsId = '';
+        renderDocSwitcher();
       } else if (action === 'open') {
         state.pendingDocAction = null;
         state.expandedDocId = '';
+        state.docExportOptionsId = '';
         await openDoc(id, { focus: true });
         renderDocSwitcher();
       } else if (action === 'duplicate') {
@@ -8358,7 +8676,16 @@ function bindEvents() {
         if (row && doc) startInlineDocRename(row, doc);
       } else if (action === 'export') {
         state.pendingDocAction = null;
-        await exportDocById(id);
+        state.docExportOptionsId = state.docExportOptionsId === id ? '' : id;
+        renderDocSwitcher();
+      } else if (action === 'export-cancel') {
+        state.docExportOptionsId = '';
+        renderDocSwitcher();
+      } else if (action === 'export-run') {
+        const panel = actionBtn.closest('[data-doc-export-panel]');
+        const formatSel = panel ? panel.querySelector('[data-doc-export-format]') : null;
+        const imagesBox = panel ? panel.querySelector('[data-doc-export-images]') : null;
+        await exportDocWithOptions(id, formatSel ? formatSel.value : 'md', imagesBox ? imagesBox.checked : false);
       } else if (action === 'trash') {
         if (state.pendingDocAction && state.pendingDocAction.type === 'trash' && state.pendingDocAction.id === id) {
           state.pendingDocAction = null;
@@ -8375,7 +8702,9 @@ function bindEvents() {
       event.stopPropagation();
       state.pendingDocAction = null;
       const id = row.getAttribute('data-doc-id');
-      state.expandedDocId = state.expandedDocId === id ? '' : id;
+      state.expandedDocId = '';
+      state.docExportOptionsId = '';
+      await openDoc(id, { focus: true });
       renderDocSwitcher();
     }
   });
@@ -8466,7 +8795,7 @@ function bindEvents() {
       const btn = event.target.closest('[data-trash-action]');
       if (!btn) {
         const row = event.target.closest('[data-trash-id]');
-        if (row) await infoDialog('Modification impossible', 'Ce document est dans la corbeille. Restaurez-le pour le modifier.');
+        if (row) await openDoc(row.getAttribute('data-trash-id'), { readOnly: true });
         return;
       }
       const id = btn.getAttribute('data-id');
@@ -8811,15 +9140,22 @@ function bindEvents() {
   if (openReadingBtn) openReadingBtn.addEventListener('click', function () { showView('editor'); openReading(); });
   const leftParamsPanel = $('left-params-panel');
   if (leftParamsPanel) {
-    leftParamsPanel.querySelectorAll('.setting-card > h2').forEach(function (head) {
-      head.tabIndex = 0;
-      head.title = 'Cliquer pour réduire ou développer';
+    leftParamsPanel.querySelectorAll('.setting-card').forEach(function (card) {
+      card.classList.add('is-collapsed');
+      const head = card.querySelector(':scope > h2');
+      if (head) {
+        head.tabIndex = 0;
+        head.title = 'Cliquer pour développer ou réduire';
+      }
     });
     leftParamsPanel.addEventListener('click', function (event) {
       const cardHead = event.target.closest('.setting-card > h2');
       if (cardHead) {
         event.preventDefault();
-        cardHead.parentElement.classList.toggle('is-collapsed');
+        const card = cardHead.parentElement;
+        const wasCollapsed = card.classList.contains('is-collapsed');
+        leftParamsPanel.querySelectorAll('.setting-card').forEach(function (item) { item.classList.add('is-collapsed'); });
+        if (wasCollapsed) card.classList.remove('is-collapsed');
         return;
       }
       const btn = event.target.closest('[data-menu-cmd]');
@@ -8832,7 +9168,10 @@ function bindEvents() {
       if (!cardHead) return;
       if (event.key === 'Enter' || event.key === ' ') {
         event.preventDefault();
-        cardHead.parentElement.classList.toggle('is-collapsed');
+        const card = cardHead.parentElement;
+        const wasCollapsed = card.classList.contains('is-collapsed');
+        leftParamsPanel.querySelectorAll('.setting-card').forEach(function (item) { item.classList.add('is-collapsed'); });
+        if (wasCollapsed) card.classList.remove('is-collapsed');
       }
     });
   }
@@ -8888,6 +9227,8 @@ function bindEvents() {
 
   // Reglages
   $('set-autosave').addEventListener('change', function (event) { saveSetting('autosave', event.target.checked); });
+  const liveMdToggle = $('set-live-md');
+  if (liveMdToggle) liveMdToggle.addEventListener('change', function (event) { saveSetting('liveMd', event.target.checked); });
   const recenterToggle = $('set-recenter');
   if (recenterToggle) {
     recenterToggle.addEventListener('change', function (event) {
