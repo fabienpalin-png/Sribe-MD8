@@ -10,6 +10,7 @@ import {
 import { storage, newId } from './storage.js';
 import { diffTexts } from './diff.js';
 import { buildZip, dataUrlToBytes } from './zip.js';
+import { markdownToHtml, markdownToRtf, markdownToLatex, markdownToDocx, markdownToOdt, markdownToPdf, markdownToEpub, importDocument } from './convert.js';
 import { computeStatistics, formatDecimal, escapeRegExp, countWordOccurrences } from './stats.js';
 import { predictCompletions, predictNextWords, currentWordContext, setDictionary, isDictionaryLoaded, isDictionaryWord } from './prediction.js';
 
@@ -690,8 +691,8 @@ function extensionForMime(mime) {
   return map[mime] || '.img';
 }
 
-function downloadZipBytes(filename, bytes) {
-  const blob = new Blob([bytes], { type: 'application/zip' });
+function downloadBytes(filename, bytes, mime) {
+  const blob = new Blob([bytes], { type: mime || 'application/octet-stream' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
@@ -700,6 +701,10 @@ function downloadZipBytes(filename, bytes) {
   a.click();
   a.remove();
   setTimeout(function () { URL.revokeObjectURL(url); }, 2000);
+}
+
+function downloadZipBytes(filename, bytes) {
+  downloadBytes(filename, bytes, 'application/zip');
 }
 
 async function exportCurrentFolder() {
@@ -5592,6 +5597,73 @@ async function exportDocById(id) {
   downloadText(safeFileName(doc.title) + '.md', content, 'text/markdown;charset=utf-8');
 }
 
+const EXPORT_FORMATS = [
+  { id: 'md', label: 'Markdown', desc: '.md — texte brut universel', mime: 'text/markdown;charset=utf-8', ext: '.md' },
+  { id: 'html', label: 'HTML', desc: '.html — page autonome', mime: 'text/html;charset=utf-8', ext: '.html' },
+  { id: 'docx', label: 'Word', desc: '.docx — Microsoft Word / LibreOffice', mime: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', ext: '.docx' },
+  { id: 'odt', label: 'OpenDocument', desc: '.odt — LibreOffice Writer', mime: 'application/vnd.oasis.opendocument.text', ext: '.odt' },
+  { id: 'rtf', label: 'RTF', desc: '.rtf — texte enrichi', mime: 'application/rtf', ext: '.rtf' },
+  { id: 'pdf', label: 'PDF', desc: '.pdf — mise en page sobre', mime: 'application/pdf', ext: '.pdf' },
+  { id: 'tex', label: 'LaTeX', desc: '.tex — source LaTeX', mime: 'text/x-tex;charset=utf-8', ext: '.tex' },
+  { id: 'epub', label: 'EPUB', desc: '.epub — livre numérique', mime: 'application/epub+zip', ext: '.epub' }
+];
+
+async function exportCurrentAs(format) {
+  await flushSave();
+  if (!state.current) return;
+  const title = ($('doc-title').textContent || '').trim() || state.current.title || 'Sans titre';
+  const md = currentMarkdown();
+  const name = safeFileName(title);
+  try {
+    if (format === 'md') {
+      downloadText(name + '.md', '# ' + title + '\n\n' + md + '\n', 'text/markdown;charset=utf-8');
+    } else if (format === 'html') {
+      downloadText(name + '.html', markdownToHtml(title, md), 'text/html;charset=utf-8');
+    } else if (format === 'rtf') {
+      downloadText(name + '.rtf', markdownToRtf(title, md), 'application/rtf;charset=utf-8');
+    } else if (format === 'tex') {
+      downloadText(name + '.tex', markdownToLatex(title, md), 'text/x-tex;charset=utf-8');
+    } else if (format === 'docx') {
+      downloadBytes(name + '.docx', markdownToDocx(title, md), 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
+    } else if (format === 'odt') {
+      downloadBytes(name + '.odt', markdownToOdt(title, md), 'application/vnd.oasis.opendocument.text');
+    } else if (format === 'pdf') {
+      downloadBytes(name + '.pdf', markdownToPdf(title, md), 'application/pdf');
+    } else if (format === 'epub') {
+      downloadBytes(name + '.epub', markdownToEpub(title, md), 'application/epub+zip');
+    }
+  } catch (error) {
+    await infoDialog('Export impossible', String(error && error.message ? error.message : error));
+  }
+}
+
+function openExportDialog() {
+  if (!state.current) return;
+  const card = showModal(
+    '<h2>Exporter le document</h2>' +
+    '<p>Choisissez le format d’export. Le Markdown reste le format natif ; les autres formats sont générés localement, sans service externe.</p>' +
+    '<div class="export-format-list">' +
+    EXPORT_FORMATS.map(function (item) {
+      return '<button type="button" class="export-format-btn" data-export-format="' + item.id + '">' +
+        '<span class="export-format-name">' + escapeHtml(item.label) + '</span>' +
+        '<span class="export-format-desc">' + escapeHtml(item.desc) + '</span>' +
+      '</button>';
+    }).join('') +
+    '</div>' +
+    '<div class="modal-actions"><button class="btn btn-ghost" id="modal-cancel-btn" type="button">Annuler</button></div>'
+  );
+  card.querySelectorAll('[data-export-format]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      const format = btn.getAttribute('data-export-format');
+      hideModal();
+      exportCurrentAs(format);
+    });
+  });
+  const cancel = card.querySelector('#modal-cancel-btn');
+  if (cancel) cancel.addEventListener('click', hideModal);
+  $('modal-overlay').onclick = function (event) { if (event.target === $('modal-overlay')) hideModal(); };
+}
+
 async function exportAllData() {
   await flushSave();
   const all = await storage.listDocs(true);
@@ -5654,14 +5726,16 @@ async function importAllData(file) {
 }
 
 async function importMarkdownFile(file) {
-  const text = await file.text();
-  let title = file.name.replace(/\.(md|markdown|txt)$/i, '') || 'Document importé';
-  const heading = text.match(/^#\s+(.+)$/m);
-  if (heading && heading[1].trim()) title = heading[1].trim();
-  const body = text.replace(/^#\s+.+\r?\n+/, '');
-  await flushSave();
-  const doc = await createDocRecord(title, body);
-  await openDoc(doc.id, { skipSave: true, focus: true });
+  try {
+    const plain = /\.(md|markdown|txt|rtf|html|htm|xhtml|tex|latex)$/i.test(file.name || '');
+    const input = plain ? await file.text() : new Uint8Array(await file.arrayBuffer());
+    const parsed = await importDocument(file.name || 'document', input);
+    await flushSave();
+    const doc = await createDocRecord(parsed.title, parsed.markdown);
+    await openDoc(doc.id, { skipSave: true, focus: true });
+  } catch (error) {
+    await infoDialog('Import impossible', String(error && error.message ? error.message : error));
+  }
 }
 
 // ------------------------------------------------------------
@@ -5720,9 +5794,10 @@ const COMMANDS = [
   { id: 'open-file', label: 'Ouvrir un fichier .md…', group: 'Fichier', hint: '' },
   { id: 'save-file', label: 'Enregistrer dans un fichier disque', group: 'Fichier', hint: '' },
   { id: 'save-file-as', label: 'Enregistrer sous…', group: 'Fichier', hint: '' },
-  { id: 'import-md', label: 'Importer un fichier .md (copie)', group: 'Fichier', hint: '' },
+  { id: 'import-md', label: 'Importer un fichier (.md, .docx, .odt, .rtf, HTML, EPUB)', group: 'Fichier', hint: '' },
   { id: 'save', label: 'Enregistrer', group: 'Fichier', hint: 'Ctrl S' },
-  { id: 'export-md', label: 'Exporter en Markdown (.md)', group: 'Fichier', hint: 'Ctrl E' },
+  { id: 'export-doc', label: 'Exporter le document (choisir le format)', group: 'Fichier', hint: 'Ctrl E' },
+  { id: 'export-md', label: 'Exporter en Markdown (.md)', group: 'Fichier', hint: '' },
   { id: 'export-all', label: 'Exporter toutes les données', group: 'Fichier', hint: '' },
   { id: 'undo', label: 'Annuler', group: 'Édition', hint: 'Ctrl Z' },
   { id: 'redo', label: 'Rétablir', group: 'Édition', hint: 'Ctrl Y' },
@@ -5830,6 +5905,7 @@ function runCommand(id) {
     case 'save-file-as': saveFileAs(); break;
     case 'import-md': $('import-md-input').click(); break;
     case 'save': saveManual(); break;
+    case 'export-doc': openExportDialog(); break;
     case 'export-md': exportMarkdown(); break;
     case 'export-all': exportAllData(); break;
     case 'undo': execEditorCommand('undo'); break;
@@ -6257,9 +6333,10 @@ function renderHelpTool() {
     '<p><strong>Markdown vivant :</strong> tapez <code># </code>, <code>## </code>, <code>&gt; </code>, <code>- </code> puis espace pour transformer le bloc ; <code>---</code> puis Entrée pour un séparateur ; <code>**gras**</code>, <code>*italique*</code>, <code>`code`</code> se forment pendant la frappe.</p>' +
     '<p><strong>Menu slash :</strong> tapez <code>/</code> dans le texte pour ouvrir la liste des commandes au niveau du curseur (Titres, Citation, Listes, Séparateur, Gras, Italique, Lien, Image, Tableau, actions). Continuez à taper pour filtrer, <kbd>↑</kbd><kbd>↓</kbd> pour choisir, <kbd>Entrée</kbd> pour valider, <kbd>Échap</kbd> pour fermer.</p>' +
     '<p><strong>Clic droit :</strong> sur une sélection : Gras, Italique, Lien, Commenter, Insérer lien/image/tableau, Couper / Copier / Coller / Tout sélectionner. Sur un lien : Ouvrir le lien, Modifier le lien.</p>' +
-    '<p><strong>Colonne de gauche :</strong> onglets Docs (bibliothèque, import, dossiers à venir), Fichiers (images et documents), Corbeille, Histo (versions et comparaison dans le cadre central) et Paramètres (réglages généraux pour tous les documents : écriture, apparence, stockage local, raccourcis, serveur, mise à jour).</p>' +
+    '<p><strong>Colonne de gauche :</strong> onglets Docs (bibliothèque, dossiers et sous-dossiers, import multi-format, export ZIP), Fichiers (images et documents), Corbeille, Histo (versions et comparaison dans le cadre central) et Paramètres (réglages généraux pour tous les documents : écriture, apparence, stockage local, raccourcis, serveur, mise à jour).</p>' +
     '<p><strong>Colonne de droite :</strong> outils du document affiché : Sommaire, Stats (avec Rechercher/Remplacer) et Relecteur. Dans Relecteur, les boutons Dictionnaire et Dictionnaire du document ouvrent leurs tuiles dans la colonne, avec un bouton Sortir. Le dictionnaire est aussi accessible par <kbd>Ctrl</kbd>+<kbd>Maj</kbd>+<kbd>D</kbd> ou la palette. Au clic sur une image, ses réglages (taille, alignement, couleur, légende, remplacer, supprimer) s’affichent dans la colonne de droite.</p>' +
     '<p><strong>Insertion :</strong> accessible par <code>/</code>, clic droit ou <kbd>Ctrl</kbd>+<kbd>K</kbd> : seule la tuile correspondante (lien, tableau ou image) s’affiche dans la colonne de droite.</p>' +
+    '<p><strong>Import / export :</strong> <kbd>Ctrl</kbd>+<kbd>E</kbd> ouvre le choix du format d’export : Markdown (.md), HTML, Word (.docx), OpenDocument (.odt), RTF, PDF, LaTeX et EPUB. Le bouton Importer accepte aussi les fichiers .md, .txt, .docx, .odt, .rtf, HTML, EPUB et LaTeX ; le titre est repris du premier titre et le contenu est converti en Markdown.</p>' +
     '<p><strong>Aide et À propos :</strong> bouton <kbd>?</kbd> en haut à droite.</p>' +
     '<p><strong>Raccourcis :</strong> <kbd>Ctrl</kbd>+<kbd>Z</kbd> annuler · <kbd>Ctrl</kbd>+<kbd>F</kbd> rechercher (Stats) · <kbd>Ctrl</kbd>+<kbd>H</kbd> historique · <kbd>Ctrl</kbd>+<kbd>K</kbd> palette · <kbd>Ctrl</kbd>+<kbd>P</kbd> documents · <kbd>Ctrl</kbd>+<kbd>S</kbd> enregistrer · <kbd>Ctrl</kbd>+<kbd>E</kbd> exporter · <kbd>Ctrl</kbd>+<kbd>L</kbd> lecture · <kbd>Ctrl</kbd>+<kbd>R</kbd> relecteur · <kbd>Ctrl</kbd>+<kbd>Maj</kbd>+<kbd>M</kbd> code brut · <kbd>Ctrl</kbd>+<kbd>Maj</kbd>+<kbd>D</kbd> dictionnaire · <kbd>Ctrl</kbd>+<kbd>,</kbd> paramètres · <kbd>F1</kbd> aide · <kbd>F11</kbd> plein écran · <kbd>Échap</kbd> fermer.</p>' +
     '<p><strong>Stockage :</strong> vos documents et images restent sur cet appareil (SQLite dans l’application, repli localStorage dans le navigateur).</p>';
@@ -7166,7 +7243,7 @@ function bindEvents() {
     if (mod && key === 'k') { event.preventDefault(); openPalette('commands'); return; }
     if (mod && key === 'p') { event.preventDefault(); openPalette('docs'); return; }
     if (mod && key === 's') { event.preventDefault(); saveManual(); return; }
-    if (mod && key === 'e') { event.preventDefault(); exportMarkdown(); return; }
+    if (mod && key === 'e') { event.preventDefault(); openExportDialog(); return; }
     if (mod && key === 'n') { event.preventDefault(); newDocument(); return; }
     if (mod && key === 'l') { event.preventDefault(); if (state.view === 'reading') exitReading(); else openReading(); return; }
     if (mod && event.shiftKey && key === 'd') { event.preventDefault(); openDictionaryModal(); return; }

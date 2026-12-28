@@ -21,10 +21,14 @@ La version 7 reste intacte dans `MD7/` (sauvegarde) ; la maquette validée est d
   dossier parent), déplacement d’un document via son bouton ↪, renommage/suppression de dossier
   (confirmation en deux clics) et **export du dossier complet en ZIP** : document fusionné `.md`
   + dossier `images/` avec les images référencées renommées en chemins relatifs.
-- En attente (étapes suivantes du plan validé) : conversions d’import/export (`.docx/.odt/.rtf/
-  .pdf/.tex/.epub…`), dossiers de la médiathèque Fichiers et documents téléchargeables, polices
-  manuelles/système, raccourcis éditables, synchronisation cloud, serveur MD8 Cloud + console
-  d’administration, mises à jour Pi et mini-site OVH.
+- **Conversions d’import/export** (`Ctrl+E` ouvre le choix du format) : export Markdown, HTML
+  autonome, Word `.docx`, OpenDocument `.odt`, RTF, PDF (générateur minimal hors ligne), LaTeX
+  `.tex` et livre EPUB `.epub` ; import `.md/.txt`, `.docx`, `.odt`, `.rtf`, HTML, EPUB et LaTeX
+  par le bouton Importer. Tout est généré localement sans dépendance externe (`src/js/convert.js`,
+  écriture ZIP dans `src/js/zip.js`, lecture ZIP pour les imports).
+- En attente (étapes suivantes du plan validé) : dossiers de la médiathèque Fichiers et documents
+  téléchargeables, polices manuelles/système, raccourcis éditables, synchronisation cloud,
+  serveur MD8 Cloud + console d’administration, mises à jour Pi et mini-site OVH.
 
 ## Ce qui fonctionne dans ce prototype (étape 2 → 3)
 
@@ -190,6 +194,8 @@ MD8/v1/
     js/markdown.js  fonctions Markdown pures (parse, sérialisation, TOC, transformations)
     js/storage.js   couche stockage (SQLite Tauri ou repli localStorage)
     js/lexique.js   dictionnaire hors ligne (définitions, étymologies, famille, paronymes)
+    js/convert.js   conversions import/export (DOCX, ODT, RTF, PDF, LaTeX, EPUB, HTML)
+    js/zip.js       écriture et lecture d’archives ZIP (sans dépendance)
     js/app.js       application (éditeur, bibliothèque, palette, réglages, lecture)
   src-tauri/        coque Tauri 2 + commandes SQLite (rusqlite)
   tests/            auto-checks Node

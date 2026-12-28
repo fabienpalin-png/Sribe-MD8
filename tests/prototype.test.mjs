@@ -8,7 +8,12 @@ import {
 } from '../src/js/markdown.js';
 import { computeStatistics, normalizeMarkdownToText, tokenizeWords, splitSentences, countWordOccurrences } from '../src/js/stats.js';
 import { diffTexts, tokenizeDiff } from '../src/js/diff.js';
-import { buildZip, crc32, dataUrlToBytes } from '../src/js/zip.js';
+import { buildZip, readZip, crc32, dataUrlToBytes } from '../src/js/zip.js';
+import {
+  parseInlineRuns, markdownToHtml, markdownToRtf, markdownToLatex, markdownToDocx,
+  markdownToOdt, markdownToPdf, markdownToEpub, docxToMarkdown, odtToMarkdown,
+  rtfToMarkdown, htmlToMarkdown, epubToMarkdown, texToMarkdown, importDocument
+} from '../src/js/convert.js';
 import { predictCompletions, predictNextWords, currentWordContext, applyCase, isAgreeingCandidate, setDictionary, isDictionaryLoaded, getDictionarySize, isDictionaryWord } from '../src/js/prediction.js';
 
 let failures = 0;
@@ -201,6 +206,79 @@ check('zip contains names', zipLatin.includes('dossier.md') && zipLatin.includes
 check('zip end directory', zipLatin.includes('PK\x05\x06'));
 const pngBytes = dataUrlToBytes('data:image/png;base64,aGVsbG8=');
 check('data url to bytes', new TextDecoder().decode(pngBytes) === 'hello');
+
+// --- Conversions import/export ------------------------------------
+const convMd = '## Sous-titre\n\nUn **gras** et *italique* avec [lien](https://example.org).\n\n- item 1\n- item 2\n\n1. un\n2. deux\n\n> Citation\n\n| A | B |\n|---|---|\n| 1 | 2 |\n\n---\n';
+const convTitle = 'Mon titre éàç';
+const inlineRuns = parseInlineRuns('Un **gras** et *italique* avec `code`');
+check('runs detect bold', inlineRuns.some(r => r.text === 'gras' && r.bold));
+check('runs detect italic', inlineRuns.some(r => r.text === 'italique' && r.italic));
+check('runs detect code', inlineRuns.some(r => r.text === 'code' && r.code));
+
+const convHtml = markdownToHtml(convTitle, convMd);
+check('html doctype', convHtml.startsWith('<!DOCTYPE html>'));
+check('html strong', convHtml.includes('<strong>gras</strong>'));
+check('html table', convHtml.includes('<table><thead><tr><th>A</th><th>B</th>'));
+check('html title', convHtml.includes('<title>Mon titre éàç</title>'));
+
+const convRtf = markdownToRtf(convTitle, convMd);
+check('rtf header', convRtf.startsWith('{\\rtf1\\ansi'));
+check('rtf accent unicode', convRtf.includes('\\u233?'));
+check('rtf import keeps text', rtfToMarkdown(convRtf).includes('Un gras et italique'));
+
+const convTex = markdownToLatex(convTitle, convMd);
+check('tex documentclass', convTex.includes('\\documentclass[11pt,a4paper]{article}'));
+check('tex subsection', convTex.includes('\\subsection{Sous-titre}'));
+check('tex bold and link', convTex.includes('\\textbf{gras}') && convTex.includes('\\href{https://example.org}'));
+check('tex tabular', convTex.includes('\\begin{tabular}{ll}'));
+check('tex import heading', texToMarkdown(convTex).includes('## Sous-titre'));
+
+const convDocx = markdownToDocx(convTitle, convMd);
+check('docx zip signature', convDocx[0] === 0x50 && convDocx[1] === 0x4B);
+const docxEntries = await readZip(convDocx);
+check('docx parts present', docxEntries.has('word/document.xml') && docxEntries.has('word/styles.xml') && docxEntries.has('[Content_Types].xml'));
+check('docx xml wellformed-ish', new TextDecoder().decode(docxEntries.get('word/document.xml')).includes('<w:hyperlink'));
+const docxBack = await docxToMarkdown(convDocx);
+check('docx roundtrip title', docxBack.startsWith('# Mon titre éàç'));
+check('docx roundtrip bold', docxBack.includes('**gras**') && docxBack.includes('*italique*'));
+check('docx roundtrip table', docxBack.includes('| A | B |') && docxBack.includes('| 1 | 2 |'));
+check('docx roundtrip list', docxBack.includes('- item 1') && docxBack.includes('1. un'));
+
+const convOdt = markdownToOdt(convTitle, convMd);
+const odtEntries = await readZip(convOdt);
+check('odt mimetype first', Array.from(odtEntries.keys())[0] === 'mimetype' && new TextDecoder().decode(odtEntries.get('mimetype')) === 'application/vnd.oasis.opendocument.text');
+check('odt content part', odtEntries.has('content.xml') && new TextDecoder().decode(odtEntries.get('content.xml')).includes('<text:h'));
+const odtBack = await odtToMarkdown(convOdt);
+check('odt roundtrip heading', odtBack.includes('# Mon titre éàç') && odtBack.includes('## Sous-titre'));
+check('odt roundtrip inline', odtBack.includes('**gras**') && odtBack.includes('[lien](https://example.org)'));
+check('odt roundtrip lists', odtBack.includes('- item 1\n- item 2') && odtBack.includes('1. un\n2. deux'));
+check('odt roundtrip table', odtBack.includes('| A | B |') && odtBack.includes('| 1 | 2 |'));
+
+const convEpub = markdownToEpub(convTitle, convMd);
+const epubEntries = await readZip(convEpub);
+check('epub mimetype first', Array.from(epubEntries.keys())[0] === 'mimetype' && new TextDecoder().decode(epubEntries.get('mimetype')) === 'application/epub+zip');
+check('epub opf present', epubEntries.has('OEBPS/content.opf') && epubEntries.has('OEBPS/nav.xhtml') && epubEntries.has('OEBPS/chapter.xhtml'));
+const epubBack = await epubToMarkdown(convEpub);
+check('epub roundtrip title', epubBack.includes('# Mon titre éàç'));
+check('epub roundtrip table', epubBack.includes('| A | B |'));
+
+const convPdf = markdownToPdf(convTitle, convMd);
+const pdfHead = new TextDecoder('latin1').decode(convPdf.subarray(0, 8));
+const pdfTail = new TextDecoder('latin1').decode(convPdf.subarray(convPdf.length - 7));
+check('pdf header', pdfHead.startsWith('%PDF-1.4'));
+check('pdf footer', pdfTail.trim().endsWith('%%EOF'));
+check('pdf content stream', new TextDecoder('latin1').decode(convPdf).includes('Tj') && new TextDecoder('latin1').decode(convPdf).includes('/Type /Page'));
+
+check('html import heading and bold', htmlToMarkdown('<html><head><title>T</title></head><body><h1>Un</h1><p><strong>Deux</strong> <a href="https://x.test">lien</a></p></body></html>').includes('# Un') && htmlToMarkdown('<strong>Deux</strong>').includes('**Deux**'));
+const impDocx = await importDocument('mon-fichier.docx', convDocx);
+check('importDocument docx title', impDocx.title === 'Mon titre éàç' && impDocx.markdown.includes('## Sous-titre'));
+const impMd = await importDocument('brouillon.md', '# Titre du fichier\n\nCorps du texte');
+check('importDocument md strips title', impMd.title === 'Titre du fichier' && impMd.markdown === 'Corps du texte');
+const impFallback = await importDocument('sans-titre.txt', 'Juste un paragraphe');
+check('importDocument fallback title', impFallback.title === 'sans-titre' && impFallback.markdown === 'Juste un paragraphe');
+let pdfRejected = false;
+try { await importDocument('doc.pdf', new Uint8Array([1, 2, 3])); } catch (e) { pdfRejected = /PDF/.test(e.message); }
+check('import pdf gives clear error', pdfRejected);
 
 // --- Synonymes -----------------------------------------------------
 const synMod = await import('../src/js/synonyms.js');

@@ -605,8 +605,8 @@
           <button class="mm-item app-menu-item" data-cmd="save" type="button">Enregistrer <span class="key">Ctrl S</span></button>
           <button class="mm-item app-menu-item" data-cmd="save-file" type="button">Enregistrer dans un fichier</button>
           <button class="mm-item app-menu-item" data-cmd="save-file-as" type="button">Enregistrer sous…</button>
-          <button class="mm-item app-menu-item" data-cmd="import-md" type="button">Importer un fichier .md (copie)</button>
-          <button class="mm-item app-menu-item" data-cmd="export-md" type="button">Exporter en .md <span class="key">Ctrl E</span></button>
+          <button class="mm-item app-menu-item" data-cmd="import-md" type="button">Importer un fichier (.md, .docx, .odt, .rtf, HTML, EPUB)</button>
+          <button class="mm-item app-menu-item" data-cmd="export-doc" type="button">Exporter le document (format...) <span class="key">Ctrl E</span></button>
           <button class="mm-item app-menu-item" data-cmd="export-all" type="button">Exporter toutes les données</button>
           <button class="mm-item app-menu-item" data-cmd="quit" type="button">Quitter</button>
         </div>
@@ -721,7 +721,7 @@
     </div>
 
     <!-- Entrées fichiers cachées -->
-    <input type="file" id="import-md-input" accept=".md,.markdown,.txt,text/markdown,text/plain" class="hidden">
+    <input type="file" id="import-md-input" accept=".md,.markdown,.txt,.docx,.odt,.rtf,.html,.htm,.epub,.tex,text/markdown,text/plain,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.oasis.opendocument.text,application/rtf,text/html,application/epub+zip,text/x-tex" class="hidden">
     <input type="file" id="import-data-input" accept=".json,application/json" class="hidden">
     <input type="file" id="image-file-input" accept="image/*" multiple class="hidden">
   </div>
