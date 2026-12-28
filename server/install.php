@@ -30,12 +30,12 @@ if (strlen($password) < 10) {
 try {
     md8_ensure_secret_file();
     $pdo = md8_db();
-    md8_install_schema($pdo);
+    md8_migrate_schema($pdo);
     $hash = password_hash($password, PASSWORD_DEFAULT);
     $stmt = $pdo->prepare(
-        'INSERT INTO md8_users (email, password_hash, created_at, updated_at)
-         VALUES (?, ?, NOW(), NOW())
-         ON DUPLICATE KEY UPDATE password_hash = VALUES(password_hash), updated_at = NOW()'
+        "INSERT INTO md8_users (email, password_hash, role, quota_bytes, created_at, updated_at)
+         VALUES (?, ?, 'admin', 67108864, NOW(), NOW())
+         ON DUPLICATE KEY UPDATE password_hash = VALUES(password_hash), role = 'admin', updated_at = NOW()"
     );
     $stmt->execute([$email, $hash]);
     echo "Installation OK. Compte : " . $email . "\n";

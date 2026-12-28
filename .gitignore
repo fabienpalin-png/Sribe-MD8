@@ -11,3 +11,4 @@ dist/
 *.sqlite-shm
 .DS_Store
 server/*.local.php
+server/backups/*.json

@@ -73,8 +73,16 @@ La version 7 reste intacte dans `MD7/` (sauvegarde) ; la maquette validée est d
   de conflit), `install.php` (CLI : tables MySQL et premier compte), `schema.sql`, exemples de
   configuration locale et `.htaccess`. Validé sur le Pi avec PHP 8.4 + MariaDB (connexion,
   mauvaise authentification 401, pull/push, conflit 409, jeton). Voir `server/README.md`.
-- En attente (étapes suivantes du plan validé) : console d’administration OVH/Pi, mises à jour Pi
-  et mini-site OVH.
+- **Console d’administration** (`server/admin.php`) : connexion admin par session + CSRF, santé des
+  hôtes (`hosts.local.php`), utilisateurs (création, rôles, quotas 1–2048 Mo, mot de passe,
+  suppression), invitations de test (`invite.php?code=…` avec e-mail imposé/note/durée),
+  appareils de synchronisation (suivi et révocation → `403`), sauvegardes JSON téléchargeables,
+  journal d’audit. Quota appliqué au `push` (`413`) et appareils suivis dans `sync.php`.
+  Validé sur le Pi : connexion, création d’invitation, inscription par invitation, révocation
+  d’appareil, sauvegarde, audit.
+- **Aide** : se referme automatiquement dès qu’une autre action est déclenchée (clic hors aide,
+  palette, onglet, raccourci clavier) et le bouton `?` bascule ouverture/fermeture.
+- En attente (étapes suivantes du plan validé) : mises à jour Pi et mini-site OVH.
 
 ## Ce qui fonctionne dans ce prototype (étape 2 → 3)
 

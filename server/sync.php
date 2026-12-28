@@ -14,10 +14,14 @@ try {
 
 $body = md8_read_json_body();
 $action = (string) ($_GET['action'] ?? $body['action'] ?? '');
+$deviceId = trim((string) ($body['deviceId'] ?? ''));
 
 try {
     $pdo = md8_db();
     $userId = (int) $user['id'];
+    if (!md8_touch_device($pdo, $userId, $deviceId)) {
+        md8_json_response(403, ['ok' => false, 'error' => 'Appareil revoque.']);
+    }
 
     if ($action === 'pull') {
         $stmt = $pdo->prepare('SELECT revision, data FROM md8_workspaces WHERE user_id = ? LIMIT 1');
@@ -49,6 +53,10 @@ try {
     if (strlen($json) > MD8_MAX_WORKSPACE_BYTES) {
         md8_json_response(413, ['ok' => false, 'error' => 'Espace de synchronisation trop volumineux.']);
     }
+    $quota = (int) ($user['quota_bytes'] ?? 67108864);
+    if ($quota > 0 && strlen($json) > $quota) {
+        md8_json_response(413, ['ok' => false, 'error' => 'Quota de stockage depasse.']);
+    }
 
     // Cree la ligne si elle n'existe pas encore (sans ecraser une ligne existante).
     $init = $pdo->prepare('INSERT IGNORE INTO md8_workspaces (user_id, revision, data, updated_at) VALUES (?, 0, NULL, NOW())');
@@ -75,6 +83,7 @@ try {
     $upd = $pdo->prepare('UPDATE md8_workspaces SET revision = ?, data = ?, updated_at = NOW() WHERE user_id = ?');
     $upd->execute([$nextRevision, $json, $userId]);
     $pdo->commit();
+    md8_audit($pdo, (string) $user['email'], 'sync.push', 'user:' . $userId . ' dev:' . $deviceId, 'revision=' . $nextRevision . ' octets=' . strlen($json));
 
     md8_json_response(200, ['ok' => true, 'revision' => $nextRevision]);
 } catch (Throwable $e) {

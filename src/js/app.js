@@ -775,6 +775,7 @@ function beginShortcutCapture(actionId) {
 }
 
 function runShortcutAction(id) {
+  if (state.helpOpen && id !== 'help') closeHelpView();
   switch (id) {
     case 'source': if (state.view !== 'editor') showView('editor'); setSourceMode(!state.sourceMode); return true;
     case 'settings': toggleSettingsDrawer(); return true;
@@ -788,7 +789,7 @@ function runShortcutAction(id) {
     case 'find': if (state.view !== 'editor') showView('editor'); openFindReplace(); return true;
     case 'history': openHistoryModal(); return true;
     case 'proof': openProofreadPanel('corrections'); return true;
-    case 'help': showHelp(); return true;
+    case 'help': if (state.helpOpen) closeHelpView(); else showHelp(); return true;
     case 'fullscreen': toggleFullscreen(); return true;
     default: return false;
   }
@@ -5519,7 +5520,7 @@ async function renderImagesPanel() {
 
   const folderList = $('media-folder-list');
   if (folderList) {
-    const folderHtml = renderMediaFolderRows(basePath, 0);
+    const folderHtml = renderMediaFolderRows(base, 0);
     folderList.innerHTML = folderHtml;
     folderList.classList.toggle('hidden', !folderHtml);
   }
@@ -9414,7 +9415,13 @@ function bindEvents() {
   const helpPanelCloseBtn = $('help-panel-close-btn');
   if (helpPanelCloseBtn) helpPanelCloseBtn.addEventListener('click', closeContextPanel);
   const helpOpenBtn = $('help-open-btn');
-  if (helpOpenBtn) helpOpenBtn.addEventListener('click', function () { openHelpPanel(false); });
+  if (helpOpenBtn) helpOpenBtn.addEventListener('click', function () { if (state.helpOpen) closeHelpView(); else openHelpPanel(false); });
+  document.addEventListener('click', function (event) {
+    if (!state.helpOpen) return;
+    const target = event.target;
+    if (target && target.closest && (target.closest('#help-view') || target.closest('#help-open-btn'))) return;
+    closeHelpView();
+  }, true);
   const helpViewToc = $('help-view-toc');
   if (helpViewToc) {
     helpViewToc.addEventListener('click', function (event) {

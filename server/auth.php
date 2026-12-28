@@ -29,6 +29,7 @@ try {
     $stmt->execute([$email]);
     $user = $stmt->fetch();
     if (!$user || !password_verify($password, (string) $user['password_hash'])) {
+        md8_audit($pdo, $email, 'auth.login_failed', $email);
         md8_json_response(401, ['ok' => false, 'success' => false, 'error' => 'Identifiants invalides.']);
     }
     // Rehash silencieux si PHP a fait evoluer l'algorithme par defaut.
@@ -37,6 +38,7 @@ try {
         $upd->execute([password_hash($password, PASSWORD_DEFAULT), (int) $user['id']]);
     }
     $token = md8_token_issue((int) $user['id'], (string) $user['email']);
+    md8_audit($pdo, (string) $user['email'], 'auth.login', (string) $user['email']);
     md8_json_response(200, [
         'ok' => true,
         'success' => true,

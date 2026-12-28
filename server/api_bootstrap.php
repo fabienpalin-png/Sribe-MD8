@@ -221,13 +221,18 @@ function md8_require_auth(): array
         md8_json_response(401, ['ok' => false, 'error' => 'Jeton invalide ou expire.']);
     }
     $pdo = md8_db();
-    $stmt = $pdo->prepare('SELECT id, email FROM md8_users WHERE id = ? LIMIT 1');
+    $stmt = $pdo->prepare('SELECT id, email, role, quota_bytes FROM md8_users WHERE id = ? LIMIT 1');
     $stmt->execute([(int) $payload['uid']]);
     $user = $stmt->fetch();
     if (!$user) {
         md8_json_response(401, ['ok' => false, 'error' => 'Compte introuvable.']);
     }
-    return ['id' => (int) $user['id'], 'email' => (string) $user['email']];
+    return [
+        'id' => (int) $user['id'],
+        'email' => (string) $user['email'],
+        'role' => (string) ($user['role'] ?? 'user'),
+        'quota_bytes' => (int) ($user['quota_bytes'] ?? 67108864),
+    ];
 }
 
 function md8_install_schema(PDO $pdo): void
@@ -237,6 +242,8 @@ function md8_install_schema(PDO $pdo): void
             id INT UNSIGNED NOT NULL AUTO_INCREMENT,
             email VARCHAR(190) NOT NULL,
             password_hash VARCHAR(255) NOT NULL,
+            role ENUM(\'admin\',\'user\') NOT NULL DEFAULT \'user\',
+            quota_bytes BIGINT UNSIGNED NOT NULL DEFAULT 67108864,
             created_at DATETIME NOT NULL,
             updated_at DATETIME NOT NULL,
             PRIMARY KEY (id),
@@ -253,6 +260,111 @@ function md8_install_schema(PDO $pdo): void
             CONSTRAINT fk_md8_workspaces_user FOREIGN KEY (user_id) REFERENCES md8_users (id) ON DELETE CASCADE
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci'
     );
+    $pdo->exec(
+        'CREATE TABLE IF NOT EXISTS md8_devices (
+            id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+            user_id INT UNSIGNED NOT NULL,
+            device_id VARCHAR(120) NOT NULL,
+            label VARCHAR(190) NOT NULL DEFAULT \'\',
+            first_seen DATETIME NOT NULL,
+            last_seen DATETIME NOT NULL,
+            revoked_at DATETIME NULL,
+            PRIMARY KEY (id),
+            UNIQUE KEY uniq_md8_device (user_id, device_id),
+            CONSTRAINT fk_md8_devices_user FOREIGN KEY (user_id) REFERENCES md8_users (id) ON DELETE CASCADE
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci'
+    );
+    $pdo->exec(
+        'CREATE TABLE IF NOT EXISTS md8_invitations (
+            id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+            code VARCHAR(96) NOT NULL,
+            email VARCHAR(190) NULL,
+            note VARCHAR(255) NOT NULL DEFAULT \'\',
+            created_by INT UNSIGNED NULL,
+            created_at DATETIME NOT NULL,
+            expires_at DATETIME NULL,
+            used_at DATETIME NULL,
+            used_by INT UNSIGNED NULL,
+            PRIMARY KEY (id),
+            UNIQUE KEY uniq_md8_invitation_code (code)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci'
+    );
+    $pdo->exec(
+        'CREATE TABLE IF NOT EXISTS md8_audit_log (
+            id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+            actor VARCHAR(190) NOT NULL DEFAULT \'\',
+            action VARCHAR(80) NOT NULL,
+            target VARCHAR(255) NOT NULL DEFAULT \'\',
+            details TEXT NULL,
+            ip VARCHAR(45) NOT NULL DEFAULT \'\',
+            created_at DATETIME NOT NULL,
+            PRIMARY KEY (id),
+            KEY idx_md8_audit_created (created_at)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci'
+    );
+}
+
+function md8_column_exists(PDO $pdo, string $table, string $column): bool
+{
+    $stmt = $pdo->prepare('SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND COLUMN_NAME = ?');
+    $stmt->execute([$table, $column]);
+    return (int) $stmt->fetchColumn() > 0;
+}
+
+function md8_migrate_schema(PDO $pdo): void
+{
+    md8_install_schema($pdo);
+    if (!md8_column_exists($pdo, 'md8_users', 'role')) {
+        $pdo->exec("ALTER TABLE md8_users ADD COLUMN role ENUM('admin','user') NOT NULL DEFAULT 'user' AFTER password_hash");
+        // Le premier compte existant devient administrateur pour pouvoir ouvrir la console.
+        $pdo->exec("UPDATE md8_users SET role = 'admin' WHERE id = (SELECT id FROM (SELECT MIN(id) AS id FROM md8_users) AS first_user)");
+    }
+    if (!md8_column_exists($pdo, 'md8_users', 'quota_bytes')) {
+        $pdo->exec('ALTER TABLE md8_users ADD COLUMN quota_bytes BIGINT UNSIGNED NOT NULL DEFAULT 67108864 AFTER role');
+    }
+}
+
+function md8_audit(PDO $pdo, string $actor, string $action, string $target = '', string $details = ''): void
+{
+    try {
+        $stmt = $pdo->prepare('INSERT INTO md8_audit_log (actor, action, target, details, ip, created_at) VALUES (?, ?, ?, ?, ?, NOW())');
+        $stmt->execute([
+            substr($actor, 0, 190),
+            substr($action, 0, 80),
+            substr($target, 0, 255),
+            $details !== '' ? $details : null,
+            substr((string) ($_SERVER['REMOTE_ADDR'] ?? ''), 0, 45),
+        ]);
+    } catch (Throwable $e) {
+        error_log('MD8 audit error: ' . $e->getMessage());
+    }
+}
+
+/**
+ * Enregistre l'appareil qui synchronise et indique s'il est autorise.
+ * Retourne false si l'appareil a ete revoque par l'administration.
+ */
+function md8_touch_device(PDO $pdo, int $userId, string $deviceId): bool
+{
+    $deviceId = trim($deviceId);
+    if ($deviceId === '') {
+        return true;
+    }
+    $deviceId = substr($deviceId, 0, 120);
+    $stmt = $pdo->prepare('SELECT id, revoked_at FROM md8_devices WHERE user_id = ? AND device_id = ? LIMIT 1');
+    $stmt->execute([$userId, $deviceId]);
+    $row = $stmt->fetch();
+    if ($row) {
+        if ($row['revoked_at'] !== null) {
+            return false;
+        }
+        $upd = $pdo->prepare('UPDATE md8_devices SET last_seen = NOW() WHERE id = ?');
+        $upd->execute([(int) $row['id']]);
+        return true;
+    }
+    $ins = $pdo->prepare('INSERT INTO md8_devices (user_id, device_id, label, first_seen, last_seen, revoked_at) VALUES (?, ?, \'\', NOW(), NOW(), NULL)');
+    $ins->execute([$userId, $deviceId]);
+    return true;
 }
 
 function md8_empty_workspace(): array

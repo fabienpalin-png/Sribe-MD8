@@ -1,10 +1,12 @@
 -- ScribeMD 8 Cloud - schema MySQL / MariaDB
--- Utilisable manuellement ; install.php cree aussi ces tables.
+-- Utilisable manuellement ; install.php cree et migre aussi ces tables.
 
 CREATE TABLE IF NOT EXISTS md8_users (
   id INT UNSIGNED NOT NULL AUTO_INCREMENT,
   email VARCHAR(190) NOT NULL,
   password_hash VARCHAR(255) NOT NULL,
+  role ENUM('admin','user') NOT NULL DEFAULT 'user',
+  quota_bytes BIGINT UNSIGNED NOT NULL DEFAULT 67108864,
   created_at DATETIME NOT NULL,
   updated_at DATETIME NOT NULL,
   PRIMARY KEY (id),
@@ -18,4 +20,43 @@ CREATE TABLE IF NOT EXISTS md8_workspaces (
   updated_at DATETIME NOT NULL,
   PRIMARY KEY (user_id),
   CONSTRAINT fk_md8_workspaces_user FOREIGN KEY (user_id) REFERENCES md8_users (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS md8_devices (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  user_id INT UNSIGNED NOT NULL,
+  device_id VARCHAR(120) NOT NULL,
+  label VARCHAR(190) NOT NULL DEFAULT '',
+  first_seen DATETIME NOT NULL,
+  last_seen DATETIME NOT NULL,
+  revoked_at DATETIME NULL,
+  PRIMARY KEY (id),
+  UNIQUE KEY uniq_md8_device (user_id, device_id),
+  CONSTRAINT fk_md8_devices_user FOREIGN KEY (user_id) REFERENCES md8_users (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS md8_invitations (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  code VARCHAR(96) NOT NULL,
+  email VARCHAR(190) NULL,
+  note VARCHAR(255) NOT NULL DEFAULT '',
+  created_by INT UNSIGNED NULL,
+  created_at DATETIME NOT NULL,
+  expires_at DATETIME NULL,
+  used_at DATETIME NULL,
+  used_by INT UNSIGNED NULL,
+  PRIMARY KEY (id),
+  UNIQUE KEY uniq_md8_invitation_code (code)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS md8_audit_log (
+  id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  actor VARCHAR(190) NOT NULL DEFAULT '',
+  action VARCHAR(80) NOT NULL,
+  target VARCHAR(255) NOT NULL DEFAULT '',
+  details TEXT NULL,
+  ip VARCHAR(45) NOT NULL DEFAULT '',
+  created_at DATETIME NOT NULL,
+  PRIMARY KEY (id),
+  KEY idx_md8_audit_created (created_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
