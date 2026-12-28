@@ -11,6 +11,7 @@ import { storage, newId } from './storage.js';
 import { diffTexts } from './diff.js';
 import { buildZip, dataUrlToBytes } from './zip.js';
 import { markdownToHtml, markdownToRtf, markdownToLatex, markdownToDocx, markdownToOdt, markdownToPdf, markdownToEpub, importDocument } from './convert.js';
+import { SHORTCUT_DEFS, DEFAULT_SHORTCUTS, comboFromKeyEvent, formatShortcutCombo, mergeShortcuts, findShortcutConflict, actionForCombo } from './shortcuts.js';
 import { computeStatistics, formatDecimal, escapeRegExp, countWordOccurrences } from './stats.js';
 import { predictCompletions, predictNextWords, currentWordContext, setDictionary, isDictionaryLoaded, isDictionaryWord } from './prediction.js';
 
@@ -97,6 +98,11 @@ const state = {
   contextLink: null,
   images: [],
   attachments: [],
+  customFonts: [],
+  fontFaces: {},
+  pendingFontDeleteId: '',
+  shortcuts: mergeShortcuts(null),
+  shortcutCapture: null,
   mediaFolders: [],
   mediaFolderPath: '',
   pendingAttachmentDeleteId: '',
@@ -176,6 +182,11 @@ async function loadSettings() {
   try { state.docFolders = JSON.parse(await storage.getSetting('doc_folders_v1', '{}')) || {}; } catch (e) { state.docFolders = {}; }
   try { state.customFolders = JSON.parse(await storage.getSetting('custom_folders_v1', '[]')) || []; } catch (e) { state.customFolders = []; }
   try { state.mediaFolders = JSON.parse(await storage.getSetting('media_folders_v1', '[]')) || []; } catch (e) { state.mediaFolders = []; }
+  try {
+    const parsedShortcuts = JSON.parse(await storage.getSetting('shortcuts_v1', '{}'));
+    state.shortcuts = mergeShortcuts(parsedShortcuts);
+  } catch (e) { state.shortcuts = mergeShortcuts(null); }
+  state.customFonts = await storage.listFonts();
 }
 
 async function saveSetting(key, value) {
@@ -183,24 +194,274 @@ async function saveSetting(key, value) {
   await storage.setSetting('ui_' + key, String(value));
 }
 
-function applySettings() {
-  const s = state.settings;
-  document.documentElement.classList.toggle('dark', s.theme === 'dark');
-  const root = document.documentElement.style;
-  const fonts = {
+const SYSTEM_FONTS = ['Georgia', 'Garamond', 'Palatino Linotype', 'Book Antiqua', 'Times New Roman', 'Cambria', 'Segoe UI', 'Calibri', 'Arial', 'Helvetica', 'Verdana', 'Tahoma', 'Trebuchet MS', 'Consolas', 'Courier New'];
+const FONT_MIMES = { ttf: 'font/ttf', otf: 'font/otf', woff: 'font/woff', woff2: 'font/woff2' };
+const MAX_FONT_BYTES = 5 * 1024 * 1024;
+
+function fontCssFamily(meta) {
+  if (!meta) return 'ScribeFont';
+  return meta.cssFamily || ('ScribeFont_' + String(meta.id || '').replace(/[^A-Za-z0-9_]/g, '_'));
+}
+
+function customFontById(id) {
+  return (state.customFonts || []).find(function (meta) { return meta.id === id; }) || null;
+}
+
+function registerFontFace(meta, dataUrl) {
+  if (!meta || !dataUrl || typeof FontFace === 'undefined' || !document.fonts || !document.fonts.add) {
+    return Promise.resolve(false);
+  }
+  try {
+    const bytes = dataUrlToBytes(dataUrl);
+    const face = new FontFace(fontCssFamily(meta), bytes.buffer);
+    return face.load().then(function () {
+      document.fonts.add(face);
+      state.fontFaces[meta.id] = face;
+      return true;
+    }).catch(function () { return false; });
+  } catch (e) {
+    return Promise.resolve(false);
+  }
+}
+
+async function registerCustomFonts() {
+  const list = state.customFonts || [];
+  for (let i = 0; i < list.length; i++) {
+    const meta = list[i];
+    try {
+      const full = await storage.getFont(meta.id);
+      if (full && full.data) await registerFontFace(meta, full.data);
+    } catch (e) { /* police ignoree */ }
+  }
+}
+
+function fontStackFor(value) {
+  const builtins = {
     serif: "var(--serif)",
     sans: "var(--sans)",
     mono: "var(--mono)",
     dys: "'OpenDyslexic', var(--sans)"
   };
-  root.setProperty('--app-font', fonts[s.font] || fonts.serif);
+  if (builtins[value]) return builtins[value];
+  if (value && value.indexOf('sys:') === 0) {
+    const name = value.slice(4).trim().replace(/["\\]/g, '');
+    if (name) return '"' + name + '", var(--serif)';
+  }
+  if (value && value.indexOf('custom:') === 0) {
+    const meta = customFontById(value.slice(7));
+    if (meta) return '"' + fontCssFamily(meta) + '", var(--serif)';
+  }
+  return builtins.serif;
+}
+
+function populateFontSelects(selectedValue) {
+  const value = selectedValue || state.settings.font || 'serif';
+  const systemNames = SYSTEM_FONTS.slice();
+  if (value.indexOf('sys:') === 0) {
+    const current = value.slice(4).trim();
+    if (current && systemNames.indexOf(current) === -1) systemNames.unshift(current);
+  }
+  let html = '<option value="serif">Serif (Literata)</option>' +
+    '<option value="sans">Sans</option>' +
+    '<option value="mono">Mono</option>' +
+    '<option value="dys">Dyslexie (OpenDyslexic)</option>' +
+    '<optgroup label="Polices système">' + systemNames.map(function (name) {
+      return '<option value="sys:' + escapeHtml(name) + '">' + escapeHtml(name) + ' (système)</option>';
+    }).join('') + '</optgroup>';
+  const customFonts = state.customFonts || [];
+  if (customFonts.length) {
+    html += '<optgroup label="Polices importées (manuelles)">' + customFonts.map(function (meta) {
+      return '<option value="custom:' + escapeHtml(meta.id) + '">' + escapeHtml(meta.name || 'Police') + '</option>';
+    }).join('') + '</optgroup>';
+  }
+  ['set-font', 'reading-font'].forEach(function (id) {
+    const select = $(id);
+    if (!select) return;
+    select.innerHTML = html;
+    select.value = value;
+    if (select.value !== value) select.value = 'serif';
+  });
+}
+
+function renderFontCustomList() {
+  const host = $('font-custom-list');
+  const count = $('font-custom-count');
+  const list = state.customFonts || [];
+  if (count) count.textContent = list.length ? list.length + (list.length > 1 ? ' polices' : ' police') : '';
+  if (!host) return;
+  if (!list.length) {
+    host.innerHTML = '<p class="tool-hint">Aucune police importée.</p>';
+    return;
+  }
+  host.innerHTML = list.map(function (meta) {
+    const id = meta.id;
+    const active = state.settings.font === 'custom:' + id;
+    const armed = state.pendingFontDeleteId === id;
+    return '<div class="font-custom-row' + (active ? ' is-active' : '') + '">' +
+      '<span class="font-custom-name" style="font-family:\'' + escapeHtml(fontCssFamily(meta)) + '\', var(--serif)">' + escapeHtml(meta.name || 'Police') + '</span>' +
+      '<div class="font-custom-row-actions">' +
+        '<button class="btn btn-' + (active ? 'accent' : 'ghost') + '" type="button" data-font-action="use" data-font-id="' + escapeHtml(id) + '">' + (active ? 'Active' : 'Utiliser') + '</button>' +
+        '<button class="btn btn-quiet' + (armed ? ' is-armed' : '') + '" type="button" data-font-action="delete" data-font-id="' + escapeHtml(id) + '">' + (armed ? 'Confirmer ?' : 'Supprimer') + '</button>' +
+      '</div>' +
+    '</div>';
+  }).join('');
+}
+
+function renderShortcutsEditor() {
+  const host = $('shortcut-editor-list');
+  if (!host) return;
+  host.innerHTML = SHORTCUT_DEFS.map(function (def) {
+    const combo = state.shortcuts[def.id] || def.defaultCombo;
+    const capturing = Boolean(state.shortcutCapture && state.shortcutCapture.action === def.id);
+    const isDefault = combo === def.defaultCombo;
+    return '<div class="shortcut-editor-row' + (capturing ? ' is-capturing' : '') + '">' +
+      '<span class="shortcut-editor-label">' + escapeHtml(def.label) + '</span>' +
+      '<button type="button" class="shortcut-editor-key" data-shortcut-action="' + def.id + '" title="Cliquer puis appuyer sur la nouvelle combinaison">' +
+        (capturing ? 'Appuyez sur les touches…' : escapeHtml(formatShortcutCombo(combo))) +
+      '</button>' +
+      '<button type="button" class="lib-icon-btn" data-shortcut-reset="' + def.id + '" title="Raccourci par défaut"' + (isDefault ? ' disabled' : '') + '>↺</button>' +
+    '</div>';
+  }).join('');
+}
+
+function endShortcutCapture() {
+  if (state.shortcutCapture && state.shortcutCapture.handler) {
+    document.removeEventListener('keydown', state.shortcutCapture.handler, true);
+  }
+  state.shortcutCapture = null;
+}
+
+function persistShortcuts() {
+  return storage.setSetting('shortcuts_v1', JSON.stringify(state.shortcuts));
+}
+
+function beginShortcutCapture(actionId) {
+  endShortcutCapture();
+  const handler = function (event) {
+    if (!comboFromKeyEvent(event)) return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (event.stopImmediatePropagation) event.stopImmediatePropagation();
+    if (event.key === 'Escape' && !event.ctrlKey && !event.altKey && !event.metaKey && !event.shiftKey) {
+      endShortcutCapture();
+      renderShortcutsEditor();
+      return;
+    }
+    const combo = comboFromKeyEvent(event);
+    const conflict = findShortcutConflict(state.shortcuts, combo, actionId);
+    if (conflict) {
+      endShortcutCapture();
+      renderShortcutsEditor();
+      infoDialog('Raccourci déjà utilisé', formatShortcutCombo(combo) + ' est déjà attribué à « ' + conflict.label + ' ». Modifiez d’abord cet autre raccourci.');
+      return;
+    }
+    state.shortcuts[actionId] = combo;
+    persistShortcuts();
+    endShortcutCapture();
+    renderShortcutsEditor();
+  };
+  state.shortcutCapture = { action: actionId, handler: handler };
+  document.addEventListener('keydown', handler, true);
+  renderShortcutsEditor();
+}
+
+function runShortcutAction(id) {
+  switch (id) {
+    case 'source': if (state.view !== 'editor') showView('editor'); setSourceMode(!state.sourceMode); return true;
+    case 'settings': toggleSettingsDrawer(); return true;
+    case 'palette': openPalette('commands'); return true;
+    case 'docs': openPalette('docs'); return true;
+    case 'save': saveManual(); return true;
+    case 'export': openExportDialog(); return true;
+    case 'new-doc': newDocument(); return true;
+    case 'reading': if (state.view === 'reading') exitReading(); else openReading(); return true;
+    case 'dictionary': openDictionaryModal(); return true;
+    case 'find': if (state.view !== 'editor') showView('editor'); openFindReplace(); return true;
+    case 'history': openHistoryModal(); return true;
+    case 'proof': openProofreadPanel('corrections'); return true;
+    case 'help': showHelp(); return true;
+    case 'fullscreen': toggleFullscreen(); return true;
+    default: return false;
+  }
+}
+
+async function applySystemFont(name) {
+  const clean = String(name == null ? '' : name).trim().replace(/["\\]/g, '');
+  if (!clean) return;
+  await saveSetting('font', 'sys:' + clean);
+  applySettings();
+}
+
+async function handleFontImportFile(file) {
+  if (!file) return;
+  if (file.size > MAX_FONT_BYTES) {
+    await infoDialog('Police trop volumineuse', 'La taille maximale est de 5 Mo par police.');
+    return;
+  }
+  const match = String(file.name || '').match(/\.([A-Za-z0-9]+)$/);
+  const ext = match ? match[1].toLowerCase() : '';
+  if (!FONT_MIMES[ext]) {
+    await infoDialog('Format de police non reconnu', 'Utilisez un fichier .ttf, .otf, .woff ou .woff2.');
+    return;
+  }
+  try {
+    const dataUrl = await readFileAsDataUrl(file);
+    const id = newId('font');
+    const baseName = String(file.name || 'Police').replace(/\.[^.]+$/, '') || 'Police';
+    const cssFamily = 'ScribeFont_' + id.replace(/[^A-Za-z0-9_]/g, '_');
+    const meta = {
+      id: id,
+      name: baseName,
+      fileName: file.name || (baseName + '.' + ext),
+      mime: file.type || FONT_MIMES[ext],
+      size: file.size || 0,
+      createdAt: Date.now(),
+      cssFamily: cssFamily
+    };
+    const loaded = await registerFontFace(meta, dataUrl);
+    if (!loaded) {
+      await infoDialog('Police illisible', 'Le fichier « ' + (file.name || 'police') + ' » n’a pas pu être chargé comme police.');
+      return;
+    }
+    const saved = await storage.saveFont(Object.assign({}, meta, { data: dataUrl }));
+    state.customFonts = await storage.listFonts();
+    state.pendingFontDeleteId = '';
+    await saveSetting('font', 'custom:' + saved.id);
+    applySettings();
+  } catch (error) {
+    await infoDialog('Import de police impossible', String(error && error.message ? error.message : error));
+  }
+}
+
+async function deleteCustomFont(id) {
+  if (!id) return;
+  const wasCurrent = state.settings.font === 'custom:' + id;
+  const face = state.fontFaces[id];
+  if (face && document.fonts && typeof document.fonts.delete === 'function') {
+    try { document.fonts.delete(face); } catch (e) { /* ignore */ }
+  }
+  delete state.fontFaces[id];
+  await storage.deleteFont(id);
+  state.customFonts = await storage.listFonts();
+  state.pendingFontDeleteId = '';
+  if (wasCurrent) await saveSetting('font', 'serif');
+  applySettings();
+}
+
+function applySettings() {
+  const s = state.settings;
+  document.documentElement.classList.toggle('dark', s.theme === 'dark');
+  const root = document.documentElement.style;
+  root.setProperty('--app-font', fontStackFor(s.font));
   root.setProperty('--app-size', s.size + 'px');
   root.setProperty('--app-lh', String(s.lh / 100));
   const page = $('editor-page');
   if (page) page.style.width = 'min(' + s.width + 'rem, 100%)';
 
+  populateFontSelects(s.font);
+  renderFontCustomList();
+  renderShortcutsEditor();
   const set = function (id, value) { const el = $(id); if (el) el.value = value; };
-  set('set-font', s.font);
   set('set-size', s.size);
   set('set-lh', s.lh);
   set('set-width', s.width);
@@ -6224,15 +6485,23 @@ async function exportAllData() {
     const full = await storage.getAttachment(attachmentMetas[i].id);
     if (full) files.push(full);
   }
+  const fontMetas = await storage.listFonts();
+  const fonts = [];
+  for (let i = 0; i < fontMetas.length; i++) {
+    const full = await storage.getFont(fontMetas[i].id);
+    if (full) fonts.push(full);
+  }
   const payload = {
     app: 'ScribeMD 8',
-    version: 3,
+    version: 4,
     exportedAt: new Date().toISOString(),
     settings: state.settings,
+    shortcuts: state.shortcuts,
     mediaFolders: state.mediaFolders || [],
     documents: docs,
     images: images,
-    files: files
+    files: files,
+    fonts: fonts
   };
   downloadText('scribemd8-export-' + new Date().toISOString().slice(0, 10) + '.json', JSON.stringify(payload, null, 2), 'application/json');
 }
@@ -6244,10 +6513,15 @@ async function importAllData(file) {
   const docs = Array.isArray(payload.documents) ? payload.documents : [];
   const images = Array.isArray(payload.images) ? payload.images : [];
   const files = Array.isArray(payload.files) ? payload.files : [];
-  if (!docs.length && !images.length && !files.length) { await infoDialog('Import terminé', 'Aucun document dans ce fichier.'); return; }
-  const ok = await confirmDialog('Restaurer un export', 'Importer ' + docs.length + ' document(s), ' + images.length + ' image(s) et ' + files.length + ' fichier(s) depuis ce fichier ? Les éléments de même identifiant seront remplacés.', 'Importer', false);
+  const fonts = Array.isArray(payload.fonts) ? payload.fonts : [];
+  if (!docs.length && !images.length && !files.length && !fonts.length) { await infoDialog('Import terminé', 'Aucun document dans ce fichier.'); return; }
+  const ok = await confirmDialog('Restaurer un export', 'Importer ' + docs.length + ' document(s), ' + images.length + ' image(s), ' + files.length + ' fichier(s) et ' + fonts.length + ' police(s) depuis ce fichier ? Les éléments de même identifiant seront remplacés.', 'Importer', false);
   if (!ok) return;
   await flushSave();
+  if (payload.shortcuts && typeof payload.shortcuts === 'object') {
+    state.shortcuts = mergeShortcuts(payload.shortcuts);
+    await persistShortcuts();
+  }
   if (Array.isArray(payload.mediaFolders)) {
     const merged = new Set((state.mediaFolders || []).concat(payload.mediaFolders).map(normalizeFolderPath).filter(Boolean));
     state.mediaFolders = Array.from(merged);
@@ -6263,6 +6537,14 @@ async function importAllData(file) {
     try { await storage.saveAttachment(attachment); } catch (e) { /* continue */ }
   }
   if (files.length) await ensureAttachmentsLoaded();
+  for (const font of fonts) {
+    if (!font || !font.id || !font.data) continue;
+    try { await storage.saveFont(font); } catch (e) { /* continue */ }
+  }
+  if (fonts.length) {
+    state.customFonts = await storage.listFonts();
+    await registerCustomFonts();
+  }
   for (const doc of docs) {
     if (!doc || !doc.id) continue;
     const saved = await storage.saveDoc({
@@ -6282,7 +6564,8 @@ async function importAllData(file) {
     await openDoc(state.docs[0].id, { skipSave: true });
   }
   updateLibraryCounts();
-  await infoDialog('Import terminé', docs.length + ' document(s), ' + images.length + ' image(s) et ' + files.length + ' fichier(s) importé(s).');
+  applySettings();
+  await infoDialog('Import terminé', docs.length + ' document(s), ' + images.length + ' image(s), ' + files.length + ' fichier(s) et ' + fonts.length + ' police(s) importé(s).');
 }
 
 async function importMarkdownFile(file) {
@@ -6898,7 +7181,7 @@ function renderHelpTool() {
     '<p><strong>Insertion :</strong> accessible par <code>/</code>, clic droit ou <kbd>Ctrl</kbd>+<kbd>K</kbd> : seule la tuile correspondante (lien, tableau ou image) s’affiche dans la colonne de droite.</p>' +
     '<p><strong>Import / export :</strong> <kbd>Ctrl</kbd>+<kbd>E</kbd> ouvre le choix du format d’export : Markdown (.md), HTML, Word (.docx), OpenDocument (.odt), RTF, PDF, LaTeX et EPUB. Le bouton Importer accepte aussi les fichiers .md, .txt, .docx, .odt, .rtf, HTML, EPUB et LaTeX ; le titre est repris du premier titre et le contenu est converti en Markdown.</p>' +
     '<p><strong>Aide et À propos :</strong> bouton <kbd>?</kbd> en haut à droite.</p>' +
-    '<p><strong>Raccourcis :</strong> <kbd>Ctrl</kbd>+<kbd>Z</kbd> annuler · <kbd>Ctrl</kbd>+<kbd>F</kbd> rechercher (Stats) · <kbd>Ctrl</kbd>+<kbd>H</kbd> historique · <kbd>Ctrl</kbd>+<kbd>K</kbd> palette · <kbd>Ctrl</kbd>+<kbd>P</kbd> documents · <kbd>Ctrl</kbd>+<kbd>S</kbd> enregistrer · <kbd>Ctrl</kbd>+<kbd>E</kbd> exporter · <kbd>Ctrl</kbd>+<kbd>L</kbd> lecture · <kbd>Ctrl</kbd>+<kbd>R</kbd> relecteur · <kbd>Ctrl</kbd>+<kbd>Maj</kbd>+<kbd>M</kbd> code brut · <kbd>Ctrl</kbd>+<kbd>Maj</kbd>+<kbd>D</kbd> dictionnaire · <kbd>Ctrl</kbd>+<kbd>,</kbd> paramètres · <kbd>F1</kbd> aide · <kbd>F11</kbd> plein écran · <kbd>Échap</kbd> fermer.</p>' +
+    '<p><strong>Raccourcis :</strong> <kbd>Ctrl</kbd>+<kbd>Z</kbd> annuler · <kbd>Ctrl</kbd>+<kbd>F</kbd> rechercher (Stats) · <kbd>Ctrl</kbd>+<kbd>H</kbd> historique · <kbd>Ctrl</kbd>+<kbd>K</kbd> palette · <kbd>Ctrl</kbd>+<kbd>P</kbd> documents · <kbd>Ctrl</kbd>+<kbd>S</kbd> enregistrer · <kbd>Ctrl</kbd>+<kbd>E</kbd> exporter · <kbd>Ctrl</kbd>+<kbd>L</kbd> lecture · <kbd>Ctrl</kbd>+<kbd>R</kbd> relecteur · <kbd>Ctrl</kbd>+<kbd>Maj</kbd>+<kbd>M</kbd> code brut · <kbd>Ctrl</kbd>+<kbd>Maj</kbd>+<kbd>D</kbd> dictionnaire · <kbd>Ctrl</kbd>+<kbd>,</kbd> paramètres · <kbd>F1</kbd> aide · <kbd>F11</kbd> plein écran · <kbd>Échap</kbd> fermer. Tous ces raccourcis sont modifiables dans Paramètres › Raccourcis clavier (clic sur la touche, puis nouvelle combinaison).</p>' +
     '<p><strong>Stockage :</strong> vos documents et images restent sur cet appareil (SQLite dans l’application, repli localStorage dans le navigateur).</p>';
 }
 
@@ -7580,6 +7863,85 @@ function bindEvents() {
   $('set-lh').addEventListener('input', function (event) { saveSetting('lh', parseInt(event.target.value, 10)); applySettings(); });
   $('set-width').addEventListener('input', function (event) { saveSetting('width', parseInt(event.target.value, 10)); applySettings(); });
   $('set-theme').addEventListener('change', function (event) { saveSetting('theme', event.target.value).then(applySettings); });
+  const fontSystemApply = $('set-font-system-apply');
+  if (fontSystemApply) {
+    fontSystemApply.addEventListener('click', function () {
+      const input = $('set-font-system-input');
+      if (input) applySystemFont(input.value);
+    });
+  }
+  const fontSystemInput = $('set-font-system-input');
+  if (fontSystemInput) {
+    fontSystemInput.addEventListener('keydown', function (event) {
+      if (event.key === 'Enter') { event.preventDefault(); applySystemFont(fontSystemInput.value); }
+    });
+  }
+  const fontImportBtn = $('font-import-btn');
+  if (fontImportBtn) {
+    fontImportBtn.addEventListener('click', function () {
+      const input = $('font-file-input');
+      if (input) { input.value = ''; input.click(); }
+    });
+  }
+  const fontFileInput = $('font-file-input');
+  if (fontFileInput) {
+    fontFileInput.addEventListener('change', async function (event) {
+      const file = event.target.files && event.target.files[0];
+      event.target.value = '';
+      if (file) await handleFontImportFile(file);
+    });
+  }
+  const fontCustomList = $('font-custom-list');
+  if (fontCustomList) {
+    fontCustomList.addEventListener('click', async function (event) {
+      const btn = event.target.closest('[data-font-action]');
+      if (!btn) return;
+      const action = btn.getAttribute('data-font-action');
+      const id = btn.getAttribute('data-font-id');
+      if (!id) return;
+      if (action === 'use') {
+        state.pendingFontDeleteId = '';
+        await saveSetting('font', 'custom:' + id);
+        applySettings();
+      } else if (action === 'delete') {
+        if (state.pendingFontDeleteId !== id) {
+          state.pendingFontDeleteId = id;
+          renderFontCustomList();
+        } else {
+          await deleteCustomFont(id);
+        }
+      }
+    });
+  }
+  const shortcutEditorList = $('shortcut-editor-list');
+  if (shortcutEditorList) {
+    shortcutEditorList.addEventListener('click', function (event) {
+      const keyBtn = event.target.closest('[data-shortcut-action]');
+      if (keyBtn) {
+        beginShortcutCapture(keyBtn.getAttribute('data-shortcut-action'));
+        return;
+      }
+      const resetBtn = event.target.closest('[data-shortcut-reset]');
+      if (resetBtn) {
+        const id = resetBtn.getAttribute('data-shortcut-reset');
+        const def = SHORTCUT_DEFS.find(function (item) { return item.id === id; });
+        if (def) {
+          state.shortcuts[id] = def.defaultCombo;
+          persistShortcuts();
+          renderShortcutsEditor();
+        }
+      }
+    });
+  }
+  const shortcutsResetAll = $('shortcuts-reset-all-btn');
+  if (shortcutsResetAll) {
+    shortcutsResetAll.addEventListener('click', function () {
+      endShortcutCapture();
+      state.shortcuts = mergeShortcuts(null);
+      persistShortcuts();
+      renderShortcutsEditor();
+    });
+  }
 
   // Lecture
   $('reading-exit-btn').addEventListener('click', exitReading);
@@ -7861,31 +8223,19 @@ function bindEvents() {
     });
   });
 
-  // Clavier global
+  // Clavier global (raccourcis modifiables dans Paramètres > Raccourcis clavier)
   document.addEventListener('keydown', function (event) {
-    const key = String(event.key || '').toLowerCase();
-    const mod = event.ctrlKey || event.metaKey;
-    if (mod && event.shiftKey && key === 'm') { event.preventDefault(); if (state.view !== 'editor') showView('editor'); setSourceMode(!state.sourceMode); return; }
-    if (mod && key === ',') { event.preventDefault(); toggleSettingsDrawer(); return; }
+    if (state.shortcutCapture) return;
+    const combo = comboFromKeyEvent(event);
+    const actionId = combo ? actionForCombo(state.shortcuts, combo) : '';
+    if (actionId) {
+      if (runShortcutAction(actionId)) { event.preventDefault(); return; }
+    }
     if (state.view === 'reading' && state.readingPagesEnabled && (event.key === 'ArrowRight' || event.key === 'ArrowLeft')) {
       event.preventDefault();
       showReadingPage(state.readingPageIndex + (event.key === 'ArrowRight' ? 1 : -1));
       return;
     }
-    if (mod && key === 'k') { event.preventDefault(); openPalette('commands'); return; }
-    if (mod && key === 'p') { event.preventDefault(); openPalette('docs'); return; }
-    if (mod && key === 's') { event.preventDefault(); saveManual(); return; }
-    if (mod && key === 'e') { event.preventDefault(); openExportDialog(); return; }
-    if (mod && key === 'n') { event.preventDefault(); newDocument(); return; }
-    if (mod && key === 'l') { event.preventDefault(); if (state.view === 'reading') exitReading(); else openReading(); return; }
-    if (mod && event.shiftKey && key === 'd') { event.preventDefault(); openDictionaryModal(); return; }
-    if (mod && key === 'f') { event.preventDefault(); if (state.view !== 'editor') showView('editor'); openFindReplace(); return; }
-    if (mod && key === 'h') { event.preventDefault(); openHistoryModal(); return; }
-    if (mod && key === 'r') { event.preventDefault(); openProofreadPanel('corrections'); return; }
-    if (mod && key === 'z') { return; /* laisse le navigateur annuler dans le texte */
-    }
-    if (event.key === 'F1') { event.preventDefault(); showHelp(); return; }
-    if (event.key === 'F11') { event.preventDefault(); toggleFullscreen(); return; }
     if (event.key === 'Escape') {
       const readingOptions = $('reading-options');
       if (readingOptions && !readingOptions.classList.contains('hidden')) { readingOptions.classList.add('hidden'); $('reading-aa-btn').setAttribute('aria-expanded', 'false'); return; }
@@ -7929,6 +8279,7 @@ function bindEvents() {
 async function init() {
   state.storageMode = await storage.init();
   await loadSettings();
+  await registerCustomFonts();
   applySettings();
   bindEvents();
   if (state.settings.prediction) ensureDictionary();

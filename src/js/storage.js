@@ -6,6 +6,7 @@ const LS_DOCS = 'scribemd8_docs_v1';
 const LS_SETTINGS = 'scribemd8_settings_v1';
 const LS_IMAGES = 'scribemd8_images_v1';
 const LS_FILES = 'scribemd8_files_v1';
+const LS_FONTS = 'scribemd8_fonts_v1';
 
 function hasTauri() {
   try {
@@ -87,6 +88,35 @@ function attachmentMetaOnly(file) {
     size: file.size || 0,
     createdAt: file.createdAt || 0,
     folder: file.folder || ''
+  };
+}
+
+function readLocalFonts() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(LS_FONTS) || '{}');
+    return raw && typeof raw === 'object' ? raw : {};
+  } catch (e) {
+    return {};
+  }
+}
+
+function writeLocalFonts(fonts) {
+  try {
+    localStorage.setItem(LS_FONTS, JSON.stringify(fonts));
+  } catch (e) {
+    throw new Error('Espace de stockage local insuffisant pour enregistrer cette police.');
+  }
+}
+
+function fontMetaOnly(font) {
+  return {
+    id: font.id,
+    name: font.name || 'Police',
+    fileName: font.fileName || '',
+    mime: font.mime || '',
+    size: font.size || 0,
+    createdAt: font.createdAt || 0,
+    cssFamily: font.cssFamily || ('ScribeFont_' + String(font.id || '').replace(/[^A-Za-z0-9_]/g, '_'))
   };
 }
 
@@ -414,6 +444,67 @@ export const storage = {
     const map = readLocalFiles();
     delete map[id];
     writeLocalFiles(map);
+  },
+
+  async listFonts() {
+    if (hasTauri()) {
+      const raw = await this.getSetting('custom_fonts_v1', '[]');
+      try {
+        const list = JSON.parse(raw);
+        return Array.isArray(list) ? list.map(fontMetaOnly).sort(function (a, b) { return (a.name || '').localeCompare(b.name || '', 'fr'); }) : [];
+      } catch (e) {
+        return [];
+      }
+    }
+    return Object.values(readLocalFonts())
+      .map(fontMetaOnly)
+      .sort(function (a, b) { return (a.name || '').localeCompare(b.name || '', 'fr'); });
+  },
+
+  async getFont(id) {
+    if (!id) return null;
+    if (hasTauri()) {
+      const list = await this.listFonts();
+      const meta = list.find(function (item) { return item.id === id; });
+      if (!meta) return null;
+      const data = await this.getSetting('font_data_' + id, '');
+      return Object.assign({}, meta, { data: data || '' });
+    }
+    const font = readLocalFonts()[id];
+    return font ? Object.assign({}, font) : null;
+  },
+
+  async saveFont(font) {
+    if (!font || !font.id) throw new Error('Police invalide.');
+    const record = Object.assign({}, font, { data: font.data || '' });
+    if (hasTauri()) {
+      await this.setSetting('font_data_' + record.id, record.data);
+      const list = await this.listFonts();
+      const meta = fontMetaOnly(record);
+      const index = list.findIndex(function (item) { return item.id === meta.id; });
+      if (index >= 0) list[index] = meta;
+      else list.push(meta);
+      await this.setSetting('custom_fonts_v1', JSON.stringify(list));
+      return meta;
+    }
+    const map = readLocalFonts();
+    map[record.id] = record;
+    writeLocalFonts(map);
+    return fontMetaOnly(record);
+  },
+
+  async deleteFont(id) {
+    if (!id) return;
+    if (hasTauri()) {
+      const list = await this.listFonts();
+      const next = list.filter(function (item) { return item.id !== id; });
+      await this.setSetting('custom_fonts_v1', JSON.stringify(next));
+      await this.setSetting('font_data_' + id, '');
+      return;
+    }
+    const map = readLocalFonts();
+    delete map[id];
+    writeLocalFonts(map);
   }
 };
 

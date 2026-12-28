@@ -10,6 +10,10 @@ import { computeStatistics, normalizeMarkdownToText, tokenizeWords, splitSentenc
 import { diffTexts, tokenizeDiff } from '../src/js/diff.js';
 import { buildZip, readZip, crc32, dataUrlToBytes } from '../src/js/zip.js';
 import {
+  SHORTCUT_DEFS, DEFAULT_SHORTCUTS, comboFromKeyEvent, normalizeShortcutCombo,
+  formatShortcutCombo, mergeShortcuts, findShortcutConflict, actionForCombo
+} from '../src/js/shortcuts.js';
+import {
   parseInlineRuns, markdownToHtml, markdownToRtf, markdownToLatex, markdownToDocx,
   markdownToOdt, markdownToPdf, markdownToEpub, docxToMarkdown, odtToMarkdown,
   rtfToMarkdown, htmlToMarkdown, epubToMarkdown, texToMarkdown, importDocument
@@ -282,6 +286,22 @@ let pdfRejected = false;
 try { await importDocument('doc.pdf', new Uint8Array([1, 2, 3])); } catch (e) { pdfRejected = /PDF/.test(e.message); }
 check('import pdf gives clear error', pdfRejected);
 
+// --- Raccourcis clavier editables ---------------------------------
+const comboCtrlShiftM = comboFromKeyEvent({ key: 'M', ctrlKey: true, shiftKey: true });
+check('shortcut combo event', comboCtrlShiftM === 'Ctrl+Shift+M');
+check('shortcut combo comma', comboFromKeyEvent({ key: ',', ctrlKey: true }) === 'Ctrl+,');
+check('shortcut combo function key', comboFromKeyEvent({ key: 'F11' }) === 'F11');
+check('shortcut ignores modifier alone', comboFromKeyEvent({ key: 'Control', ctrlKey: true }) === '');
+check('shortcut normalize order', normalizeShortcutCombo('shift+ctrl+d') === 'Ctrl+Shift+D');
+check('shortcut format French', formatShortcutCombo('Ctrl+Shift+M') === 'Ctrl+Maj+M');
+check('shortcut defaults complete', SHORTCUT_DEFS.length === Object.keys(DEFAULT_SHORTCUTS).length && DEFAULT_SHORTCUTS.export === 'Ctrl+E');
+const mergedShortcuts = mergeShortcuts({ export: 'alt+e', inconnu: 'Ctrl+Q' });
+check('shortcut merge stored', mergedShortcuts.export === 'Alt+E' && mergedShortcuts.save === 'Ctrl+S' && !Object.prototype.hasOwnProperty.call(mergedShortcuts, 'inconnu'));
+const customShortcuts = mergeShortcuts({ export: 'Alt+E' });
+check('shortcut lookup action', actionForCombo(customShortcuts, 'alt+e') === 'export' && actionForCombo(customShortcuts, 'Ctrl+E') === '');
+check('shortcut conflict detected', findShortcutConflict(customShortcuts, 'Ctrl+S', 'export')?.id === 'save');
+check('shortcut no self conflict', findShortcutConflict(customShortcuts, 'Alt+E', 'export') === null);
+
 // --- Synonymes -----------------------------------------------------
 const synMod = await import('../src/js/synonyms.js');
 const synData = JSON.parse(synMod.SYNONYMS_TEXT);
@@ -347,6 +367,12 @@ const renamedFile = await storage.updateAttachmentMeta('file_test_1', { name: 'M
 check('attachment rename and move', renamedFile.name === 'Manuel.pdf' && renamedFile.folder === '');
 await storage.deleteAttachment('file_test_1');
 check('attachment delete', (await storage.listAttachments()).length === 0 && (await storage.getAttachment('file_test_1')) === null);
+const fontMeta = await storage.saveFont({ id: 'font_test_1', name: 'MaPolice', fileName: 'MaPolice.ttf', mime: 'font/ttf', size: 12, createdAt: 4000, cssFamily: 'ScribeFont_font_test_1', data: 'data:font/ttf;base64,AAAA' });
+check('font save meta', fontMeta.id === 'font_test_1' && fontMeta.cssFamily === 'ScribeFont_font_test_1');
+check('font list', (await storage.listFonts()).some(f => f.id === 'font_test_1' && f.name === 'MaPolice'));
+check('font get data', (await storage.getFont('font_test_1')).data === 'data:font/ttf;base64,AAAA');
+await storage.deleteFont('font_test_1');
+check('font delete', (await storage.listFonts()).length === 0 && (await storage.getFont('font_test_1')) === null);
 await storage.deleteDoc(id);
 check('delete removes doc', (await storage.loadDoc(id)) === null);
 

@@ -164,6 +164,21 @@
                 </select>
               </div>
               <div class="setting-row">
+                <div class="label"><strong>Police système</strong><span>Nom d’une police installée sur l’appareil.</span></div>
+                <div class="font-system-row">
+                  <input class="modal-input" id="set-font-system-input" type="text" placeholder="ex. Garamond" autocomplete="off">
+                  <button class="btn btn-ghost" id="set-font-system-apply" type="button">Utiliser</button>
+                </div>
+              </div>
+              <div class="font-custom-block">
+                <div class="label"><strong>Polices manuelles</strong><span>Importez une police (.ttf, .otf, .woff, .woff2) : elle reste sur cet appareil.</span></div>
+                <div class="font-custom-actions">
+                  <button class="btn btn-ghost" id="font-import-btn" type="button">Importer une police</button>
+                  <span class="img-lib-count" id="font-custom-count"></span>
+                </div>
+                <div class="font-custom-list" id="font-custom-list"></div>
+              </div>
+              <div class="setting-row">
                 <div class="label"><strong>Taille du texte</strong><span>Confort de lecture.</span></div>
                 <div class="app-range"><input type="range" id="set-size" min="15" max="24" step="1"><span id="set-size-val"></span></div>
               </div>
@@ -208,7 +223,11 @@
 
             <section class="setting-card" id="shortcuts-card">
               <h2>Raccourcis clavier</h2>
-              <p class="tool-hint">Annuler : Ctrl+Z · Rechercher : Ctrl+F · Historique : Ctrl+H · Palette : Ctrl+K · Bibliothèque : Ctrl+P · Enregistrer : Ctrl+S · Exporter : Ctrl+E · Lecture : Ctrl+L · Relecteur : Ctrl+R · Code brut : Ctrl+Maj+M · Aide : F1 · Dictionnaire : Ctrl+Maj+D.</p>
+              <p class="tool-hint">Cliquez sur un raccourci puis appuyez sur la nouvelle combinaison. Échap annule la capture.</p>
+              <div class="shortcut-editor-list" id="shortcut-editor-list"></div>
+              <div class="card-actions">
+                <button class="btn btn-quiet" id="shortcuts-reset-all-btn" type="button">Réinitialiser tous les raccourcis</button>
+              </div>
             </section>
 
             <section class="setting-card" id="server-card">
@@ -747,6 +766,7 @@
     <input type="file" id="import-data-input" accept=".json,application/json" class="hidden">
     <input type="file" id="image-file-input" accept="image/*" multiple class="hidden">
     <input type="file" id="file-lib-input" multiple class="hidden">
+    <input type="file" id="font-file-input" accept=".ttf,.otf,.woff,.woff2,font/ttf,font/otf,font/woff,font/woff2" class="hidden">
   </div>
 
   <script type="module" src="js/app.js"></script>

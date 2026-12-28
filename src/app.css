@@ -7172,3 +7172,62 @@ html.dark .side-tab.is-active {
   background: var(--paper-deep);
   color: var(--ink);
 }
+
+/* Polices système et polices manuelles */
+.font-system-row { display: flex; align-items: center; gap: 4px; }
+.font-system-row .modal-input { flex: 1 1 auto; min-width: 0; height: 30px; margin-bottom: 0; }
+.font-system-row .btn { height: 30px; padding: 0 9px; font-size: 10px; }
+.font-custom-block { display: flex; flex-direction: column; gap: 6px; margin: 2px 0 8px; }
+.font-custom-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.font-custom-actions .btn { height: 28px; padding: 0 9px; font-size: 10px; }
+.font-custom-list { display: flex; flex-direction: column; gap: 5px; }
+.font-custom-list .tool-hint { margin: 0; }
+.font-custom-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 5px 6px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: rgba(255, 253, 248, .5);
+}
+html.dark .font-custom-row { background: rgba(255, 255, 255, .03); }
+.font-custom-row.is-active { border-color: var(--accent); background: var(--accent-wash); }
+.font-custom-name { min-width: 0; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.font-custom-row-actions { display: flex; gap: 4px; flex-shrink: 0; }
+.font-custom-row-actions .btn { height: 24px; padding: 0 7px; font-size: 9px; }
+
+/* Raccourcis clavier éditables */
+.shortcut-editor-list { display: flex; flex-direction: column; gap: 4px; margin: 6px 0 8px; }
+.shortcut-editor-row { display: flex; align-items: center; gap: 5px; }
+.shortcut-editor-label {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 10.5px;
+  color: var(--ink-soft);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.shortcut-editor-key {
+  flex: 0 0 auto;
+  min-width: 88px;
+  height: 26px;
+  padding: 0 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--paper-soft);
+  color: var(--ink);
+  font-family: var(--mono);
+  font-size: 9.5px;
+  cursor: pointer;
+}
+.shortcut-editor-key:hover { border-color: var(--accent); }
+.shortcut-editor-row.is-capturing .shortcut-editor-key {
+  border-color: var(--accent);
+  background: var(--accent-wash);
+  color: var(--accent-strong);
+}
+.shortcut-editor-row .lib-icon-btn:disabled { opacity: .35; cursor: default; }
+html.dark .shortcut-editor-key { background: var(--paper-deep); }

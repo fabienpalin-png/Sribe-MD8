@@ -33,9 +33,16 @@ La version 7 reste intacte dans `MD7/` (sauvegarde) ; la maquette validée est d
   inséré dans le texte sous forme de **lien téléchargeable** `[nom](file:<id>)` (clic = téléchargement,
   troisième type « Fichier » dans la tuile Lien, flèche ↓ dans l’éditeur). Les images, fichiers et
   dossiers sont inclus dans l’export/restauration complet des données (JSON).
-- En attente (étapes suivantes du plan validé) : polices manuelles/système, raccourcis éditables,
-  synchronisation cloud, serveur MD8 Cloud + console d’administration, mises à jour Pi et
-  mini-site OVH.
+- **Polices système et manuelles** : choix parmi les polices système courantes ou saisie du nom
+  d’une police installée ; import de polices `.ttf/.otf/.woff/.woff2` (5 Mo max) stockées
+  localement et chargées via l’API `FontFace`, disponibles dans l’éditeur et en mode lecture,
+  aperçu dans la liste, suppression avec retour à Serif.
+- **Raccourcis clavier éditables** : liste de 14 actions dans Paramètres › Raccourcis clavier ;
+  clic sur un raccourci puis combinaison à capturer (Échap annule), détection des conflits,
+  réinitialisation individuelle ou globale, persistance dans `shortcuts_v1` et application
+  immédiate au clavier (les raccourcis par défaut restent disponibles).
+- En attente (étapes suivantes du plan validé) : synchronisation cloud, serveur MD8 Cloud +
+  console d’administration, mises à jour Pi et mini-site OVH.
 
 ## Ce qui fonctionne dans ce prototype (étape 2 → 3)
 
