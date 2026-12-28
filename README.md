@@ -98,6 +98,9 @@ La version 7 reste intacte dans `MD7/` (sauvegarde) ; la maquette validée est d
   contenu en lecture seule, commentaires enregistrés dans `md8_review_comments` et persistants
   après rechargement ; expiration 30 jours par défaut. Sans serveur connecté, repli sur le lien
   autonome `review.html#data=…`. Le bouton est aussi accessible sans commentaire existant.
+- **Retour à la ligne dans un paragraphe** : `Maj+Entrée` insère un `<br>` dans le bloc courant,
+  conservé en Markdown comme saut de ligne du paragraphe (les lignes de continuation sont
+  fusionnées au rechargement et rendues avec `<br>`).
 - En attente : déploiement effectif sur OVH/Pi (mini-site, serveur cloud) et build des binaires
   Windows/macOS/Linux/Android/iOS.
 

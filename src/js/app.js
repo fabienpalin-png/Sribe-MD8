@@ -4500,6 +4500,42 @@ function createBlockAfter(block, type) {
   return el;
 }
 
+function insertSoftLineBreak(block) {
+  if (!block) return;
+  const surface = $('editor-surface');
+  let range = null;
+  try {
+    const sel = window.getSelection();
+    if (sel && sel.rangeCount) {
+      const candidate = sel.getRangeAt(0).cloneRange();
+      if (surface && surface.contains(candidate.commonAncestorContainer) && block.contains(candidate.commonAncestorContainer)) {
+        range = candidate;
+      }
+    }
+  } catch (e) { range = null; }
+  if (!range) {
+    range = document.createRange();
+    range.selectNodeContents(block);
+    range.collapse(false);
+  }
+  range.deleteContents();
+  const br = document.createElement('br');
+  range.insertNode(br);
+  const tail = document.createTextNode('\u200b');
+  if (br.parentNode) br.parentNode.insertBefore(tail, br.nextSibling);
+  const after = document.createRange();
+  after.setStart(tail, 1);
+  after.collapse(true);
+  const sel = window.getSelection();
+  if (sel) { sel.removeAllRanges(); sel.addRange(after); }
+  clearRepeatHighlight(false);
+  invalidateProof();
+  scheduleStatsUpdate();
+  updateToc();
+  markDirty();
+  updateSubline();
+}
+
 function handleEditorKeydown(event) {
   const surface = $('editor-surface');
   if (!surface) return;
@@ -4602,6 +4638,12 @@ function handleEditorKeydown(event) {
       }
     }
     if (state.settings.liveMd !== false) setTimeout(function () { autoFormatInline(block); }, 0);
+    return;
+  }
+
+  if (event.key === 'Enter' && event.shiftKey) {
+    event.preventDefault();
+    insertSoftLineBreak(block);
     return;
   }
 
@@ -8455,7 +8497,7 @@ function renderHelpTool() {
   const kSave = shortcutKbdHtml('save');
   const sections = [
     { id: 'help-md', title: 'Markdown vivant', html:
-      '<p>Tapez <code># </code>, <code>## </code>, <code>&gt; </code>, <code>- </code> puis espace pour transformer le bloc ; <code>---</code> puis Entrée pour un séparateur ; <code>**gras**</code>, <code>*italique*</code>, <code>`code`</code> se forment pendant la frappe. Le mode code brut s’ouvre avec ' + shortcutKbdHtml('source') + ' ou par le menu, et affiche le rappel des codes Markdown dans la colonne de droite.</p>' },
+      '<p>Tapez <code># </code>, <code>## </code>, <code>&gt; </code>, <code>- </code> puis espace pour transformer le bloc ; <code>Maj+Entrée</code> insère un retour à la ligne dans le même paragraphe ; <code>---</code> puis Entrée pour un séparateur ; <code>**gras**</code>, <code>*italique*</code>, <code>`code`</code> se forment pendant la frappe. Le mode code brut s’ouvre avec ' + shortcutKbdHtml('source') + ' ou par le menu, et affiche le rappel des codes Markdown dans la colonne de droite.</p>' },
     { id: 'help-slash', title: 'Menu slash et insertion', html:
       '<p>Tapez <code>/</code> dans le texte pour ouvrir la liste des commandes au niveau du curseur (Titres, Citation, Listes, Séparateur, Gras, Italique, Lien, Image, Tableau, actions). Continuez à taper pour filtrer, flèches pour choisir, Entrée pour valider, Échap pour fermer.</p>' +
       '<p>L’insertion est aussi accessible par clic droit ou ' + kPalette + ' : seule la tuile correspondante (lien, tableau ou image) s’affiche dans la colonne de droite.</p>' },

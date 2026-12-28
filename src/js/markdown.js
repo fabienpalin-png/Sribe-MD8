@@ -49,7 +49,7 @@ export function renderInline(text) {
     }
     return match;
   });
-  return html;
+  return html.replace(/\n/g, '<br>');
 }
 
 const IMAGE_LINE_RE = /^!\[([^\]]*)\]\(([^)\s]+)\)(?:\{([^}]*)\})?\s*$/;
@@ -249,7 +249,19 @@ export function parseMarkdown(markdown) {
     if (match) { blocks.push({ type: 'oli', text: match[1].trim() }); continue; }
     match = line.match(/^\s*[-*+]\s+(.*)$/);
     if (match) { blocks.push({ type: 'li', text: match[1].trim() }); continue; }
-    blocks.push({ type: 'p', text: line.trim() });
+    let paragraphText = line.trim();
+    while (i + 1 < lines.length) {
+      const nextRaw = lines[i + 1];
+      const next = nextRaw.trim();
+      if (!next) break;
+      if (next.indexOf('|') !== -1) break;
+      if (/^(#{1,4})\s/.test(next) || /^>\s?/.test(next) || /^\s*[-*+]\s+/.test(next) || /^\s*\d+\.\s+/.test(next)) break;
+      if (/^\s*(---+|\*\*\*+|___+)\s*$/.test(next)) break;
+      if (parseImageMarkdown(next)) break;
+      paragraphText += '\n' + next;
+      i += 1;
+    }
+    blocks.push({ type: 'p', text: paragraphText });
   }
   if (blocks.length === 0) blocks.push({ type: 'p', text: '' });
   return blocks;
