@@ -8,6 +8,7 @@ import {
 } from '../src/js/markdown.js';
 import { computeStatistics, normalizeMarkdownToText, tokenizeWords, splitSentences, countWordOccurrences } from '../src/js/stats.js';
 import { diffTexts, tokenizeDiff } from '../src/js/diff.js';
+import { buildZip, crc32, dataUrlToBytes } from '../src/js/zip.js';
 import { predictCompletions, predictNextWords, currentWordContext, applyCase, isAgreeingCandidate, setDictionary, isDictionaryLoaded, getDictionarySize, isDictionaryWord } from '../src/js/prediction.js';
 
 let failures = 0;
@@ -189,6 +190,17 @@ const diffReplace = diffTexts('Le chat noir.', 'Le chien blanc.');
 check('diff remplacement', diffReplace.some(o => o.type === 'del' && o.text.trim() === 'chat') && diffReplace.some(o => o.type === 'add' && o.text.trim() === 'chien') && diffReplace.some(o => o.type === 'del' && o.text.trim().startsWith('noir')));
 const diffJoin = diffTexts('un deux trois', 'un trois').filter(o => o.type !== 'del').map(o => o.text).join('');
 check('diff preserves new text', diffJoin === 'un trois');
+
+// --- ZIP (export de dossier) --------------------------------------
+check('zip crc32 reference', crc32(new TextEncoder().encode('123456789')) === 0xCBF43926);
+const zipBytes = buildZip([{ name: 'dossier.md', data: '# Titre\n\nTexte' }, { name: 'images/photo.png', data: new Uint8Array([137, 80, 78, 71]) }]);
+check('zip local signature', zipBytes[0] === 0x50 && zipBytes[1] === 0x4B && zipBytes[2] === 0x03 && zipBytes[3] === 0x04);
+check('zip not empty', zipBytes.length > 120);
+const zipLatin = Buffer.from(zipBytes).toString('latin1');
+check('zip contains names', zipLatin.includes('dossier.md') && zipLatin.includes('images/photo.png'));
+check('zip end directory', zipLatin.includes('PK\x05\x06'));
+const pngBytes = dataUrlToBytes('data:image/png;base64,aGVsbG8=');
+check('data url to bytes', new TextDecoder().decode(pngBytes) === 'hello');
 
 // --- Synonymes -----------------------------------------------------
 const synMod = await import('../src/js/synonyms.js');

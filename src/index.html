@@ -84,6 +84,17 @@
               <button class="switch-new left-action-btn" id="side-new-doc-btn" type="button" title="Nouveau document">+ Nouveau</button>
               <button class="switch-new left-action-btn" id="side-import-md-btn" type="button" title="Importer un fichier">Importer</button>
             </div>
+            <div class="doc-folder-row">
+              <button class="lib-icon-btn" id="doc-folder-up-btn" type="button" title="Dossier parent" aria-label="Dossier parent">↑</button>
+              <span class="doc-folder-path" id="doc-folder-path">Racine</span>
+              <button class="lib-icon-btn wide" id="doc-folder-new-btn" type="button" title="Créer un sous-dossier">+ Dossier</button>
+              <button class="lib-icon-btn wide" id="doc-folder-export-btn" type="button" title="Exporter le dossier complet en ZIP">Exporter</button>
+            </div>
+            <div class="folder-create-row hidden" id="folder-create-row">
+              <input class="lib-side-rename-input" id="folder-create-input" type="text" placeholder="Nom du dossier…" autocomplete="off">
+              <button class="lib-icon-btn" id="folder-create-ok" type="button" title="Créer">OK</button>
+              <button class="lib-icon-btn" id="folder-create-cancel" type="button" title="Annuler">✕</button>
+            </div>
             <div class="switch-list side-doc-list" id="doc-switch-list"></div>
           </div>
 

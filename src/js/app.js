@@ -9,6 +9,7 @@ import {
 } from './markdown.js';
 import { storage, newId } from './storage.js';
 import { diffTexts } from './diff.js';
+import { buildZip, dataUrlToBytes } from './zip.js';
 import { computeStatistics, formatDecimal, escapeRegExp, countWordOccurrences } from './stats.js';
 import { predictCompletions, predictNextWords, currentWordContext, setDictionary, isDictionaryLoaded, isDictionaryWord } from './prediction.js';
 
@@ -50,6 +51,9 @@ const state = {
   sourceMode: false,
   leftTab: 'documents',
   pendingDocAction: null,
+  docFolders: {},
+  customFolders: [],
+  docFolderPath: '',
   rightPanelTab: 'toc',
   previousRightTab: 'toc',
   contextPanel: null,
@@ -164,6 +168,8 @@ async function loadSettings() {
   s.tocWidth = parseInt(await storage.getSetting('ui_tocWidth', '232'), 10) || 232;
   state.panelSide = (await storage.getSetting('ui_panelSide', s.panels ? 'true' : 'false')) === 'true';
   state.panelToc = (await storage.getSetting('ui_panelToc', s.panels ? 'true' : 'false')) === 'true';
+  try { state.docFolders = JSON.parse(await storage.getSetting('doc_folders_v1', '{}')) || {}; } catch (e) { state.docFolders = {}; }
+  try { state.customFolders = JSON.parse(await storage.getSetting('custom_folders_v1', '[]')) || []; } catch (e) { state.customFolders = []; }
 }
 
 async function saveSetting(key, value) {
@@ -460,39 +466,295 @@ function applyLeftTab() {
   if (title) title.textContent = state.leftTab === 'params' ? 'Paramètres' : 'Bibliothèque';
 }
 
+function normalizeFolderPath(value) {
+  return String(value == null ? '' : value).split('/').map(function (part) { return part.trim(); }).filter(Boolean).join('/');
+}
+
+function folderParent(path) {
+  const parts = normalizeFolderPath(path).split('/').filter(Boolean);
+  parts.pop();
+  return parts.join('/');
+}
+
+function folderDisplayName(path) {
+  const parts = normalizeFolderPath(path).split('/').filter(Boolean);
+  return parts.length ? parts[parts.length - 1] : 'Racine';
+}
+
+function allFolderPaths() {
+  const set = {};
+  function addPath(raw) {
+    const path = normalizeFolderPath(raw);
+    if (!path) return;
+    let cur = '';
+    path.split('/').forEach(function (part) {
+      cur = cur ? cur + '/' + part : part;
+      set[cur] = true;
+    });
+  }
+  (state.customFolders || []).forEach(addPath);
+  Object.keys(state.docFolders || {}).forEach(function (id) { addPath(state.docFolders[id]); });
+  return Object.keys(set).sort(function (a, b) { return a.localeCompare(b, 'fr'); });
+}
+
+function childFolders(path) {
+  const base = normalizeFolderPath(path);
+  const prefix = base ? base + '/' : '';
+  return allFolderPaths().filter(function (folder) {
+    if (!base) return folder.indexOf('/') === -1;
+    return folder.indexOf(prefix) === 0 && folder.slice(prefix.length).indexOf('/') === -1;
+  });
+}
+
+function folderDocs(path, recursive) {
+  const base = normalizeFolderPath(path);
+  return state.docs.filter(function (doc) {
+    const folder = normalizeFolderPath(state.docFolders[doc.id] || '');
+    if (!base) return recursive ? true : folder === '';
+    return recursive ? (folder === base || folder.indexOf(base + '/') === 0) : folder === base;
+  });
+}
+
+async function persistDocFolders() {
+  await storage.setSetting('doc_folders_v1', JSON.stringify(state.docFolders || {}));
+  await storage.setSetting('custom_folders_v1', JSON.stringify(state.customFolders || []));
+}
+
 function renderDocSwitcher() {
   const host = $('doc-switch-list');
   if (!host) return;
+  const basePath = normalizeFolderPath(state.docFolderPath);
+  const pathEl = $('doc-folder-path');
+  if (pathEl) pathEl.textContent = basePath ? basePath.split('/').join(' › ') : 'Racine';
+  const upBtn = $('doc-folder-up-btn');
+  if (upBtn) upBtn.disabled = !basePath;
   const searchEl = $('side-library-search');
-  const query = normalizeText(searchEl ? searchEl.value : '');
-  const items = state.docs.filter(function (doc) {
-    return !query || normalizeText((doc.title || '') + ' ' + (doc.preview || '')).indexOf(query) !== -1;
+  const query = searchEl ? normalizeText(searchEl.value || '') : '';
+  const folders = query ? [] : childFolders(basePath);
+  const docs = query
+    ? state.docs.filter(function (doc) { return normalizeText((doc.title || '') + ' ' + (doc.preview || '')).indexOf(query) !== -1; })
+    : folderDocs(basePath, false);
+  let html = '';
+  folders.forEach(function (folder) {
+    const name = folderDisplayName(folder);
+    const count = folderDocs(folder, true).length;
+    const armed = state.pendingDocAction && state.pendingDocAction.type === 'folder-delete' && state.pendingDocAction.id === folder;
+    html += '<div class="folder-row lib-side-item" data-folder="' + escapeHtml(folder) + '">' +
+      '<button type="button" class="folder-open-btn" data-folder-open-btn="' + escapeHtml(folder) + '">' +
+        '<span class="folder-symbol" aria-hidden="true">▸</span>' +
+        '<span class="folder-name">' + escapeHtml(name) + '</span>' +
+        '<span class="folder-count">' + count + '</span>' +
+      '</button>' +
+      '<div class="lib-side-actions">' +
+        '<button type="button" class="lib-icon-btn" data-folder-action="rename" data-folder="' + escapeHtml(folder) + '" title="Renommer le dossier">✎</button>' +
+        '<button type="button" class="lib-icon-btn danger' + (armed ? ' is-armed' : '') + '" data-folder-action="delete" data-folder="' + escapeHtml(folder) + '" title="Supprimer le dossier">' + (armed ? 'Confirmer ?' : '✕') + '</button>' +
+      '</div>' +
+    '</div>';
   });
-  if (!items.length) {
-    host.innerHTML = '<div class="side-empty">' + (query ? 'Aucun document ne correspond à cette recherche.' : 'Aucun document. Créez-en un ou importez un fichier .md.') + '</div>';
-    return;
+  if (!docs.length && !folders.length) {
+    if (!html) html = '<div class="side-empty">' + (query ? 'Aucun document ne correspond à cette recherche.' : 'Ce dossier est vide. Créez un document ou un sous-dossier.') + '</div>';
   }
-  host.innerHTML = items.map(function (doc) {
+  docs.forEach(function (doc) {
     const active = state.current && doc.id === state.current.id;
     const words = wordCountOfDoc(doc);
     const armedTrash = state.pendingDocAction && state.pendingDocAction.type === 'trash' && state.pendingDocAction.id === doc.id;
-    return '<div class="switch-item lib-side-item' + (active ? ' is-active' : '') + '" data-doc-id="' + escapeHtml(doc.id) + '">' +
+    const folder = normalizeFolderPath(state.docFolders[doc.id] || '');
+    const folderMeta = query && folder ? ' · ' + escapeHtml(folder) : '';
+    html += '<div class="switch-item lib-side-item' + (active ? ' is-active' : '') + '" data-doc-id="' + escapeHtml(doc.id) + '">' +
       '<div class="lib-side-top">' +
         '<span class="switch-glyph" aria-hidden="true"><i></i><i></i><i></i></span>' +
         '<span class="lib-side-main">' +
           '<span class="switch-title">' + escapeHtml(doc.title || 'Sans titre') + '</span>' +
-          '<span class="switch-meta">' + escapeHtml(formatRelative(doc.updatedAt)) + ' · ' + words + ' mot' + (words > 1 ? 's' : '') + (doc.pinned ? ' · épinglé' : '') + '</span>' +
+          '<span class="switch-meta">' + escapeHtml(formatRelative(doc.updatedAt)) + ' · ' + words + ' mot' + (words > 1 ? 's' : '') + (doc.pinned ? ' · épinglé' : '') + folderMeta + '</span>' +
         '</span>' +
       '</div>' +
       '<div class="lib-side-actions">' +
         '<button type="button" class="lib-icon-btn" data-doc-action="pin" data-id="' + escapeHtml(doc.id) + '" title="' + (doc.pinned ? 'Désépingler' : 'Épingler') + '">' + (doc.pinned ? '★' : '☆') + '</button>' +
         '<button type="button" class="lib-icon-btn" data-doc-action="duplicate" data-id="' + escapeHtml(doc.id) + '" title="Dupliquer">⧉</button>' +
         '<button type="button" class="lib-icon-btn" data-doc-action="rename" data-id="' + escapeHtml(doc.id) + '" title="Renommer">✎</button>' +
+        '<button type="button" class="lib-icon-btn" data-doc-action="folder" data-id="' + escapeHtml(doc.id) + '" title="Déplacer dans un dossier">↪</button>' +
         '<button type="button" class="lib-icon-btn" data-doc-action="export" data-id="' + escapeHtml(doc.id) + '" title="Exporter en .md">↓</button>' +
         '<button type="button" class="lib-icon-btn danger' + (armedTrash ? ' is-armed' : '') + '" data-doc-action="trash" data-id="' + escapeHtml(doc.id) + '" title="Mettre à la corbeille">' + (armedTrash ? 'Confirmer ?' : '✕') + '</button>' +
       '</div>' +
     '</div>';
+  });
+  host.innerHTML = html;
+}
+
+function startInlineDocFolder(row, doc) {
+  const main = row && row.querySelector ? row.querySelector('.lib-side-main') : null;
+  if (!main || main.querySelector('.doc-folder-select')) return;
+  const meta = main.querySelector('.switch-meta');
+  const select = document.createElement('select');
+  select.className = 'doc-folder-select';
+  select.setAttribute('aria-label', 'Dossier du document');
+  const current = normalizeFolderPath(state.docFolders[doc.id] || '');
+  select.innerHTML = '<option value="">Racine</option>' + allFolderPaths().map(function (folder) {
+    return '<option value="' + escapeHtml(folder) + '"' + (folder === current ? ' selected' : '') + '>' + escapeHtml(folder) + '</option>';
   }).join('');
+  if (meta) meta.replaceWith(select); else main.appendChild(select);
+  select.focus();
+  let done = false;
+  const finish = async function (save) {
+    if (done) return;
+    done = true;
+    if (save) {
+      const target = normalizeFolderPath(select.value);
+      if (target) state.docFolders[doc.id] = target;
+      else delete state.docFolders[doc.id];
+      await persistDocFolders();
+    }
+    renderDocSwitcher();
+  };
+  select.addEventListener('change', function () { finish(true); });
+  select.addEventListener('blur', function () { finish(true); });
+  select.addEventListener('keydown', function (event) {
+    if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); finish(false); }
+  });
+  select.addEventListener('click', function (event) { event.stopPropagation(); });
+}
+
+function startInlineFolderRename(folderRow, folder) {
+  const btn = folderRow && folderRow.querySelector ? folderRow.querySelector('.folder-open-btn') : null;
+  if (!btn) return;
+  const oldName = folderDisplayName(folder);
+  const parent = folderParent(folder);
+  const input = document.createElement('input');
+  input.className = 'lib-side-rename-input folder-rename-input';
+  input.type = 'text';
+  input.value = oldName;
+  input.setAttribute('aria-label', 'Nom du dossier');
+  const nameEl = btn.querySelector('.folder-name');
+  if (nameEl) nameEl.replaceWith(input);
+  input.focus();
+  input.select();
+  let done = false;
+  const finish = async function (save) {
+    if (done) return;
+    done = true;
+    const name = normalizeFolderPath(input.value).replace(/\//g, ' ');
+    if (save && name && name !== oldName) {
+      const nextPath = parent ? parent + '/' + name : name;
+      const oldPrefix = folder + '/';
+      Object.keys(state.docFolders).forEach(function (id) {
+        const current = normalizeFolderPath(state.docFolders[id]);
+        if (current === folder) state.docFolders[id] = nextPath;
+        else if (current.indexOf(oldPrefix) === 0) state.docFolders[id] = nextPath + '/' + current.slice(oldPrefix.length);
+      });
+      state.customFolders = (state.customFolders || []).map(function (item) {
+        const p = normalizeFolderPath(item);
+        if (p === folder) return nextPath;
+        if (p.indexOf(oldPrefix) === 0) return nextPath + '/' + p.slice(oldPrefix.length);
+        return item;
+      });
+      await persistDocFolders();
+    }
+    renderDocSwitcher();
+  };
+  input.addEventListener('keydown', function (event) {
+    if (event.key === 'Enter') { event.preventDefault(); finish(true); }
+    else if (event.key === 'Escape') { event.preventDefault(); finish(false); }
+  });
+  input.addEventListener('click', function (event) { event.stopPropagation(); });
+  input.addEventListener('blur', function () { finish(true); });
+}
+
+async function deleteFolder(path) {
+  const target = normalizeFolderPath(path);
+  if (!target) return;
+  const parent = folderParent(target);
+  const prefix = target + '/';
+  Object.keys(state.docFolders).forEach(function (id) {
+    const current = normalizeFolderPath(state.docFolders[id]);
+    if (current === target) {
+      if (parent) state.docFolders[id] = parent; else delete state.docFolders[id];
+    } else if (current.indexOf(prefix) === 0) {
+      state.docFolders[id] = parent ? parent + '/' + current.slice(prefix.length) : current.slice(prefix.length);
+    }
+  });
+  state.customFolders = (state.customFolders || []).filter(function (item) {
+    const p = normalizeFolderPath(item);
+    return p !== target && p.indexOf(prefix) !== 0;
+  });
+  if (state.docFolderPath === target) state.docFolderPath = parent;
+  await persistDocFolders();
+  renderDocSwitcher();
+}
+
+function safeZipName(name) {
+  return String(name || 'image').replace(/[\\/:*?"<>|]+/g, '_').replace(/\s+/g, ' ').trim() || 'image';
+}
+
+function extensionForMime(mime) {
+  const map = { 'image/png': '.png', 'image/jpeg': '.jpg', 'image/webp': '.webp', 'image/gif': '.gif', 'image/svg+xml': '.svg' };
+  return map[mime] || '.img';
+}
+
+function downloadZipBytes(filename, bytes) {
+  const blob = new Blob([bytes], { type: 'application/zip' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(function () { URL.revokeObjectURL(url); }, 2000);
+}
+
+async function exportCurrentFolder() {
+  await flushSave();
+  const base = normalizeFolderPath(state.docFolderPath);
+  const metas = folderDocs(base, true);
+  if (!metas.length) {
+    await infoDialog('Export du dossier', 'Aucun document dans ce dossier.');
+    return;
+  }
+  await ensureImagesLoaded();
+  const docs = [];
+  const referenced = [];
+  const seenImages = {};
+  for (let i = 0; i < metas.length; i++) {
+    const doc = await storage.loadDoc(metas[i].id);
+    if (!doc) continue;
+    docs.push(doc);
+    const md = String(doc.markdown || '');
+    const matches = md.match(/img:([A-Za-z0-9_-]+)/g) || [];
+    matches.forEach(function (token) {
+      const id = token.slice(4);
+      if (!seenImages[id]) { seenImages[id] = true; referenced.push(id); }
+    });
+  }
+  const imagePaths = {};
+  const entries = [];
+  const usedNames = {};
+  for (let i = 0; i < referenced.length; i++) {
+    const id = referenced[i];
+    const meta = (state.images || []).find(function (item) { return item.id === id; });
+    let name = meta ? safeZipName(meta.name) : id;
+    if (!/\.[A-Za-z0-9]{2,5}$/.test(name)) name += extensionForMime(meta ? meta.mime : '');
+    if (usedNames[name]) {
+      const dot = name.lastIndexOf('.');
+      name = (dot > 0 ? name.slice(0, dot) : name) + '-' + id.slice(-4) + (dot > 0 ? name.slice(dot) : '');
+    }
+    usedNames[name] = true;
+    imagePaths[id] = 'images/' + name;
+    const image = await storage.getImage(id);
+    if (image && image.data) entries.push({ name: 'images/' + name, data: dataUrlToBytes(image.data) });
+  }
+  const mergedParts = docs.map(function (doc) {
+    let md = String(doc.markdown || '').replace(/img:([A-Za-z0-9_-]+)/g, function (match, id) {
+      return imagePaths[id] || match;
+    }).trim();
+    const title = doc.title || 'Sans titre';
+    if (!/^#\s+/.test(md.split('\n')[0] || '')) md = '# ' + title + '\n\n' + md;
+    return md;
+  });
+  const mainName = (base ? folderDisplayName(base) : 'bibliotheque') + '.md';
+  entries.unshift({ name: safeZipName(mainName), data: mergedParts.join('\n\n---\n\n') + '\n' });
+  const zip = buildZip(entries);
+  const zipName = (base ? folderDisplayName(base) : 'bibliotheque') + '-export.zip';
+  downloadZipBytes(safeZipName(zipName), zip);
 }
 
 function renderTrashList() {
@@ -572,6 +834,11 @@ async function createDocRecord(title, markdown) {
     updatedAt: now
   };
   const saved = await storage.saveDoc(doc);
+  const targetFolder = normalizeFolderPath(state.docFolderPath || '');
+  if (targetFolder) {
+    state.docFolders[saved.id] = targetFolder;
+    await persistDocFolders();
+  }
   await refreshDocs();
   return saved;
 }
@@ -6153,8 +6420,80 @@ function bindEvents() {
   if (sideOpenFileBtn) sideOpenFileBtn.addEventListener('click', function () { openLeftTab('documents'); openLinkedFile(); });
   const sideSearch = $('side-library-search');
   if (sideSearch) sideSearch.addEventListener('input', renderDocSwitcher);
+  const folderUpBtn = $('doc-folder-up-btn');
+  if (folderUpBtn) {
+    folderUpBtn.addEventListener('click', function () {
+      if (!state.docFolderPath) return;
+      state.docFolderPath = folderParent(state.docFolderPath);
+      renderDocSwitcher();
+    });
+  }
+  const folderNewBtn = $('doc-folder-new-btn');
+  if (folderNewBtn) {
+    folderNewBtn.addEventListener('click', function () {
+      const row = $('folder-create-row');
+      const input = $('folder-create-input');
+      if (row) row.classList.remove('hidden');
+      if (input) { input.value = ''; input.focus(); }
+    });
+  }
+  const folderCreateCancel = $('folder-create-cancel');
+  if (folderCreateCancel) {
+    folderCreateCancel.addEventListener('click', function () {
+      const row = $('folder-create-row');
+      if (row) row.classList.add('hidden');
+    });
+  }
+  const folderCreateOk = $('folder-create-ok');
+  const folderCreateInput = $('folder-create-input');
+  const createFolderFromInput = async function () {
+    if (!folderCreateInput) return;
+    const name = normalizeFolderPath(folderCreateInput.value).replace(/\//g, ' ');
+    if (!name) return;
+    const path = state.docFolderPath ? state.docFolderPath + '/' + name : name;
+    if (!state.customFolders.includes(path)) state.customFolders.push(path);
+    await persistDocFolders();
+    if (folderCreateInput) folderCreateInput.value = '';
+    const row = $('folder-create-row');
+    if (row) row.classList.add('hidden');
+    renderDocSwitcher();
+  };
+  if (folderCreateOk) folderCreateOk.addEventListener('click', createFolderFromInput);
+  if (folderCreateInput) {
+    folderCreateInput.addEventListener('keydown', function (event) {
+      if (event.key === 'Enter') { event.preventDefault(); createFolderFromInput(); }
+      else if (event.key === 'Escape') { event.preventDefault(); const row = $('folder-create-row'); if (row) row.classList.add('hidden'); }
+    });
+  }
+  const folderExportBtn = $('doc-folder-export-btn');
+  if (folderExportBtn) folderExportBtn.addEventListener('click', exportCurrentFolder);
   $('doc-switch-list').addEventListener('click', async function (event) {
-    if (event.target.closest('.lib-side-rename-input')) return;
+    if (event.target.closest('.lib-side-rename-input') || event.target.closest('.doc-folder-select')) return;
+    const folderActionBtn = event.target.closest('[data-folder-action]');
+    if (folderActionBtn) {
+      event.stopPropagation();
+      const folder = folderActionBtn.getAttribute('data-folder');
+      const action = folderActionBtn.getAttribute('data-folder-action');
+      if (action === 'rename') {
+        startInlineFolderRename(folderActionBtn.closest('.folder-row'), folder);
+      } else if (action === 'delete') {
+        if (state.pendingDocAction && state.pendingDocAction.type === 'folder-delete' && state.pendingDocAction.id === folder) {
+          state.pendingDocAction = null;
+          await deleteFolder(folder);
+        } else {
+          state.pendingDocAction = { type: 'folder-delete', id: folder };
+          renderDocSwitcher();
+        }
+      }
+      return;
+    }
+    const folderOpenBtn = event.target.closest('[data-folder-open-btn]');
+    if (folderOpenBtn) {
+      state.pendingDocAction = null;
+      state.docFolderPath = normalizeFolderPath(folderOpenBtn.getAttribute('data-folder-open-btn'));
+      renderDocSwitcher();
+      return;
+    }
     const actionBtn = event.target.closest('[data-doc-action]');
     if (actionBtn) {
       event.stopPropagation();
@@ -6170,6 +6509,10 @@ function bindEvents() {
         const row = actionBtn.closest('.lib-side-item');
         const doc = state.docs.find(function (d) { return d.id === id; });
         if (row && doc) startInlineDocRename(row, doc);
+      } else if (action === 'folder') {
+        const row = actionBtn.closest('.lib-side-item');
+        const doc = state.docs.find(function (d) { return d.id === id; });
+        if (row && doc) startInlineDocFolder(row, doc);
       } else if (action === 'export') {
         state.pendingDocAction = null;
         await exportDocById(id);

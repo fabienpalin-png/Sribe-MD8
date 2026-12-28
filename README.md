@@ -17,10 +17,14 @@ La version 7 reste intacte dans `MD7/` (sauvegarde) ; la maquette validée est d
   concernée. Aide / À propos s’ouvrent par le bouton **?** de l’en-tête.
 - **Raccourcis** : `Ctrl+F` recherche, `Ctrl+H` historique, `Ctrl+Maj+D` dictionnaire, `Ctrl+Z`
   annuler (natif éditeur).
-- En attente (étapes suivantes du plan validé) : dossiers/sous-dossiers et conversions
-  d’import/export, fichiers téléchargeables, polices manuelles/système, raccourcis éditables,
-  synchronisation cloud, serveur MD8 Cloud + console d’administration, mises à jour Pi et
-  mini-site OVH.
+- **Dossiers Docs** : création de dossiers et sous-dossiers, navigation (Racine / fil d’Ariane /
+  dossier parent), déplacement d’un document via son bouton ↪, renommage/suppression de dossier
+  (confirmation en deux clics) et **export du dossier complet en ZIP** : document fusionné `.md`
+  + dossier `images/` avec les images référencées renommées en chemins relatifs.
+- En attente (étapes suivantes du plan validé) : conversions d’import/export (`.docx/.odt/.rtf/
+  .pdf/.tex/.epub…`), dossiers de la médiathèque Fichiers et documents téléchargeables, polices
+  manuelles/système, raccourcis éditables, synchronisation cloud, serveur MD8 Cloud + console
+  d’administration, mises à jour Pi et mini-site OVH.
 
 ## Ce qui fonctionne dans ce prototype (étape 2 → 3)
 
