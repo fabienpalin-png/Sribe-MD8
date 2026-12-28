@@ -30,31 +30,14 @@
             <span class="dot"></span>
             <span class="label">Prêt</span>
           </span>
-          <button class="icon-btn" id="proofread-btn" type="button" aria-label="Relecteur — corriger l’orthographe et la grammaire" title="Relecteur — correcteur local (Ctrl+R)">
-            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M4 10.5 8 14.5 16 5.5"/>
-              <path d="M15.5 3.5v3M14 5h3" stroke-width="1.3"/>
-            </svg>
-          </button>
-          <button class="icon-btn" id="settings-open-btn" type="button" aria-label="Affichage, police, taille — configuration" title="Affichage, police, taille — Réglages (Ctrl+,)">
-            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true">
-              <path d="M4 6h12M4 10h12M4 14h12"/>
-              <circle cx="7" cy="6" r="1.6" fill="currentColor"/>
-              <circle cx="13" cy="10" r="1.6" fill="currentColor"/>
-              <circle cx="9" cy="14" r="1.6" fill="currentColor"/>
-            </svg>
-          </button>
-          <button class="source-toggle" id="source-toggle-btn" type="button" aria-label="Afficher le code Markdown brut" title="Code Markdown brut (Ctrl+Maj+M)">
-            MD
-          </button>
-          <button class="icon-btn" id="palette-open-btn" type="button" aria-label="Commandes" title="Palette de commandes (Ctrl+K)">
-            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="9" cy="9" r="5.2"/><path d="m13 13 3.5 3.5"/></svg>
+          
+          
+          
+          <button class="icon-btn" id="palette-open-btn" type="button" aria-label="Menu et commandes" title="Menu et commandes (Ctrl+K)">
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M4 6h12M4 10h12M4 14h12"/></svg>
           </button>
           <button class="icon-btn" id="help-open-btn" type="button" aria-label="Aide et à propos" title="Aide et à propos">?</button>
-          <button class="menu-trigger" id="menu-btn" type="button" aria-label="Paramètres" title="Paramètres">
-            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M4 6h12M4 10h12M4 14h8"/></svg>
-            <span>Paramètres</span>
-          </button>
+          
         </div>
       </header>
 
@@ -69,7 +52,6 @@
             </button>
           </div>
           <div class="side-tabs left-tabs" id="left-panel-tabs" role="tablist" aria-label="Bibliothèque et paramètres">
-            <button type="button" class="side-tab is-active" data-left-tab="documents" role="tab" aria-selected="true" title="Documents">Docs <span class="left-tab-count" id="side-doc-count">0</span></button>
             <button type="button" class="side-tab" data-left-tab="files" role="tab" aria-selected="false" title="Images et fichiers">Fichiers <span class="left-tab-count" id="side-image-count">0</span></button>
             <button type="button" class="side-tab" data-left-tab="trash" role="tab" aria-selected="false" title="Corbeille">Corbeille <span class="left-tab-count" id="side-trash-count">0</span></button>
             <button type="button" class="side-tab" data-left-tab="history" role="tab" aria-selected="false" title="Historique des versions">Histo</button>
@@ -85,8 +67,7 @@
               <button class="switch-new left-action-btn" id="side-import-md-btn" type="button" title="Importer un fichier">Importer</button>
             </div>
             <div class="doc-folder-row">
-              <button class="lib-icon-btn" id="doc-folder-up-btn" type="button" title="Dossier parent" aria-label="Dossier parent">↑</button>
-              <span class="doc-folder-path" id="doc-folder-path">Racine</span>
+              <div class="doc-folder-path breadcrumb-path" id="doc-folder-path" aria-label="Dossier courant"></div>
               <button class="lib-icon-btn wide" id="doc-folder-new-btn" type="button" title="Créer un sous-dossier">+ Dossier</button>
               <button class="lib-icon-btn wide" id="doc-folder-export-btn" type="button" title="Exporter le dossier complet en ZIP">Exporter</button>
             </div>
@@ -100,13 +81,11 @@
 
           <div class="left-panel-body hidden" id="left-files-panel">
             <div class="img-lib-toolbar">
-              <button class="btn btn-accent" id="img-lib-import-btn" type="button" title="Importer des images dans le dossier courant">Images</button>
-              <button class="btn btn-ghost" id="file-lib-import-btn" type="button" title="Importer un document téléchargeable dans le dossier courant">Document</button>
+              <button class="btn btn-accent" id="media-import-btn" type="button" title="Importer des images ou des documents dans le dossier courant">Importer</button>
               <span class="img-lib-count" id="img-lib-count"></span>
             </div>
             <div class="doc-folder-row media-folder-row">
-              <button class="lib-icon-btn" id="media-folder-up-btn" type="button" title="Dossier parent" aria-label="Dossier parent">↑</button>
-              <span class="doc-folder-path" id="media-folder-path">Racine</span>
+              <div class="doc-folder-path breadcrumb-path" id="media-folder-path" aria-label="Dossier courant"></div>
               <button class="lib-icon-btn wide" id="media-folder-new-btn" type="button" title="Créer un sous-dossier">+ Dossier</button>
             </div>
             <div class="folder-create-row hidden" id="media-folder-create-row">
@@ -163,21 +142,11 @@
                   <option value="dys">Dyslexie (OpenDyslexic)</option>
                 </select>
               </div>
-              <div class="setting-row">
-                <div class="label"><strong>Police système</strong><span>Nom d’une police installée sur l’appareil.</span></div>
-                <div class="font-system-row">
-                  <input class="modal-input" id="set-font-system-input" type="text" placeholder="ex. Garamond" autocomplete="off">
-                  <button class="btn btn-ghost" id="set-font-system-apply" type="button">Utiliser</button>
-                </div>
+              <div class="font-custom-actions">
+                <button class="btn btn-ghost" id="font-import-btn" type="button" title="Importer une police (.ttf, .otf, .woff, .woff2)">Importer</button>
+                <span class="img-lib-count" id="font-custom-count"></span>
               </div>
-              <div class="font-custom-block">
-                <div class="label"><strong>Polices manuelles</strong><span>Importez une police (.ttf, .otf, .woff, .woff2) : elle reste sur cet appareil.</span></div>
-                <div class="font-custom-actions">
-                  <button class="btn btn-ghost" id="font-import-btn" type="button">Importer une police</button>
-                  <span class="img-lib-count" id="font-custom-count"></span>
-                </div>
-                <div class="font-custom-list" id="font-custom-list"></div>
-              </div>
+              <div class="font-custom-list" id="font-custom-list"></div>
               <div class="setting-row">
                 <div class="label"><strong>Taille du texte</strong><span>Confort de lecture.</span></div>
                 <div class="app-range"><input type="range" id="set-size" min="15" max="24" step="1"><span id="set-size-val"></span></div>
@@ -267,6 +236,12 @@
             </article>
           </div>
           <div class="history-diff-view hidden" id="history-diff-view" aria-live="polite"></div>
+          <div class="help-view hidden" id="help-view">
+            <div class="help-view-inner">
+              <aside class="help-view-toc" id="help-view-toc" aria-label="Sommaire de l'aide"></aside>
+              <main class="help-view-content" id="help-view-content"></main>
+            </div>
+          </div>
           <footer class="editor-foot">
             <span id="foot-status">Local · sauvegarde automatique</span>
             <span class="kbd"><kbd>Ctrl</kbd>+<kbd>K</kbd> Commandes · <kbd>Ctrl</kbd>+<kbd>S</kbd> Enregistrer</span>
@@ -291,6 +266,15 @@
             <div class="toc-progress">
               <div class="bar"><i id="toc-progress-bar"></i></div>
               <span id="toc-progress-text">0 mot</span>
+            </div>
+            <div class="stats-search-card toc-search-card">
+              <div class="toc-find-title">Rechercher</div>
+              <input class="modal-input" id="toc-find" type="search" placeholder="Rechercher dans le document." autocomplete="off" aria-label="Rechercher dans le document">
+              <div class="toc-find-actions">
+                <button class="btn btn-ghost" id="toc-find-count-btn" type="button">Compter</button>
+                <button class="btn btn-ghost" id="toc-find-clear-btn" type="button">Effacer</button>
+              </div>
+              <p id="toc-find-result" class="tool-status"></p>
             </div>
           </div>
 
@@ -469,6 +453,27 @@
             </div>
           </div>
 
+          <div class="right-panel-body hidden" id="md-cheatsheet">
+            <div class="context-tile-head"><strong>Rappel Markdown</strong></div>
+            <div class="md-cheat-list">
+              <div><code># Titre</code><span>Titre 1 (##, ###, ####)</span></div>
+              <div><code>**gras**</code><span>Gras</span></div>
+              <div><code>*italique*</code><span>Italique</span></div>
+              <div><code>~~barré~~</code><span>Barré</span></div>
+              <div><code>`code`</code><span>Code en ligne</span></div>
+              <div><code>&gt; citation</code><span>Citation</span></div>
+              <div><code>- élément</code><span>Liste à puces</span></div>
+              <div><code>1. élément</code><span>Liste numérotée</span></div>
+              <div><code>---</code><span>Séparateur</span></div>
+              <div><code>[texte](https://…)</code><span>Lien externe</span></div>
+              <div><code>[titre](doc:id)</code><span>Lien vers un document</span></div>
+              <div><code>[nom](file:id)</code><span>Document téléchargeable</span></div>
+              <div><code>![alt](img:id)</code><span>Image locale</span></div>
+              <div><code>| A | B |</code><span>Tableau GFM</span></div>
+              <div><code>[^1]</code><span>Note de bas de page</span></div>
+            </div>
+          </div>
+
           <div class="right-panel-body hidden" id="help-panel">
             <div class="context-tile-head">
               <button class="tool-back-btn" id="help-panel-close-btn" type="button">← Retour</button>
@@ -486,7 +491,11 @@
         <!-- Poignées de redimensionnement et boutons d'affichage des panneaux -->
         <div class="col-resizer col-resizer-side" id="resize-side" role="separator" aria-orientation="vertical" aria-label="Redimensionner le panneau Documents" tabindex="0" title="Glisser pour redimensionner · double-clic pour réinitialiser"></div>
         <div class="col-resizer col-resizer-toc" id="resize-toc" role="separator" aria-orientation="vertical" aria-label="Redimensionner le panneau Sommaire" tabindex="0" title="Glisser pour redimensionner · double-clic pour réinitialiser"></div>
-        <button class="panel-reveal panel-reveal-side" id="show-side-btn" type="button" aria-label="Afficher le panneau Documents" title="Afficher le panneau Documents">
+        <div class="mobile-panel-dock" id="mobile-panel-dock" role="group" aria-label="Panneaux">
+        <button type="button" class="mobile-panel-btn" data-mobile-panel="side">Bibliothèque</button>
+        <button type="button" class="mobile-panel-btn" data-mobile-panel="toc">Outils</button>
+      </div>
+      <button class="panel-reveal panel-reveal-side" id="show-side-btn" type="button" aria-label="Afficher le panneau Documents" title="Afficher le panneau Documents">
           <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 4.5 13 10l-5 5.5"/></svg>
         </button>
         <button class="panel-reveal panel-reveal-toc" id="show-toc-btn" type="button" aria-label="Afficher le panneau Sommaire" title="Afficher le panneau Sommaire">
@@ -780,7 +789,7 @@
     <input type="file" id="import-md-input" accept=".md,.markdown,.txt,.docx,.odt,.rtf,.html,.htm,.epub,.tex,text/markdown,text/plain,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.oasis.opendocument.text,application/rtf,text/html,application/epub+zip,text/x-tex" class="hidden">
     <input type="file" id="import-data-input" accept=".json,application/json" class="hidden">
     <input type="file" id="image-file-input" accept="image/*" multiple class="hidden">
-    <input type="file" id="file-lib-input" multiple class="hidden">
+    <input type="file" id="media-import-input" multiple class="hidden">
     <input type="file" id="font-file-input" accept=".ttf,.otf,.woff,.woff2,font/ttf,font/otf,font/woff,font/woff2" class="hidden">
   </div>
 

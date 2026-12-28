@@ -108,6 +108,11 @@ const state = {
   cloudSyncing: false,
   cloudSyncTimer: null,
   cloudStatusOverride: null,
+  expandedDocId: '',
+  dragPayload: null,
+  statsSearchOnly: false,
+  helpOpen: false,
+  mobilePanel: '',
   mediaFolders: [],
   mediaFolderPath: '',
   pendingAttachmentDeleteId: '',
@@ -729,6 +734,7 @@ function endShortcutCapture() {
 }
 
 function persistShortcuts() {
+  refreshShortcutLabels();
   return storage.setSetting('shortcuts_v1', JSON.stringify(state.shortcuts));
 }
 
@@ -845,6 +851,73 @@ async function deleteCustomFont(id) {
   applySettings();
 }
 
+const CMD_SHORTCUT_ACTIONS = {
+  'new-doc': 'new-doc',
+  'open-library': 'docs',
+  'save': 'save',
+  'export-doc': 'export',
+  'find-replace': 'find',
+  'relecteur': 'proof',
+  'dictionary': 'dictionary',
+  'toggle-source': 'source',
+  'reading': 'reading',
+  'fullscreen': 'fullscreen',
+  'history': 'history',
+  'settings': 'settings',
+  'palette': 'palette',
+  'help': 'help'
+};
+
+function shortcutComboForAction(actionId) {
+  const combo = (state.shortcuts && state.shortcuts[actionId]) || DEFAULT_SHORTCUTS[actionId] || '';
+  return formatShortcutCombo(combo);
+}
+
+function shortcutKbdHtml(actionId) {
+  const combo = shortcutComboForAction(actionId);
+  if (!combo) return '';
+  return combo.split('+').map(function (part) { return '<kbd>' + escapeHtml(part) + '</kbd>'; }).join('+');
+}
+
+function shortcutHintForCommand(cmdId) {
+  const action = CMD_SHORTCUT_ACTIONS[cmdId];
+  return action ? shortcutComboForAction(action) : '';
+}
+
+function refreshShortcutLabels() {
+  document.querySelectorAll('.main-menu-pop [data-cmd]').forEach(function (el) {
+    const cmd = el.getAttribute('data-cmd');
+    const action = CMD_SHORTCUT_ACTIONS[cmd];
+    if (!action) return;
+    const combo = shortcutComboForAction(action);
+    let key = el.querySelector('.key');
+    if (combo) {
+      if (!key) {
+        key = document.createElement('span');
+        key.className = 'key';
+        el.appendChild(key);
+      }
+      key.textContent = combo;
+    } else if (key) {
+      key.remove();
+    }
+  });
+  const footKbd = document.querySelector('.editor-foot .kbd');
+  if (footKbd) footKbd.innerHTML = shortcutKbdHtml('palette') + ' Commandes · ' + shortcutKbdHtml('save') + ' Enregistrer';
+  const libBtn = $('open-library-btn');
+  if (libBtn) libBtn.title = 'Bibliothèque (' + shortcutComboForAction('docs') + ')';
+  const palBtn = $('palette-open-btn');
+  if (palBtn) palBtn.title = 'Menu et commandes (' + shortcutComboForAction('palette') + ')';
+  const helpBtn = $('help-open-btn');
+  if (helpBtn) helpBtn.title = 'Aide et à propos (' + shortcutComboForAction('help') + ')';
+  const paletteOverlay = $('palette-overlay');
+  if (paletteOverlay && !paletteOverlay.classList.contains('hidden')) {
+    const paletteInput = $('palette-input');
+    renderPalette(paletteInput ? paletteInput.value : '');
+  }
+  if (state.helpOpen) renderHelpTool();
+}
+
 function applySettings() {
   const s = state.settings;
   document.documentElement.classList.toggle('dark', s.theme === 'dark');
@@ -859,6 +932,7 @@ function applySettings() {
   renderFontCustomList();
   renderShortcutsEditor();
   renderCloudPanel();
+  refreshShortcutLabels();
   const set = function (id, value) { const el = $(id); if (el) el.value = value; };
   set('set-size', s.size);
   set('set-lh', s.lh);
@@ -943,11 +1017,31 @@ function persistPanelVisibility() {
   storage.setSetting('ui_panelToc', String(state.panelToc));
 }
 
+function isCompactPanelLayout() {
+  try { return window.matchMedia('(max-width: 980px), (orientation: portrait)').matches; }
+  catch (e) { return false; }
+}
+
 function applyPanels() {
   const layout = $('editor-layout');
   if (!layout) return;
-  layout.classList.toggle('no-side', !state.panelSide);
-  layout.classList.toggle('no-toc', !state.panelToc);
+  const compact = isCompactPanelLayout();
+  layout.classList.toggle('is-compact', compact);
+  if (compact) {
+    layout.classList.remove('no-side', 'no-toc');
+    layout.classList.toggle('mobile-side-open', state.mobilePanel === 'side');
+    layout.classList.toggle('mobile-toc-open', state.mobilePanel === 'toc');
+    const dock = $('mobile-panel-dock');
+    if (dock) {
+      dock.querySelectorAll('[data-mobile-panel]').forEach(function (btn) {
+        btn.classList.toggle('is-active', btn.getAttribute('data-mobile-panel') === state.mobilePanel);
+      });
+    }
+  } else {
+    layout.classList.remove('mobile-side-open', 'mobile-toc-open');
+    layout.classList.toggle('no-side', !state.panelSide);
+    layout.classList.toggle('no-toc', !state.panelToc);
+  }
   applyPanelWidths();
 }
 
@@ -1097,8 +1191,9 @@ function openLeftTab(tab) {
   if (!state.panelSide) {
     state.panelSide = true;
     persistPanelVisibility();
-    applyPanels();
   }
+  if (isCompactPanelLayout()) state.mobilePanel = 'side';
+  applyPanels();
   state.leftTab = next;
   applyLeftTab();
   setHistoryDiffVisible(next === 'history');
@@ -1185,26 +1280,156 @@ async function persistDocFolders() {
   await storage.setSetting('custom_folders_v1', JSON.stringify(state.customFolders || []));
 }
 
+function renderBreadcrumbHtml(path, attrName) {
+  const base = normalizeFolderPath(path);
+  if (!base) return '<span class="crumb-current">Racine</span>';
+  const parts = base.split('/');
+  let html = '<button type="button" class="crumb-btn" ' + attrName + '="' + escapeHtml(folderParent(base)) + '" title="Dossier parent">/../</button>';
+  let cur = '';
+  parts.forEach(function (part, index) {
+    cur = cur ? cur + '/' + part : part;
+    const last = index === parts.length - 1;
+    html += '<span class="crumb-sep">/</span>';
+    if (last) html += '<span class="crumb-current">' + escapeHtml(part) + '</span>';
+    else html += '<button type="button" class="crumb-btn" ' + attrName + '="' + escapeHtml(cur) + '">' + escapeHtml(part) + '</button>';
+  });
+  return html;
+}
+
+function docFolderOptionsHtml(current) {
+  return '<option value="">Racine</option>' + allFolderPaths().map(function (folder) {
+    return '<option value="' + escapeHtml(folder) + '"' + (folder === current ? ' selected' : '') + '>' + escapeHtml(folder) + '</option>';
+  }).join('');
+}
+
+async function moveDocToFolder(docId, targetFolder) {
+  const target = normalizeFolderPath(targetFolder);
+  if (!docId) return;
+  if (target) state.docFolders[docId] = target;
+  else delete state.docFolders[docId];
+  await persistDocFolders();
+  renderDocSwitcher();
+}
+
+async function moveDocFolderTo(oldPath, newParent) {
+  const oldFolder = normalizeFolderPath(oldPath);
+  const parent = normalizeFolderPath(newParent);
+  if (!oldFolder) return;
+  if (parent === oldFolder || parent.indexOf(oldFolder + '/') === 0) return;
+  const nextPath = parent ? parent + '/' + folderDisplayName(oldFolder) : folderDisplayName(oldFolder);
+  if (nextPath === oldFolder) return;
+  const oldPrefix = oldFolder + '/';
+  Object.keys(state.docFolders || {}).forEach(function (id) {
+    const current = normalizeFolderPath(state.docFolders[id]);
+    if (current === oldFolder) state.docFolders[id] = nextPath;
+    else if (current.indexOf(oldPrefix) === 0) state.docFolders[id] = nextPath + '/' + current.slice(oldPrefix.length);
+  });
+  state.customFolders = (state.customFolders || []).map(function (item) {
+    const p = normalizeFolderPath(item);
+    if (p === oldFolder) return nextPath;
+    if (p.indexOf(oldPrefix) === 0) return nextPath + '/' + p.slice(oldPrefix.length);
+    return item;
+  });
+  const currentPath = normalizeFolderPath(state.docFolderPath);
+  if (currentPath === oldFolder) state.docFolderPath = nextPath;
+  else if (currentPath.indexOf(oldPrefix) === 0) state.docFolderPath = nextPath + '/' + currentPath.slice(oldPrefix.length);
+  await persistDocFolders();
+  renderDocSwitcher();
+}
+
+const SHARE_LINK_STORAGE_KEY = 'doc_share_links_v1';
+
+async function shareTokenForDoc(docId) {
+  let map = {};
+  try { map = JSON.parse(await storage.getSetting(SHARE_LINK_STORAGE_KEY, '{}')) || {}; } catch (e) { map = {}; }
+  if (!map[docId]) {
+    const bytes = new Uint8Array(12);
+    if (typeof crypto !== 'undefined' && crypto.getRandomValues) crypto.getRandomValues(bytes);
+    else for (let i = 0; i < bytes.length; i++) bytes[i] = Math.floor(Math.random() * 256);
+    map[docId] = Array.from(bytes).map(function (b) { return b.toString(16).padStart(2, '0'); }).join('');
+    await storage.setSetting(SHARE_LINK_STORAGE_KEY, JSON.stringify(map));
+  }
+  return map[docId];
+}
+
+async function buildDocShareLink(docId) {
+  const token = await shareTokenForDoc(docId);
+  const cfg = state.cloudConfig || {};
+  if (cfg.url) {
+    return normalizeServerUrl(cfg.url) + '/share.php?doc=' + encodeURIComponent(docId) + '&t=' + encodeURIComponent(token);
+  }
+  const base = window.location.href.split('#')[0];
+  return base + '?partage=' + encodeURIComponent(docId) + '&t=' + encodeURIComponent(token);
+}
+
+async function openShareLinkDialog(docId) {
+  const doc = state.docs.find(function (d) { return d.id === docId; }) || await storage.loadDoc(docId);
+  if (!doc) return;
+  const link = await buildDocShareLink(docId);
+  const cfg = state.cloudConfig || {};
+  const note = cfg.url
+    ? 'Lien cloud unique pour « ' + (doc.title || 'Sans titre') + ' » (serveur : ' + cfg.url + ').'
+    : 'Lien unique pour « ' + (doc.title || 'Sans titre') + ' ». Connectez un serveur dans Paramètres pour obtenir un lien cloud partageable.';
+  const card = showModal(
+    '<h2>Lien de partage</h2>' +
+    '<p>' + escapeHtml(note) + '</p>' +
+    '<input class="modal-input" id="share-link-input" type="text" readonly value="' + escapeHtml(link) + '">' +
+    '<p class="tool-status" id="share-link-status"></p>' +
+    '<div class="modal-actions">' +
+      '<button class="btn btn-ghost" id="share-link-copy-btn" type="button">Copier le lien</button>' +
+      '<button class="btn btn-ghost" id="share-link-open-btn" type="button">Ouvrir</button>' +
+      '<button class="btn btn-primary" id="share-link-close-btn" type="button">Fermer</button>' +
+    '</div>'
+  );
+  const input = card.querySelector('#share-link-input');
+  const status = card.querySelector('#share-link-status');
+  const copy = async function () {
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) await navigator.clipboard.writeText(link);
+      else { input.select(); document.execCommand('copy'); }
+      if (status) { status.textContent = 'Lien copié dans le presse-papiers.'; status.classList.remove('is-error'); }
+    } catch (e) {
+      input.select();
+      if (status) status.textContent = 'Sélectionnez le lien puis copiez-le (Ctrl+C).';
+    }
+  };
+  card.querySelector('#share-link-copy-btn').addEventListener('click', copy);
+  card.querySelector('#share-link-open-btn').addEventListener('click', function () {
+    if (/^https?:\/\//i.test(link)) window.open(link, '_blank', 'noopener');
+    else { input.select(); copy(); }
+  });
+  card.querySelector('#share-link-close-btn').addEventListener('click', hideModal);
+  $('modal-overlay').onclick = function (event) { if (event.target === $('modal-overlay')) hideModal(); };
+  setTimeout(function () { input.focus(); input.select(); }, 30);
+}
+
 function renderDocSwitcher() {
   const host = $('doc-switch-list');
   if (!host) return;
   const basePath = normalizeFolderPath(state.docFolderPath);
   const pathEl = $('doc-folder-path');
-  if (pathEl) pathEl.textContent = basePath ? basePath.split('/').join(' › ') : 'Racine';
-  const upBtn = $('doc-folder-up-btn');
-  if (upBtn) upBtn.disabled = !basePath;
+  if (pathEl) pathEl.innerHTML = renderBreadcrumbHtml(basePath, 'data-crumb');
   const searchEl = $('side-library-search');
   const query = searchEl ? normalizeText(searchEl.value || '') : '';
   const folders = query ? [] : childFolders(basePath);
-  const docs = query
-    ? state.docs.filter(function (doc) { return normalizeText((doc.title || '') + ' ' + (doc.preview || '')).indexOf(query) !== -1; })
-    : folderDocs(basePath, false);
+  let docs;
+  if (query) {
+    docs = state.docs.filter(function (doc) {
+      return normalizeText((doc.title || '') + ' ' + (doc.preview || '') + ' ' + (state.docFolders[doc.id] || '')).indexOf(query) !== -1;
+    });
+  } else if (!basePath) {
+    docs = state.docs.filter(function (doc) {
+      return normalizeFolderPath(state.docFolders[doc.id] || '') === '' || doc.pinned;
+    });
+  } else {
+    docs = folderDocs(basePath, false);
+  }
   let html = '';
   folders.forEach(function (folder) {
     const name = folderDisplayName(folder);
     const count = folderDocs(folder, true).length;
     const armed = state.pendingDocAction && state.pendingDocAction.type === 'folder-delete' && state.pendingDocAction.id === folder;
-    html += '<div class="folder-row lib-side-item" data-folder="' + escapeHtml(folder) + '">' +
+    html += '<div class="folder-row lib-side-item" data-folder="' + escapeHtml(folder) + '" draggable="true">' +
       '<button type="button" class="folder-open-btn" data-folder-open-btn="' + escapeHtml(folder) + '">' +
         '<span class="folder-symbol" aria-hidden="true">▸</span>' +
         '<span class="folder-name">' + escapeHtml(name) + '</span>' +
@@ -1224,23 +1449,38 @@ function renderDocSwitcher() {
     const words = wordCountOfDoc(doc);
     const armedTrash = state.pendingDocAction && state.pendingDocAction.type === 'trash' && state.pendingDocAction.id === doc.id;
     const folder = normalizeFolderPath(state.docFolders[doc.id] || '');
-    const folderMeta = query && folder ? ' · ' + escapeHtml(folder) : '';
-    html += '<div class="switch-item lib-side-item' + (active ? ' is-active' : '') + '" data-doc-id="' + escapeHtml(doc.id) + '">' +
+    const expanded = state.expandedDocId === doc.id;
+    const showFolderMeta = folder && (query || (!basePath && (doc.pinned || folder)));
+    const folderMeta = showFolderMeta ? ' · ' + escapeHtml(folder) : '';
+    const starSvg = doc.pinned
+      ? '<svg viewBox="0 0 20 20" fill="currentColor" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round" aria-hidden="true"><path d="m10 2.8 2.2 4.5 4.9.7-3.6 3.5.9 4.9L10 14.1l-4.4 2.3.9-4.9L2.9 8l4.9-.7L10 2.8Z"/></svg>'
+      : '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" aria-hidden="true"><path d="m10 2.8 2.2 4.5 4.9.7-3.6 3.5.9 4.9L10 14.1l-4.4 2.3.9-4.9L2.9 8l4.9-.7L10 2.8Z"/></svg>';
+    const cloudSvg = '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.2 15h8.1a3.1 3.1 0 0 0 .5-6.16A4.7 4.7 0 0 0 5.9 7.4 3.9 3.9 0 0 0 6.2 15Z"/></svg>';
+    const trashSvg = '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 6.5h11M8 6.5V5h4v1.5M6 6.5l.6 9h6.8l.6-9M8.5 9v4M11.5 9v4"/></svg>';
+    html += '<div class="switch-item lib-side-item doc-tile' + (active ? ' is-active' : '') + (expanded ? ' is-expanded' : '') + '" data-doc-id="' + escapeHtml(doc.id) + '" draggable="true">' +
       '<div class="lib-side-top">' +
-        '<span class="switch-glyph" aria-hidden="true"><i></i><i></i><i></i></span>' +
         '<span class="lib-side-main">' +
           '<span class="switch-title">' + escapeHtml(doc.title || 'Sans titre') + '</span>' +
-          '<span class="switch-meta">' + escapeHtml(formatRelative(doc.updatedAt)) + ' · ' + words + ' mot' + (words > 1 ? 's' : '') + (doc.pinned ? ' · épinglé' : '') + folderMeta + '</span>' +
+          '<span class="switch-meta">' + escapeHtml(formatRelative(doc.updatedAt)) + ' · ' + words + ' mot' + (words > 1 ? 's' : '') + folderMeta + '</span>' +
         '</span>' +
+        '<div class="lib-side-actions doc-tile-quick">' +
+          '<button type="button" class="lib-icon-btn' + (doc.pinned ? ' is-starred' : '') + '" data-doc-action="pin" data-id="' + escapeHtml(doc.id) + '" title="Étoile : toujours visible à la racine">' + starSvg + '</button>' +
+          '<button type="button" class="lib-icon-btn" data-doc-action="share" data-id="' + escapeHtml(doc.id) + '" title="Créer un lien cloud de partage">' + cloudSvg + '</button>' +
+          '<button type="button" class="lib-icon-btn danger' + (armedTrash ? ' is-armed' : '') + '" data-doc-action="trash" data-id="' + escapeHtml(doc.id) + '" title="Mettre à la corbeille">' + (armedTrash ? 'Confirmer ?' : trashSvg) + '</button>' +
+        '</div>' +
       '</div>' +
-      '<div class="lib-side-actions">' +
-        '<button type="button" class="lib-icon-btn" data-doc-action="pin" data-id="' + escapeHtml(doc.id) + '" title="' + (doc.pinned ? 'Désépingler' : 'Épingler') + '">' + (doc.pinned ? '★' : '☆') + '</button>' +
-        '<button type="button" class="lib-icon-btn" data-doc-action="duplicate" data-id="' + escapeHtml(doc.id) + '" title="Dupliquer">⧉</button>' +
-        '<button type="button" class="lib-icon-btn" data-doc-action="rename" data-id="' + escapeHtml(doc.id) + '" title="Renommer">✎</button>' +
-        '<button type="button" class="lib-icon-btn" data-doc-action="folder" data-id="' + escapeHtml(doc.id) + '" title="Déplacer dans un dossier">↪</button>' +
-        '<button type="button" class="lib-icon-btn" data-doc-action="export" data-id="' + escapeHtml(doc.id) + '" title="Exporter en .md">↓</button>' +
-        '<button type="button" class="lib-icon-btn danger' + (armedTrash ? ' is-armed' : '') + '" data-doc-action="trash" data-id="' + escapeHtml(doc.id) + '" title="Mettre à la corbeille">' + (armedTrash ? 'Confirmer ?' : '✕') + '</button>' +
-      '</div>' +
+      (expanded ? '<div class="doc-tile-expanded">' +
+        '<div class="doc-tile-actions">' +
+          '<button type="button" class="btn btn-accent" data-doc-action="open" data-id="' + escapeHtml(doc.id) + '">Ouvrir</button>' +
+          '<button type="button" class="btn btn-ghost" data-doc-action="rename" data-id="' + escapeHtml(doc.id) + '">Renommer</button>' +
+          '<button type="button" class="btn btn-ghost" data-doc-action="export" data-id="' + escapeHtml(doc.id) + '">Exporter .md</button>' +
+          '<button type="button" class="btn btn-ghost" data-doc-action="share" data-id="' + escapeHtml(doc.id) + '">Lien de partage</button>' +
+          '<button type="button" class="btn btn-ghost" data-doc-action="duplicate" data-id="' + escapeHtml(doc.id) + '">Dupliquer</button>' +
+        '</div>' +
+        '<label class="doc-tile-folder-label"><span>Dossier</span>' +
+          '<select class="doc-folder-select doc-tile-folder-select" data-doc-folder-select="' + escapeHtml(doc.id) + '" aria-label="Dossier du document">' + docFolderOptionsHtml(folder) + '</select>' +
+        '</label>' +
+      '</div>' : '') +
     '</div>';
   });
   host.innerHTML = html;
@@ -1670,6 +1910,18 @@ function updateSourceUi() {
   }
   const foot = $('foot-status');
   if (foot) foot.textContent = state.sourceMode ? 'Local · code Markdown brut' : 'Local · sauvegarde automatique';
+  const shell = $('editor-shell');
+  if (shell) shell.classList.toggle('source-cheatsheet-open', Boolean(state.sourceMode));
+  const cheat = $('md-cheatsheet');
+  if (cheat) cheat.classList.toggle('hidden', !state.sourceMode);
+  if (state.sourceMode) {
+    if (!state.panelToc) {
+      state.panelToc = true;
+      persistPanelVisibility();
+    }
+    if (isCompactPanelLayout()) state.mobilePanel = 'toc';
+    applyPanels();
+  }
 }
 
 function setSourceMode(enabled) {
@@ -1791,6 +2043,9 @@ function updateToc() {
 function setRightPanelTab(tab) {
   const valid = ['toc', 'stats', 'proof'];
   state.rightPanelTab = valid.indexOf(tab) !== -1 ? tab : 'toc';
+  state.statsSearchOnly = false;
+  const statsBody = $('stats-panel');
+  if (statsBody) statsBody.classList.remove('search-only-mode');
   state.contextPanel = null;
   state.previousRightTab = state.rightPanelTab;
   const tabs = document.querySelectorAll('#right-panel-tabs .side-tab');
@@ -1834,8 +2089,9 @@ function showRightPanel(tab) {
   if (!state.panelToc) {
     state.panelToc = true;
     persistPanelVisibility();
-    applyPanels();
   }
+  if (isCompactPanelLayout()) state.mobilePanel = 'toc';
+  applyPanels();
   setRightPanelTab(tab || 'toc');
 }
 
@@ -1843,8 +2099,9 @@ function openContextPanel(name) {
   if (!state.panelToc) {
     state.panelToc = true;
     persistPanelVisibility();
-    applyPanels();
   }
+  if (isCompactPanelLayout()) state.mobilePanel = 'toc';
+  applyPanels();
   if (!state.contextPanel) state.previousRightTab = state.rightPanelTab || 'toc';
   state.contextPanel = name;
   ['toc', 'stats', 'proof'].forEach(function (t) {
@@ -2410,6 +2667,67 @@ function updateProofTabCounts() {
   }
 }
 
+function buildReviewLinkForComments() {
+  const title = currentDocTitle();
+  const payload = {
+    app: 'ScribeMD 8',
+    type: 'review',
+    version: 1,
+    title: title,
+    createdAt: Date.now(),
+    comments: (state.docComments || []).map(function (comment) {
+      return {
+        quote: comment.quote || '',
+        message: comment.message || '',
+        proposal: comment.proposal || '',
+        resolved: Boolean(comment.resolved),
+        createdAt: comment.createdAt || 0
+      };
+    })
+  };
+  const bytes = new TextEncoder().encode(JSON.stringify(payload));
+  let binary = '';
+  bytes.forEach(function (b) { binary += String.fromCharCode(b); });
+  const encoded = btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  return new URL('review.html', window.location.href).href + '#data=' + encoded;
+}
+
+async function openReviewLinkDialog() {
+  if (!state.current) return;
+  const link = buildReviewLinkForComments();
+  const count = (state.docComments || []).length;
+  const card = showModal(
+    '<h2>Lien de relecture web</h2>' +
+    '<p>Page web épurée avec uniquement les commentaires (' + count + '). Aucun texte éditable, aucune barre d’outils.</p>' +
+    '<input class="modal-input" id="review-link-input" type="text" readonly value="' + escapeHtml(link) + '">' +
+    '<p class="tool-status" id="review-link-status"></p>' +
+    '<div class="modal-actions">' +
+      '<button class="btn btn-ghost" id="review-link-copy-btn" type="button">Copier le lien</button>' +
+      '<button class="btn btn-ghost" id="review-link-open-btn" type="button">Ouvrir l’aperçu</button>' +
+      '<button class="btn btn-primary" id="review-link-close-btn" type="button">Fermer</button>' +
+    '</div>'
+  );
+  const input = card.querySelector('#review-link-input');
+  const status = card.querySelector('#review-link-status');
+  const copy = async function () {
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) await navigator.clipboard.writeText(link);
+      else { input.select(); document.execCommand('copy'); }
+      if (status) status.textContent = 'Lien copié dans le presse-papiers.';
+    } catch (e) {
+      input.select();
+      if (status) status.textContent = 'Sélectionnez le lien puis copiez-le (Ctrl+C).';
+    }
+  };
+  card.querySelector('#review-link-copy-btn').addEventListener('click', copy);
+  card.querySelector('#review-link-open-btn').addEventListener('click', function () {
+    window.open(link, '_blank', 'noopener');
+  });
+  card.querySelector('#review-link-close-btn').addEventListener('click', hideModal);
+  $('modal-overlay').onclick = function (event) { if (event.target === $('modal-overlay')) hideModal(); };
+  setTimeout(function () { input.focus(); input.select(); }, 30);
+}
+
 function renderCommentsPanel() {
   const host = $('comments-content');
   if (!host) return;
@@ -2441,7 +2759,10 @@ function renderCommentsPanel() {
     '</div>';
   }).join('');
   host.innerHTML = '<div class="proof-summary"><span>' + comments.length + ' commentaire' + (comments.length > 1 ? 's' : '') + ' · local</span>' +
-    '<button type="button" class="proof-btn" data-comment-action="new">Nouveau</button></div>' +
+    '<span class="comment-summary-actions">' +
+      '<button type="button" class="proof-btn" data-comment-action="review-link" title="Créer un lien web épuré avec uniquement les commentaires">Lien de relecture</button>' +
+      '<button type="button" class="proof-btn" data-comment-action="new">Nouveau</button>' +
+    '</span></div>' +
     '<div class="comment-list">' + cards + '</div>';
 }
 
@@ -3029,32 +3350,41 @@ function openGenericContextMenu(x, y, target) {
     } catch (e) { /* ignore */ }
   }
   state.currentCommentTarget = selectedText || null;
-  menu.innerHTML =
-    '<div class="pcm-head"><span class="proof-badge">Menu</span></div>' +
-    (wordInfo ? '<p class="pcm-word">' + escapeHtml(wordInfo.word) + '</p>' + wordStatsHtml(wordInfo.word) : '') +
-    (selectedText ? '<div class="pcm-format-row">' +
+  const commentMode = state.rightPanelTab === 'proof' && state.proofTab === 'comments';
+  const commentRow = selectedText ? '<div class="pcm-comment-row"><button type="button" class="pcm-suggestion soft" data-pcm-action="add-comment">Commenter la sélection</button></div>' : '';
+  let menuHtml = '<div class="pcm-head"><span class="proof-badge">Menu</span></div>';
+  if (commentMode && commentRow) menuHtml += commentRow;
+  if (wordInfo) menuHtml += '<p class="pcm-word">' + escapeHtml(wordInfo.word) + '</p>' + wordStatsHtml(wordInfo.word);
+  if (!commentMode && selectedText) {
+    menuHtml += '<div class="pcm-format-row">' +
       '<button type="button" data-pcm-action="fmt-bold"><strong>G</strong> Gras</button>' +
       '<button type="button" data-pcm-action="fmt-italic"><em>I</em> Italique</button>' +
-      '<button type="button" data-pcm-action="fmt-link">↗ Lien</button>' +
-    '</div>' : '') +
-    (linkInfo ? '<div class="pcm-format-row">' +
+      '<button type="button" data-pcm-action="fmt-link">? Lien</button>' +
+    '</div>';
+  }
+  if (!commentMode && linkInfo) {
+    menuHtml += '<div class="pcm-format-row">' +
       '<button type="button" data-pcm-action="open-link">Ouvrir le lien</button>' +
-      '<button type="button" data-pcm-action="edit-link">Modifier le lien…</button>' +
-    '</div>' : '') +
-    (target && target.closest && target.closest('#editor-surface') ? '<div class="pcm-format-row">' +
+      '<button type="button" data-pcm-action="edit-link">Modifier le lien.</button>' +
+    '</div>';
+  }
+  if (!commentMode && target && target.closest && target.closest('#editor-surface')) {
+    menuHtml += '<div class="pcm-format-row">' +
       '<button type="button" data-pcm-action="insert-link">Insérer lien</button>' +
       '<button type="button" data-pcm-action="insert-image">Image</button>' +
       '<button type="button" data-pcm-action="insert-table">Tableau</button>' +
-    '</div>' : '') +
-    (selectedText ? '<div class="pcm-comment-row"><button type="button" class="pcm-suggestion soft" data-pcm-action="add-comment">Commenter la sélection</button></div>' : '') +
-    (wordInfo ? synonymsBlockFor(wordInfo.word) : '') +
-    (wordInfo ? '<div class="pcm-dict-row"><button type="button" class="pcm-suggestion soft" data-pcm-action="dictionary" data-pcm-dict-word="' + escapeHtml(wordInfo.word) + '">Dictionnaire : définitions, étymologie</button></div>' : '') +
-    '<div class="pcm-generic-actions">' +
+    '</div>';
+  }
+  if (!commentMode && commentRow) menuHtml += commentRow;
+  if (wordInfo) menuHtml += synonymsBlockFor(wordInfo.word);
+  if (wordInfo) menuHtml += '<div class="pcm-dict-row"><button type="button" class="pcm-suggestion soft" data-pcm-action="dictionary" data-pcm-dict-word="' + escapeHtml(wordInfo.word) + '">Dictionnaire : définitions, étymologie</button></div>';
+  menuHtml += '<div class="pcm-generic-actions">' +
       '<button type="button" data-pcm-action="cut">Couper <span>Ctrl X</span></button>' +
       '<button type="button" data-pcm-action="copy">Copier <span>Ctrl C</span></button>' +
       '<button type="button" data-pcm-action="paste">Coller <span>Ctrl V</span></button>' +
       '<button type="button" data-pcm-action="select-all">Tout sélectionner <span>Ctrl A</span></button>' +
     '</div>';
+  menu.innerHTML = menuHtml;
   menu.classList.remove('hidden');
   const margin = 8;
   const w = menu.offsetWidth || 220;
@@ -3877,7 +4207,18 @@ async function openDoc(id, options) {
 async function newDocument() {
   await flushSave();
   const doc = await createDocRecord('Brouillon sans titre', '');
-  await openDoc(doc.id, { skipSave: true, focus: true });
+  await openDoc(doc.id, { skipSave: true });
+  const titleEl = $('doc-title');
+  if (titleEl) {
+    titleEl.focus();
+    try {
+      const range = document.createRange();
+      range.selectNodeContents(titleEl);
+      const sel = window.getSelection();
+      sel.removeAllRanges();
+      sel.addRange(range);
+    } catch (e) { /* ignore */ }
+  }
   closeMenu();
 }
 
@@ -5081,9 +5422,7 @@ async function renderImagesPanel() {
   });
 
   const pathEl = $('media-folder-path');
-  if (pathEl) pathEl.textContent = query ? 'Recherche dans tous les dossiers' : (base ? base.split('/').join(' › ') : 'Racine');
-  const upBtn = $('media-folder-up-btn');
-  if (upBtn) upBtn.disabled = !base || Boolean(query);
+  if (pathEl) pathEl.innerHTML = query ? '<span class="crumb-current">Recherche dans tous les dossiers</span>' : renderBreadcrumbHtml(base, 'data-media-crumb');
 
   const folderList = $('media-folder-list');
   if (folderList) {
@@ -5092,7 +5431,7 @@ async function renderImagesPanel() {
       const name = folderDisplayName(folder);
       const count = mediaFolderCount(folder);
       const armed = state.pendingDocAction && state.pendingDocAction.type === 'media-folder-delete' && state.pendingDocAction.id === folder;
-      folderHtml += '<div class="folder-row lib-side-item" data-media-folder="' + escapeHtml(folder) + '">' +
+      folderHtml += '<div class="folder-row lib-side-item" data-media-folder="' + escapeHtml(folder) + '" draggable="true">' +
         '<button type="button" class="folder-open-btn" data-media-folder-open-btn="' + escapeHtml(folder) + '">' +
           '<span class="folder-symbol" aria-hidden="true">▸</span>' +
           '<span class="folder-name">' + escapeHtml(name) + '</span>' +
@@ -5129,7 +5468,7 @@ async function renderImagesPanel() {
       const folder = normalizeFolderPath(meta.folder || '');
       const folderMeta = query && folder ? ' · ' + escapeHtml(folder) : '';
       cards.push(
-        '<div class="img-lib-card" data-image-id="' + escapeHtml(meta.id) + '">' +
+        '<div class="img-lib-card" data-image-id="' + escapeHtml(meta.id) + '" draggable="true" data-media-kind="image">' +
           '<div class="img-lib-thumb">' + (data ? '<img src="' + escapeHtml(data) + '" alt="">' : '<span class="stats-empty">Aperçu indisponible</span>') + '</div>' +
           '<div class="img-lib-meta"><strong title="' + escapeHtml(meta.name) + '">' + escapeHtml(meta.name) + '</strong>' +
             '<span>' + (meta.width || '?') + ' × ' + (meta.height || '?') + ' · ' + formatBytes(meta.size) + folderMeta + '</span></div>' +
@@ -5155,7 +5494,7 @@ async function renderImagesPanel() {
         const armed = state.pendingAttachmentDeleteId === meta.id;
         const folder = normalizeFolderPath(meta.folder || '');
         const folderMeta = query && folder ? ' · ' + escapeHtml(folder) : '';
-        return '<div class="file-lib-card" data-file-id="' + escapeHtml(meta.id) + '">' +
+        return '<div class="file-lib-card" data-file-id="' + escapeHtml(meta.id) + '" draggable="true" data-media-kind="file">' +
           '<span class="file-lib-badge" aria-hidden="true">' + escapeHtml(attachmentExtension(meta.name)) + '</span>' +
           '<div class="file-lib-main">' +
             '<div class="img-lib-meta"><strong title="' + escapeHtml(meta.name) + '">' + escapeHtml(meta.name) + '</strong>' +
@@ -5443,6 +5782,56 @@ function startInlineMediaFolderRename(folderRow, folder) {
   });
   input.addEventListener('click', function (event) { event.stopPropagation(); });
   input.addEventListener('blur', function () { finish(true); });
+}
+
+async function moveMediaFolderTo(oldPath, newParent) {
+  const oldFolder = normalizeFolderPath(oldPath);
+  const parent = normalizeFolderPath(newParent);
+  if (!oldFolder) return;
+  if (parent === oldFolder || parent.indexOf(oldFolder + '/') === 0) return;
+  const nextPath = parent ? parent + '/' + folderDisplayName(oldFolder) : folderDisplayName(oldFolder);
+  if (nextPath === oldFolder) return;
+  await renameMediaFolder(oldFolder, nextPath);
+}
+
+async function moveMediaItemToFolder(kind, id, targetFolder) {
+  const target = normalizeFolderPath(targetFolder);
+  if (kind === 'image') {
+    const meta = state.images.find(function (item) { return item.id === id; });
+    if (!meta) return;
+    const saved = await storage.updateImageMeta(id, { folder: target });
+    if (saved) meta.folder = saved.folder || '';
+  } else if (kind === 'file') {
+    const meta = state.attachments.find(function (item) { return item.id === id; });
+    if (!meta) return;
+    const saved = await storage.updateAttachmentMeta(id, { folder: target });
+    if (saved) meta.folder = saved.folder || '';
+  }
+  await renderImagesPanel();
+}
+
+async function handleMediaImportInputChange(event) {
+  const input = event.target;
+  const files = Array.from(input.files || []);
+  input.value = '';
+  if (!files.length) return;
+  const errors = [];
+  for (let i = 0; i < files.length; i++) {
+    const file = files[i];
+    try {
+      if (/^image\//i.test(file.type || '') || /\.(png|jpe?g|gif|webp|svg|bmp|avif)$/i.test(file.name || '')) {
+        await importImageFile(file);
+      } else {
+        await importAttachmentFile(file);
+      }
+    } catch (error) {
+      errors.push(String(error && error.message ? error.message : error));
+    }
+  }
+  await ensureImagesLoaded();
+  await ensureAttachmentsLoaded();
+  await renderImagesPanel();
+  if (errors.length) await infoDialog('Import incomplet', errors.join('\n'));
 }
 
 async function handleMediaFolderClick(event) {
@@ -7080,7 +7469,10 @@ function paletteItemsFor(mode, query) {
   }
   return COMMANDS
     .filter(function (cmd) { return !q || normalizeText(cmd.label + ' ' + cmd.group).indexOf(q) !== -1; })
-    .map(function (cmd) { return { label: cmd.label, group: cmd.group, hint: cmd.hint, run: function () { runCommand(cmd.id); } }; });
+    .map(function (cmd) {
+      const dynamicHint = shortcutHintForCommand(cmd.id);
+      return { label: cmd.label, group: cmd.group, hint: dynamicHint || cmd.hint, run: function () { runCommand(cmd.id); } };
+    });
 }
 
 function renderPalette(query) {
@@ -7276,8 +7668,33 @@ function findReplaceAllInDocument(needle, replacement) {
 function openFindReplace() {
   if (state.view !== 'editor') showView('editor');
   showRightPanel('stats');
+  state.statsSearchOnly = true;
+  const statsBody = $('stats-panel');
+  if (statsBody) statsBody.classList.add('search-only-mode');
   const input = $('fr-find');
   if (input) setTimeout(function () { input.focus(); input.select(); }, 40);
+}
+
+let tocSearchTimer = null;
+function runTocSearch(highlight) {
+  const input = $('toc-find');
+  const result = $('toc-find-result');
+  if (!input || !result) return;
+  const value = input.value.trim();
+  if (!value) {
+    clearRepeatHighlight(false);
+    result.textContent = 'Indiquez un texte à rechercher.';
+    return;
+  }
+  const count = findCountInDocument(value);
+  result.textContent = count > 0 ? count + ' occurrence(s) trouvée(s).' : 'Aucune occurrence.';
+  if (highlight) {
+    if (count > 0) {
+      if (state.currentHighlightTerm !== value) highlightInDocument(value, false, 'search');
+    } else {
+      clearRepeatHighlight(false);
+    }
+  }
 }
 
 function openStats() {
@@ -7567,28 +7984,114 @@ function renderHistoryPanel() {
   renderHistoryDiff();
 }
 
+function helpShortcutListHtml() {
+  return '<div class="help-shortcuts-grid">' + SHORTCUT_DEFS.map(function (def) {
+    return '<div class="help-shortcut-row"><span>' + escapeHtml(def.label) + '</span><span class="help-kbd">' + shortcutKbdHtml(def.id) + '</span></div>';
+  }).join('') + '</div>' +
+    '<p class="stats-hint">Tous ces raccourcis sont modifiables dans Paramètres › Raccourcis clavier (cliquez sur une touche puis appuyez sur la nouvelle combinaison).</p>';
+}
+
+function closeHelpView() {
+  state.helpOpen = false;
+  const view = $('help-view');
+  if (view) view.classList.add('hidden');
+  const shell = $('editor-shell');
+  if (shell) shell.classList.remove('help-open');
+  if (state.view === 'editor') {
+    if (state.leftTab === 'history') {
+      setHistoryDiffVisible(true);
+    } else {
+      const scroller = $('editor-scroll');
+      if (scroller) scroller.classList.remove('hidden');
+      const diff = $('history-diff-view');
+      if (diff) diff.classList.add('hidden');
+    }
+  }
+}
+
 function renderHelpTool() {
-  const host = $('help-tool-content');
-  if (!host) return;
-  host.innerHTML =
-    '<p><strong>Markdown vivant :</strong> tapez <code># </code>, <code>## </code>, <code>&gt; </code>, <code>- </code> puis espace pour transformer le bloc ; <code>---</code> puis Entrée pour un séparateur ; <code>**gras**</code>, <code>*italique*</code>, <code>`code`</code> se forment pendant la frappe.</p>' +
-    '<p><strong>Menu slash :</strong> tapez <code>/</code> dans le texte pour ouvrir la liste des commandes au niveau du curseur (Titres, Citation, Listes, Séparateur, Gras, Italique, Lien, Image, Tableau, actions). Continuez à taper pour filtrer, <kbd>↑</kbd><kbd>↓</kbd> pour choisir, <kbd>Entrée</kbd> pour valider, <kbd>Échap</kbd> pour fermer.</p>' +
-    '<p><strong>Clic droit :</strong> sur une sélection : Gras, Italique, Lien, Commenter, Insérer lien/image/tableau, Couper / Copier / Coller / Tout sélectionner. Sur un lien : Ouvrir le lien, Modifier le lien.</p>' +
-    '<p><strong>Colonne de gauche :</strong> onglets Docs (bibliothèque, dossiers et sous-dossiers, import multi-format, export ZIP), Fichiers (dossiers et sous-dossiers, images et documents téléchargeables, lien `file:<id>` cliquable dans le texte), Corbeille, Histo (versions et comparaison dans le cadre central) et Paramètres (réglages généraux pour tous les documents : écriture, apparence, stockage local, raccourcis, serveur, mise à jour).</p>' +
-    '<p><strong>Colonne de droite :</strong> outils du document affiché : Sommaire, Stats (avec Rechercher/Remplacer) et Relecteur. Dans Relecteur, les boutons Dictionnaire et Dictionnaire du document ouvrent leurs tuiles dans la colonne, avec un bouton Sortir. Le dictionnaire est aussi accessible par <kbd>Ctrl</kbd>+<kbd>Maj</kbd>+<kbd>D</kbd> ou la palette. Au clic sur une image, ses réglages (taille, alignement, couleur, légende, remplacer, supprimer) s’affichent dans la colonne de droite.</p>' +
-    '<p><strong>Insertion :</strong> accessible par <code>/</code>, clic droit ou <kbd>Ctrl</kbd>+<kbd>K</kbd> : seule la tuile correspondante (lien, tableau ou image) s’affiche dans la colonne de droite.</p>' +
-    '<p><strong>Import / export :</strong> <kbd>Ctrl</kbd>+<kbd>E</kbd> ouvre le choix du format d’export : Markdown (.md), HTML, Word (.docx), OpenDocument (.odt), RTF, PDF, LaTeX et EPUB. Le bouton Importer accepte aussi les fichiers .md, .txt, .docx, .odt, .rtf, HTML, EPUB et LaTeX ; le titre est repris du premier titre et le contenu est converti en Markdown.</p>' +
-    '<p><strong>Aide et À propos :</strong> bouton <kbd>?</kbd> en haut à droite.</p>' +
-    '<p><strong>Raccourcis :</strong> <kbd>Ctrl</kbd>+<kbd>Z</kbd> annuler · <kbd>Ctrl</kbd>+<kbd>F</kbd> rechercher (Stats) · <kbd>Ctrl</kbd>+<kbd>H</kbd> historique · <kbd>Ctrl</kbd>+<kbd>K</kbd> palette · <kbd>Ctrl</kbd>+<kbd>P</kbd> documents · <kbd>Ctrl</kbd>+<kbd>S</kbd> enregistrer · <kbd>Ctrl</kbd>+<kbd>E</kbd> exporter · <kbd>Ctrl</kbd>+<kbd>L</kbd> lecture · <kbd>Ctrl</kbd>+<kbd>R</kbd> relecteur · <kbd>Ctrl</kbd>+<kbd>Maj</kbd>+<kbd>M</kbd> code brut · <kbd>Ctrl</kbd>+<kbd>Maj</kbd>+<kbd>D</kbd> dictionnaire · <kbd>Ctrl</kbd>+<kbd>,</kbd> paramètres · <kbd>F1</kbd> aide · <kbd>F11</kbd> plein écran · <kbd>Échap</kbd> fermer. Tous ces raccourcis sont modifiables dans Paramètres › Raccourcis clavier (clic sur la touche, puis nouvelle combinaison).</p>' +
-    '<p><strong>Serveur / synchronisation cloud :</strong> dans Paramètres › Réglage serveur, indiquez l’adresse du serveur, l’e-mail et le mot de passe, puis « Se connecter ». « Synchroniser » envoie et récupère documents, images, fichiers et dossiers ; en cas de modification concurrente, la version locale est conservée dans une copie « version locale ». La synchronisation automatique (toutes les 60 s) est optionnelle.</p>' +
-    '<p><strong>Stockage :</strong> vos documents et images restent sur cet appareil (SQLite dans l’application, repli localStorage dans le navigateur).</p>';
+  const content = $('help-view-content');
+  const toc = $('help-view-toc');
+  if (!content) return;
+  const kPalette = shortcutKbdHtml('palette');
+  const kFind = shortcutKbdHtml('find');
+  const kExport = shortcutKbdHtml('export');
+  const kHelp = shortcutKbdHtml('help');
+  const kSave = shortcutKbdHtml('save');
+  const sections = [
+    { id: 'help-md', title: 'Markdown vivant', html:
+      '<p>Tapez <code># </code>, <code>## </code>, <code>&gt; </code>, <code>- </code> puis espace pour transformer le bloc ; <code>---</code> puis Entrée pour un séparateur ; <code>**gras**</code>, <code>*italique*</code>, <code>`code`</code> se forment pendant la frappe. Le mode code brut s’ouvre avec ' + shortcutKbdHtml('source') + ' ou par le menu, et affiche le rappel des codes Markdown dans la colonne de droite.</p>' },
+    { id: 'help-slash', title: 'Menu slash et insertion', html:
+      '<p>Tapez <code>/</code> dans le texte pour ouvrir la liste des commandes au niveau du curseur (Titres, Citation, Listes, Séparateur, Gras, Italique, Lien, Image, Tableau, actions). Continuez à taper pour filtrer, flèches pour choisir, Entrée pour valider, Échap pour fermer.</p>' +
+      '<p>L’insertion est aussi accessible par clic droit ou ' + kPalette + ' : seule la tuile correspondante (lien, tableau ou image) s’affiche dans la colonne de droite.</p>' },
+    { id: 'help-context', title: 'Clic droit', html:
+      '<p>Sur une sélection : Gras, Italique, Lien, Commenter, Insérer lien/image/tableau, Couper / Copier / Coller / Tout sélectionner. Sur un lien : Ouvrir le lien, Modifier le lien. En mode Commentaires du relecteur, « Commenter la sélection » apparaît en premier et les options de mise en forme sont masquées.</p>' },
+    { id: 'help-left', title: 'Colonne de gauche', html:
+      '<p>La bibliothèque regroupe Documents, Fichiers (images et documents téléchargeables), Corbeille, Historique et Paramètres. Le titre Bibliothèque de la colonne permet de revenir aux documents.</p>' +
+      '<p><strong>Documents :</strong> dossiers et sous-dossiers, fil d’Ariane cliquable avec <code>/../</code>, glisser-déposer d’un document ou d’un dossier sur un dossier, clic sur une tuile pour déplier ses actions (Ouvrir, Renommer, Exporter, Lien de partage, Dupliquer, Dossier). L’étoile garde un document toujours visible à la racine ; l’icône cloud crée un lien de partage unique ; la poubelle met à la corbeille.</p>' +
+      '<p><strong>Fichiers :</strong> un seul bouton Importer pour les images et les documents téléchargeables ; mêmes dossiers, glisser-déposer et fil d’Ariane. Un lien <code>file:&lt;id&gt;</code> inséré dans le texte télécharge le document au clic.</p>' +
+      '<p><strong>Corbeille :</strong> cliquer sur un document en corbeille affiche « Modification impossible » ; restaurez-le pour le modifier.</p>' +
+      '<p><strong>Paramètres :</strong> cliquez sur le titre d’une tuile pour la réduire ou la développer.</p>' },
+    { id: 'help-right', title: 'Colonne de droite', html:
+      '<p>Onglets Sommaire, Stats et Relecteur. Le Sommaire contient un sommaire cliquable et une tuile de recherche seule. Stats affiche les statistiques et la tuile Rechercher / Remplacer ; ' + kFind + ' n’affiche que la tuile Rechercher / Remplacer. Le Relecteur contient les corrections et les commentaires, avec un bouton « Lien de relecture » qui crée une page web épurée contenant uniquement les commentaires.</p>' },
+    { id: 'help-export', title: 'Import, export et sauvegarde', html:
+      '<p>' + kExport + ' ouvre le choix du format d’export : Markdown (.md), HTML, Word (.docx), OpenDocument (.odt), RTF, PDF, LaTeX et EPUB. Le bouton Importer accepte .md, .txt, .docx, .odt, .rtf, HTML, EPUB et LaTeX ; le titre est repris du premier titre et le contenu est converti en Markdown.</p>' +
+      '<p>Les dossiers Documents et Fichiers peuvent être exportés (ZIP pour un dossier de documents). L’export complet JSON dans Stockage local inclut documents, images, fichiers, polices et raccourcis.</p>' },
+    { id: 'help-cloud', title: 'Serveur et synchronisation cloud', html:
+      '<p>Dans Paramètres › Réglage serveur, indiquez l’adresse du serveur, l’e-mail et le mot de passe, puis « Se connecter ». « Synchroniser » envoie et récupère documents, images, fichiers et dossiers ; en cas de modification concurrente, la version locale est conservée dans une copie « version locale ». La synchronisation automatique (toutes les 60 s) est optionnelle.</p>' },
+    { id: 'help-shortcuts', title: 'Raccourcis clavier', html: helpShortcutListHtml() },
+    { id: 'help-storage', title: 'Stockage local', html:
+      '<p>Vos documents, images, fichiers et polices restent sur cet appareil (SQLite dans l’application, repli localStorage dans le navigateur). Aucune connexion n’est requise en mode local.</p>' },
+    { id: 'help-about', title: 'À propos', html:
+      '<p><strong>ScribeMD 8</strong> — version 8.0.0, prototype bureau local-first, évolution de ScribeMD 7.</p>' +
+      '<p>Écrire sans être perturbé, outils à un geste. Markdown natif, stockage local, aucune connexion requise.</p>' +
+      '<p>Aide et à propos : bouton <kbd>?</kbd> en haut à droite ou ' + kHelp + '.</p>' }
+  ];
+  content.innerHTML = '<div class="help-view-head">' +
+      '<div><p class="history-diff-kicker">Aide</p><h1>Guide ScribeMD 8</h1></div>' +
+      '<button class="btn btn-ghost" id="help-view-close-btn" type="button">Quitter l’aide</button>' +
+    '</div>' +
+    sections.map(function (sec) {
+      return '<section class="help-view-section" id="' + sec.id + '"><h2>' + escapeHtml(sec.title) + '</h2>' + sec.html + '</section>';
+    }).join('');
+  if (toc) {
+    toc.innerHTML = '<button type="button" class="help-toc-item is-active" data-help-goto="help-top">Guide ScribeMD 8</button>' +
+      sections.map(function (sec, idx) {
+        return '<button type="button" class="help-toc-item" data-help-goto="' + sec.id + '">' + escapeHtml(sec.title) + '</button>';
+      }).join('');
+  }
+}
+
+function scrollToHelpSection(id) {
+  const view = $('help-view-content');
+  if (!view) return;
+  if (id === 'help-top') { view.scrollTop = 0; }
+  else {
+    const target = document.getElementById(id);
+    if (target && target.scrollIntoView) target.scrollIntoView({ block: 'start', behavior: 'smooth' });
+  }
+  document.querySelectorAll('#help-view-toc .help-toc-item').forEach(function (btn) {
+    btn.classList.toggle('is-active', btn.getAttribute('data-help-goto') === id);
+  });
 }
 
 function openHelpPanel(focusAbout) {
-  openContextPanel('help');
+  if (state.view !== 'editor') showView('editor');
+  state.helpOpen = true;
   renderHelpTool();
-  const about = $('about-tool-content');
-  if (about && focusAbout && about.scrollIntoView) setTimeout(function () { about.scrollIntoView({ block: 'start' }); }, 40);
+  const scroller = $('editor-scroll');
+  if (scroller) scroller.classList.add('hidden');
+  const diff = $('history-diff-view');
+  if (diff) diff.classList.add('hidden');
+  const view = $('help-view');
+  if (view) view.classList.remove('hidden');
+  const shell = $('editor-shell');
+  if (shell) shell.classList.add('help-open');
+  if (focusAbout) {
+    setTimeout(function () { scrollToHelpSection('help-about'); }, 40);
+  } else {
+    setTimeout(function () { scrollToHelpSection('help-top'); }, 20);
+  }
 }
 
 function showHelp() {
@@ -7714,6 +8217,12 @@ function bindEvents() {
 
   // Panneaux
   $('open-library-btn').addEventListener('click', function () { showLibrary(false); });
+  const leftTitleEl = $('left-panel-title');
+  if (leftTitleEl) {
+    leftTitleEl.style.cursor = 'pointer';
+    leftTitleEl.title = 'Afficher les documents';
+    leftTitleEl.addEventListener('click', function () { openLeftTab('documents'); });
+  }
   const leftTabsEl = $('left-panel-tabs');
   if (leftTabsEl) {
     leftTabsEl.addEventListener('click', function (event) {
@@ -7786,6 +8295,16 @@ function bindEvents() {
   }
   const folderExportBtn = $('doc-folder-export-btn');
   if (folderExportBtn) folderExportBtn.addEventListener('click', exportCurrentFolder);
+  const docPathEl = $('doc-folder-path');
+  if (docPathEl) {
+    docPathEl.addEventListener('click', function (event) {
+      const crumb = event.target.closest('[data-crumb]');
+      if (!crumb) return;
+      state.pendingDocAction = null;
+      state.docFolderPath = normalizeFolderPath(crumb.getAttribute('data-crumb'));
+      renderDocSwitcher();
+    });
+  }
   $('doc-switch-list').addEventListener('click', async function (event) {
     if (event.target.closest('.lib-side-rename-input') || event.target.closest('.doc-folder-select')) return;
     const folderActionBtn = event.target.closest('[data-folder-action]');
@@ -7809,6 +8328,7 @@ function bindEvents() {
     const folderOpenBtn = event.target.closest('[data-folder-open-btn]');
     if (folderOpenBtn) {
       state.pendingDocAction = null;
+      state.expandedDocId = '';
       state.docFolderPath = normalizeFolderPath(folderOpenBtn.getAttribute('data-folder-open-btn'));
       renderDocSwitcher();
       return;
@@ -7821,6 +8341,14 @@ function bindEvents() {
       if (action === 'pin') {
         state.pendingDocAction = null;
         await togglePin(id);
+      } else if (action === 'share') {
+        state.pendingDocAction = null;
+        await openShareLinkDialog(id);
+      } else if (action === 'open') {
+        state.pendingDocAction = null;
+        state.expandedDocId = '';
+        await openDoc(id, { focus: true });
+        renderDocSwitcher();
       } else if (action === 'duplicate') {
         state.pendingDocAction = null;
         await duplicateDoc(id);
@@ -7828,10 +8356,6 @@ function bindEvents() {
         const row = actionBtn.closest('.lib-side-item');
         const doc = state.docs.find(function (d) { return d.id === id; });
         if (row && doc) startInlineDocRename(row, doc);
-      } else if (action === 'folder') {
-        const row = actionBtn.closest('.lib-side-item');
-        const doc = state.docs.find(function (d) { return d.id === id; });
-        if (row && doc) startInlineDocFolder(row, doc);
       } else if (action === 'export') {
         state.pendingDocAction = null;
         await exportDocById(id);
@@ -7848,16 +8372,103 @@ function bindEvents() {
     }
     const row = event.target.closest('[data-doc-id]');
     if (row) {
+      event.stopPropagation();
       state.pendingDocAction = null;
-      await openDoc(row.getAttribute('data-doc-id'), { focus: true });
+      const id = row.getAttribute('data-doc-id');
+      state.expandedDocId = state.expandedDocId === id ? '' : id;
       renderDocSwitcher();
     }
   });
+  const docSwitchList = $('doc-switch-list');
+  if (docSwitchList) {
+    docSwitchList.addEventListener('change', async function (event) {
+      const select = event.target.closest('[data-doc-folder-select]');
+      if (!select) return;
+      const id = select.getAttribute('data-doc-folder-select');
+      await moveDocToFolder(id, select.value);
+    });
+    docSwitchList.addEventListener('dragstart', function (event) {
+      if (event.target.closest('.lib-icon-btn, select, input, [data-doc-action], [data-folder-action]')) { event.preventDefault(); return; }
+      const folderRow = event.target.closest('.folder-row[data-folder]');
+      if (folderRow) {
+        state.dragPayload = { kind: 'doc-folder', path: folderRow.getAttribute('data-folder') };
+        if (event.dataTransfer) { event.dataTransfer.effectAllowed = 'move'; event.dataTransfer.setData('text/plain', JSON.stringify(state.dragPayload)); }
+        folderRow.classList.add('is-dragging');
+        return;
+      }
+      const docRow = event.target.closest('[data-doc-id]');
+      if (docRow) {
+        state.dragPayload = { kind: 'doc', id: docRow.getAttribute('data-doc-id') };
+        if (event.dataTransfer) { event.dataTransfer.effectAllowed = 'move'; event.dataTransfer.setData('text/plain', JSON.stringify(state.dragPayload)); }
+        docRow.classList.add('is-dragging');
+      }
+    });
+    docSwitchList.addEventListener('dragend', function () {
+      document.querySelectorAll('.is-dragging, .is-drop-target').forEach(function (el) { el.classList.remove('is-dragging', 'is-drop-target'); });
+      state.dragPayload = null;
+    });
+    const handleDocDropTarget = async function (target, targetFolder) {
+      const payload = state.dragPayload;
+      if (!payload) return;
+      if (payload.kind === 'doc') await moveDocToFolder(payload.id, targetFolder);
+      else if (payload.kind === 'doc-folder') await moveDocFolderTo(payload.path, targetFolder);
+      state.dragPayload = null;
+      document.querySelectorAll('.is-dragging, .is-drop-target').forEach(function (el) { el.classList.remove('is-dragging', 'is-drop-target'); });
+      renderDocSwitcher();
+    };
+    docSwitchList.addEventListener('dragover', function (event) {
+      const target = event.target.closest('.folder-row[data-folder]');
+      if (!target || !state.dragPayload) return;
+      event.preventDefault();
+      if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
+      document.querySelectorAll('.is-drop-target').forEach(function (el) { if (el !== target) el.classList.remove('is-drop-target'); });
+      target.classList.add('is-drop-target');
+    });
+    docSwitchList.addEventListener('dragleave', function (event) {
+      const target = event.target.closest('.folder-row[data-folder]');
+      if (target && !target.contains(event.relatedTarget)) target.classList.remove('is-drop-target');
+    });
+    docSwitchList.addEventListener('drop', async function (event) {
+      const target = event.target.closest('.folder-row[data-folder]');
+      if (!target) return;
+      event.preventDefault();
+      await handleDocDropTarget(target, target.getAttribute('data-folder'));
+    });
+  }
+  if (docPathEl) {
+    docPathEl.addEventListener('dragover', function (event) {
+      const crumb = event.target.closest('[data-crumb]');
+      if (!crumb || !state.dragPayload) return;
+      event.preventDefault();
+      crumb.classList.add('is-drop-target');
+    });
+    docPathEl.addEventListener('dragleave', function (event) {
+      const crumb = event.target.closest('[data-crumb]');
+      if (crumb) crumb.classList.remove('is-drop-target');
+    });
+    docPathEl.addEventListener('drop', async function (event) {
+      const crumb = event.target.closest('[data-crumb]');
+      if (!crumb) return;
+      event.preventDefault();
+      const payload = state.dragPayload;
+      if (!payload) return;
+      const targetFolder = normalizeFolderPath(crumb.getAttribute('data-crumb'));
+      if (payload.kind === 'doc') await moveDocToFolder(payload.id, targetFolder);
+      else if (payload.kind === 'doc-folder') await moveDocFolderTo(payload.path, targetFolder);
+      state.dragPayload = null;
+      crumb.classList.remove('is-drop-target');
+      renderDocSwitcher();
+    });
+  }
   const sideTrashList = $('side-trash-list');
   if (sideTrashList) {
     sideTrashList.addEventListener('click', async function (event) {
       const btn = event.target.closest('[data-trash-action]');
-      if (!btn) return;
+      if (!btn) {
+        const row = event.target.closest('[data-trash-id]');
+        if (row) await infoDialog('Modification impossible', 'Ce document est dans la corbeille. Restaurez-le pour le modifier.');
+        return;
+      }
       const id = btn.getAttribute('data-id');
       const action = btn.getAttribute('data-trash-action');
       if (action === 'restore') {
@@ -7875,11 +8486,13 @@ function bindEvents() {
     });
   }
   $('fold-side-btn').addEventListener('click', function () {
+    if (isCompactPanelLayout()) { state.mobilePanel = ''; applyPanels(); return; }
     state.panelSide = false;
     persistPanelVisibility();
     applyPanels();
   });
   $('fold-toc-btn').addEventListener('click', function () {
+    if (isCompactPanelLayout()) { state.mobilePanel = ''; applyPanels(); return; }
     state.panelToc = false;
     persistPanelVisibility();
     applyPanels();
@@ -7894,6 +8507,18 @@ function bindEvents() {
     persistPanelVisibility();
     applyPanels();
   });
+  const mobilePanelDock = $('mobile-panel-dock');
+  if (mobilePanelDock) {
+    mobilePanelDock.addEventListener('click', function (event) {
+      const btn = event.target.closest('[data-mobile-panel]');
+      if (!btn) return;
+      const name = btn.getAttribute('data-mobile-panel');
+      state.mobilePanel = state.mobilePanel === name ? '' : name;
+      if (name === 'side' && state.mobilePanel === 'side') openLeftTab(state.leftTab || 'documents');
+      else applyPanels();
+    });
+  }
+  window.addEventListener('resize', function () { applyPanels(); });
   bindPanelResize();
   // Panneau de droite : bascule Sommaire / Statistiques
   $('right-panel-tabs').addEventListener('click', function (event) {
@@ -7940,7 +8565,8 @@ function bindEvents() {
   });
 
   // Mode source Markdown brut
-  $('source-toggle-btn').addEventListener('click', function () { setSourceMode(!state.sourceMode); });
+  const sourceToggleBtn = $('source-toggle-btn');
+  if (sourceToggleBtn) sourceToggleBtn.addEventListener('click', function () { setSourceMode(!state.sourceMode); });
   const sourceEditor = $('source-editor');
   sourceEditor.addEventListener('input', function () {
     hidePredictionBar();
@@ -7968,11 +8594,15 @@ function bindEvents() {
     }
   });
 
-  // Menu / palette
-  $('menu-btn').addEventListener('click', function (event) { event.stopPropagation(); toggleMenu(); });
-  $('settings-open-btn').addEventListener('click', function () { toggleSettingsDrawer(); });
-  $('proofread-btn').addEventListener('click', function () { openProofreadPanel('corrections'); });
-  $('palette-open-btn').addEventListener('click', function () { openPalette('commands'); });
+  // Menu / palette (icone menu = palette de commandes)
+  const menuBtnEl = $('menu-btn');
+  if (menuBtnEl) menuBtnEl.addEventListener('click', function (event) { event.stopPropagation(); toggleMenu(); });
+  const settingsOpenBtn = $('settings-open-btn');
+  if (settingsOpenBtn) settingsOpenBtn.addEventListener('click', function () { toggleSettingsDrawer(); });
+  const proofreadHeaderBtn = $('proofread-btn');
+  if (proofreadHeaderBtn) proofreadHeaderBtn.addEventListener('click', function () { openProofreadPanel('corrections'); });
+  const paletteOpenBtn = $('palette-open-btn');
+  if (paletteOpenBtn) paletteOpenBtn.addEventListener('click', function () { openPalette('commands'); });
   document.addEventListener('contextmenu', function (event) {
     const menu = $('proof-context-menu');
     if (menu && menu.contains(event.target)) return;
@@ -8051,6 +8681,8 @@ function bindEvents() {
         let quote = '';
         try { const sel = window.getSelection(); if (sel) quote = String(sel.toString() || '').trim(); } catch (e) { /* ignore */ }
         openNewCommentDialog(quote);
+      } else if (action === 'review-link') {
+        openReviewLinkDialog();
       } else if (action === 'toggle') toggleCommentResolved(id);
       else if (action === 'delete') deleteCommentById(id);
       else if (action === 'locate') selectComment(id);
@@ -8088,7 +8720,8 @@ function bindEvents() {
   document.addEventListener('click', function (event) {
     const menu = $('main-menu');
     if (!menu || menu.classList.contains('hidden')) return;
-    if (!menu.contains(event.target) && event.target !== $('menu-btn') && !$('menu-btn').contains(event.target)) closeMenu();
+    const menuBtnCheck = $('menu-btn');
+    if (!menu.contains(event.target) && (!menuBtnCheck || (event.target !== menuBtnCheck && !menuBtnCheck.contains(event.target)))) closeMenu();
   });
 
   const paletteInput = $('palette-input');
@@ -8178,11 +8811,29 @@ function bindEvents() {
   if (openReadingBtn) openReadingBtn.addEventListener('click', function () { showView('editor'); openReading(); });
   const leftParamsPanel = $('left-params-panel');
   if (leftParamsPanel) {
+    leftParamsPanel.querySelectorAll('.setting-card > h2').forEach(function (head) {
+      head.tabIndex = 0;
+      head.title = 'Cliquer pour réduire ou développer';
+    });
     leftParamsPanel.addEventListener('click', function (event) {
+      const cardHead = event.target.closest('.setting-card > h2');
+      if (cardHead) {
+        event.preventDefault();
+        cardHead.parentElement.classList.toggle('is-collapsed');
+        return;
+      }
       const btn = event.target.closest('[data-menu-cmd]');
       if (!btn) return;
       event.preventDefault();
       runCommand(btn.getAttribute('data-menu-cmd'));
+    });
+    leftParamsPanel.addEventListener('keydown', function (event) {
+      const cardHead = event.target.closest('.setting-card > h2');
+      if (!cardHead) return;
+      if (event.key === 'Enter' || event.key === ' ') {
+        event.preventDefault();
+        cardHead.parentElement.classList.toggle('is-collapsed');
+      }
     });
   }
   const imagePanelContent = $('image-panel-content');
@@ -8423,6 +9074,19 @@ function bindEvents() {
   if (helpPanelCloseBtn) helpPanelCloseBtn.addEventListener('click', closeContextPanel);
   const helpOpenBtn = $('help-open-btn');
   if (helpOpenBtn) helpOpenBtn.addEventListener('click', function () { openHelpPanel(false); });
+  const helpViewToc = $('help-view-toc');
+  if (helpViewToc) {
+    helpViewToc.addEventListener('click', function (event) {
+      const btn = event.target.closest('[data-help-goto]');
+      if (btn) scrollToHelpSection(btn.getAttribute('data-help-goto'));
+    });
+  }
+  const helpViewContent = $('help-view-content');
+  if (helpViewContent) {
+    helpViewContent.addEventListener('click', function (event) {
+      if (event.target.closest('#help-view-close-btn')) closeHelpView();
+    });
+  }
   const dictInput = $('dict-input');
   if (dictInput) {
     let dictTimer = null;
@@ -8457,42 +9121,98 @@ function bindEvents() {
       renderDictionaryEntry(word);
     });
   }
-  const imgLibImport = $('img-lib-import-btn');
-  if (imgLibImport) {
-    imgLibImport.addEventListener('click', function () {
-      state.pendingImageMode = 'library';
-      state.pendingImageInsert = { afterBlock: null };
-      const input = $('image-file-input');
+  const mediaImportBtn = $('media-import-btn');
+  if (mediaImportBtn) {
+    mediaImportBtn.addEventListener('click', function () {
+      const input = $('media-import-input');
       if (input) { input.value = ''; input.click(); }
     });
   }
+  const mediaImportInput = $('media-import-input');
+  if (mediaImportInput) mediaImportInput.addEventListener('change', handleMediaImportInputChange);
   const imgLibGrid = $('img-lib-grid');
   if (imgLibGrid) imgLibGrid.addEventListener('click', handleImageLibraryClick);
-  const fileLibImport = $('file-lib-import-btn');
-  if (fileLibImport) {
-    fileLibImport.addEventListener('click', function () {
-      const input = $('file-lib-input');
-      if (input) { input.value = ''; input.click(); }
-    });
-  }
-  const fileLibInput = $('file-lib-input');
-  if (fileLibInput) fileLibInput.addEventListener('change', handleFileLibraryInputChange);
   const fileLibList = $('file-lib-list');
   if (fileLibList) fileLibList.addEventListener('click', handleFileLibraryClick);
   const leftFilesPanel = $('left-files-panel');
-  if (leftFilesPanel) leftFilesPanel.addEventListener('change', handleMediaFolderChange);
+  if (leftFilesPanel) {
+    leftFilesPanel.addEventListener('change', handleMediaFolderChange);
+    leftFilesPanel.addEventListener('dragstart', function (event) {
+      if (event.target.closest('.lib-icon-btn, select, input, button:not(.folder-open-btn), [data-img-lib-action], [data-file-lib-action], [data-media-folder-action]')) {
+        event.preventDefault();
+        return;
+      }
+      const folderRow = event.target.closest('.folder-row[data-media-folder]');
+      if (folderRow) {
+        state.dragPayload = { kind: 'media-folder', path: folderRow.getAttribute('data-media-folder') };
+        if (event.dataTransfer) { event.dataTransfer.effectAllowed = 'move'; event.dataTransfer.setData('text/plain', JSON.stringify(state.dragPayload)); }
+        folderRow.classList.add('is-dragging');
+        return;
+      }
+      const imageCard = event.target.closest('[data-media-kind="image"]');
+      if (imageCard) {
+        state.dragPayload = { kind: 'image', id: imageCard.getAttribute('data-image-id') };
+        if (event.dataTransfer) { event.dataTransfer.effectAllowed = 'move'; event.dataTransfer.setData('text/plain', JSON.stringify(state.dragPayload)); }
+        imageCard.classList.add('is-dragging');
+        return;
+      }
+      const fileCard = event.target.closest('[data-media-kind="file"]');
+      if (fileCard) {
+        state.dragPayload = { kind: 'file', id: fileCard.getAttribute('data-file-id') };
+        if (event.dataTransfer) { event.dataTransfer.effectAllowed = 'move'; event.dataTransfer.setData('text/plain', JSON.stringify(state.dragPayload)); }
+        fileCard.classList.add('is-dragging');
+      }
+    });
+    leftFilesPanel.addEventListener('dragend', function () {
+      document.querySelectorAll('.is-dragging, .is-drop-target').forEach(function (el) { el.classList.remove('is-dragging', 'is-drop-target'); });
+      state.dragPayload = null;
+    });
+    const mediaDroppable = function (event) {
+      const crumb = event.target.closest('[data-media-crumb]');
+      if (crumb) return { el: crumb, folder: crumb.getAttribute('data-media-crumb') };
+      const folderRow = event.target.closest('.folder-row[data-media-folder]');
+      if (folderRow) return { el: folderRow, folder: folderRow.getAttribute('data-media-folder') };
+      return null;
+    };
+    leftFilesPanel.addEventListener('dragover', function (event) {
+      const target = mediaDroppable(event);
+      if (!target || !state.dragPayload) return;
+      event.preventDefault();
+      if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
+      document.querySelectorAll('.is-drop-target').forEach(function (el) { if (el !== target.el) el.classList.remove('is-drop-target'); });
+      target.el.classList.add('is-drop-target');
+    });
+    leftFilesPanel.addEventListener('dragleave', function (event) {
+      const target = mediaDroppable(event);
+      if (target && !target.el.contains(event.relatedTarget)) target.el.classList.remove('is-drop-target');
+    });
+    leftFilesPanel.addEventListener('drop', async function (event) {
+      const target = mediaDroppable(event);
+      if (!target) return;
+      event.preventDefault();
+      const payload = state.dragPayload;
+      if (!payload) return;
+      const dest = normalizeFolderPath(target.folder);
+      state.dragPayload = null;
+      document.querySelectorAll('.is-dragging, .is-drop-target').forEach(function (el) { el.classList.remove('is-dragging', 'is-drop-target'); });
+      if (payload.kind === 'media-folder') await moveMediaFolderTo(payload.path, dest);
+      else if (payload.kind === 'image' || payload.kind === 'file') await moveMediaItemToFolder(payload.kind, payload.id, dest);
+    });
+  }
   const mediaFolderList = $('media-folder-list');
   if (mediaFolderList) mediaFolderList.addEventListener('click', handleMediaFolderClick);
-  const mediaSearch = $('media-library-search');
-  if (mediaSearch) mediaSearch.addEventListener('input', renderImagesPanel);
-  const mediaFolderUp = $('media-folder-up-btn');
-  if (mediaFolderUp) {
-    mediaFolderUp.addEventListener('click', async function () {
-      if (!state.mediaFolderPath) return;
-      state.mediaFolderPath = folderParent(state.mediaFolderPath);
+  const mediaFolderPathEl = $('media-folder-path');
+  if (mediaFolderPathEl) {
+    mediaFolderPathEl.addEventListener('click', async function (event) {
+      const crumb = event.target.closest('[data-media-crumb]');
+      if (!crumb) return;
+      state.pendingDocAction = null;
+      state.mediaFolderPath = normalizeFolderPath(crumb.getAttribute('data-media-crumb'));
       await renderImagesPanel();
     });
   }
+  const mediaSearch = $('media-library-search');
+  if (mediaSearch) mediaSearch.addEventListener('input', renderImagesPanel);
   const mediaFolderNew = $('media-folder-new-btn');
   if (mediaFolderNew) {
     mediaFolderNew.addEventListener('click', function () {
@@ -8621,6 +9341,29 @@ function bindEvents() {
       if (event.key === 'Enter') { event.preventDefault(); if (frAllBtn) frAllBtn.click(); }
     });
   });
+  const tocFindInput = $('toc-find');
+  if (tocFindInput) {
+    tocFindInput.addEventListener('input', function () {
+      clearTimeout(tocSearchTimer);
+      const val = tocFindInput.value.trim();
+      tocSearchTimer = setTimeout(function () { runTocSearch(val.length >= 2); }, 200);
+    });
+    tocFindInput.addEventListener('keydown', function (event) {
+      if (event.key === 'Enter') { event.preventDefault(); clearTimeout(tocSearchTimer); runTocSearch(true); }
+    });
+  }
+  const tocFindCountBtn = $('toc-find-count-btn');
+  if (tocFindCountBtn) tocFindCountBtn.addEventListener('click', function () { runTocSearch(true); });
+  const tocFindClearBtn = $('toc-find-clear-btn');
+  if (tocFindClearBtn) {
+    tocFindClearBtn.addEventListener('click', function () {
+      const input = $('toc-find');
+      if (input) input.value = '';
+      clearRepeatHighlight(false);
+      const result = $('toc-find-result');
+      if (result) result.textContent = '';
+    });
+  }
 
   // Clavier global (raccourcis modifiables dans Paramètres > Raccourcis clavier)
   document.addEventListener('keydown', function (event) {
@@ -8636,6 +9379,7 @@ function bindEvents() {
       return;
     }
     if (event.key === 'Escape') {
+      if (state.helpOpen) { event.preventDefault(); closeHelpView(); return; }
       const readingOptions = $('reading-options');
       if (readingOptions && !readingOptions.classList.contains('hidden')) { readingOptions.classList.add('hidden'); $('reading-aa-btn').setAttribute('aria-expanded', 'false'); return; }
       if (document.querySelector('#editor-surface .md-image-block.is-selected')) { clearImageSelection(); return; }

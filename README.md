@@ -33,10 +33,9 @@ La version 7 reste intacte dans `MD7/` (sauvegarde) ; la maquette validée est d
   inséré dans le texte sous forme de **lien téléchargeable** `[nom](file:<id>)` (clic = téléchargement,
   troisième type « Fichier » dans la tuile Lien, flèche ↓ dans l’éditeur). Les images, fichiers et
   dossiers sont inclus dans l’export/restauration complet des données (JSON).
-- **Polices système et manuelles** : choix parmi les polices système courantes ou saisie du nom
-  d’une police installée ; import de polices `.ttf/.otf/.woff/.woff2` (5 Mo max) stockées
-  localement et chargées via l’API `FontFace`, disponibles dans l’éditeur et en mode lecture,
-  aperçu dans la liste, suppression avec retour à Serif.
+- **Polices manuelles** : bouton « Importer » pour ajouter une police `.ttf/.otf/.woff/.woff2`
+  (5 Mo max) stockée localement et chargée via l’API `FontFace`, disponible dans l’éditeur et en
+  mode lecture, aperçu dans la liste, suppression avec retour à Serif.
 - **Raccourcis clavier éditables** : liste de 14 actions dans Paramètres › Raccourcis clavier ;
   clic sur un raccourci puis combinaison à capturer (Échap annule), détection des conflits,
   réinitialisation individuelle ou globale, persistance dans `shortcuts_v1` et application
@@ -47,6 +46,18 @@ La version 7 reste intacte dans `MD7/` (sauvegarde) ; la maquette validée est d
   avec révision et reprise sur `409`. Fusion à trois points des documents, images et fichiers
   (baseline locale `cloud_baseline_v1`), propagation des suppressions, union des dossiers,
   conflits résolus en conservant la version distante et une copie locale « version locale ».
+- **Refonte bibliothèque et confort** : onglet Docs et bouton MD retirés de l’en-tête ; nouveau
+  document = curseur dans le titre ; tuiles Documents dépliables au clic (Ouvrir, Renommer,
+  Exporter, Lien de partage, Dupliquer, Dossier) avec étoile (toujours visible à la racine),
+  lien cloud et poubelle ; glisser-déposer des documents/dossiers et des images/fichiers ;
+  fil d’Ariane cliquable `/../` ; bouton Importer unique dans Fichiers ; corbeille en lecture
+  impossible (« Modification impossible ») ; Paramètres repliables au clic sur le titre ;
+  sommaire avec recherche seule, `Ctrl+F` limité à Rechercher/Remplacer ; menu contextuel
+  Commentaires (Commenter en premier, sans mise en forme) et **lien de relecture web** épuré
+  (`review.html#data=…`) ; aide dans le bloc central avec sommaire à gauche ; rappel Markdown à
+  droite en mode code ; raccourcis affichés dynamiquement partout ; panneaux en bas sur écran
+  étroit ou vertical avec dock Bibliothèque / Outils ; icône menu ouvrant la palette avec
+  ascenseur.
 - En attente (étapes suivantes du plan validé) : serveur MD8 Cloud (backend PHP/MySQL),
   console d’administration OVH/Pi, mises à jour Pi et mini-site OVH.
 

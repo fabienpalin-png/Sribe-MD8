@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Relecture — ScribeMD</title>
+  <style>
+    :root { --paper:#f8f4ec; --paper-soft:#f1ebdf; --ink:#24201a; --muted:#6f665a; --line:#ddd4c4; --accent:#9c4a2c; --accent-soft:#f3e3d8; --moss:#5c6a4f; }
+    html.dark { --paper:#1e1b17; --paper-soft:#28241e; --ink:#f0e9dc; --muted:#b9ad9c; --line:#3a342c; --accent:#d98a6a; --accent-soft:#3a2a22; }
+    @media (prefers-color-scheme: dark) {
+      :root { --paper:#1e1b17; --paper-soft:#28241e; --ink:#f0e9dc; --muted:#b9ad9c; --line:#3a342c; --accent:#d98a6a; --accent-soft:#3a2a22; }
+    }
+    * { box-sizing: border-box; }
+    body { margin:0; background:var(--paper); color:var(--ink); font-family: Georgia, 'Times New Roman', serif; line-height:1.6; }
+    main { max-width: 46rem; margin: 0 auto; padding: 2.5rem 1.25rem 4rem; }
+    header { display:flex; align-items:flex-start; justify-content:space-between; gap:1rem; border-bottom:1px solid var(--line); padding-bottom:1rem; margin-bottom:1.4rem; }
+    .kicker { margin:0 0 .25rem; font-family: system-ui, sans-serif; font-size:.7rem; letter-spacing:.12em; text-transform:uppercase; color:var(--muted); }
+    h1 { margin:0; font-size:1.7rem; line-height:1.25; }
+    .meta { font-family: system-ui, sans-serif; font-size:.78rem; color:var(--muted); margin:.3rem 0 0; }
+    .comment { border:1px solid var(--line); border-radius:12px; padding:1rem 1.1rem; margin:0 0 .9rem; background:var(--paper-soft); }
+    .comment.is-resolved { opacity:.68; }
+    .comment-head { display:flex; align-items:center; justify-content:space-between; gap:.6rem; margin-bottom:.45rem; font-family: system-ui, sans-serif; font-size:.72rem; color:var(--muted); }
+    .badge { display:inline-block; padding:.12rem .45rem; border-radius:999px; background:var(--accent-soft); color:var(--accent); font-weight:600; }
+    .is-resolved .badge { background:transparent; border:1px solid var(--line); color:var(--muted); }
+    .quote { margin:.2rem 0 .6rem; padding:.35rem .7rem; border-left:3px solid var(--accent); color:var(--muted); font-style:italic; }
+    .message { margin:0; white-space:pre-wrap; }
+    .proposal { margin:.7rem 0 0; padding:.55rem .7rem; border-radius:8px; background:var(--accent-soft); font-size:.9rem; }
+    .proposal strong { display:block; font-family: system-ui, sans-serif; font-size:.68rem; text-transform:uppercase; letter-spacing:.08em; margin-bottom:.2rem; color:var(--accent); }
+    .empty { padding:2.5rem 1rem; text-align:center; color:var(--muted); }
+    a { color:var(--accent); }
+  </style>
+</head>
+<body>
+  <main id="review-app">
+    <div class="empty">Chargement de la relecture…</div>
+  </main>
+  <script type="module" src="js/review.js"></script>
+</body>
+</html>
