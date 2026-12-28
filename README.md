@@ -92,6 +92,12 @@ La version 7 reste intacte dans `MD7/` (sauvegarde) ; la maquette validée est d
   lien de test). Le serveur expose `request.php` (file d’attente des demandes, anti-robot et
   limite horaire) et `update.php` ; la console approuve/refuse les demandes et crée l’invitation.
   Validé en navigateur : rendu, version publiée, formulaire et envoi de la demande.
+- **Liens de relecture hébergés** : si un serveur cloud est connecté, « Lien de relecture »
+  demande le nom du commentateur puis appelle `md8_review_api.php?action=create` (doc, contenu
+  complet, images, commentaires initiaux). Le lien `review.php?t=…` est servi par le serveur :
+  contenu en lecture seule, commentaires enregistrés dans `md8_review_comments` et persistants
+  après rechargement ; expiration 30 jours par défaut. Sans serveur connecté, repli sur le lien
+  autonome `review.html#data=…`. Le bouton est aussi accessible sans commentaire existant.
 - En attente : déploiement effectif sur OVH/Pi (mini-site, serveur cloud) et build des binaires
   Windows/macOS/Linux/Android/iOS.
 

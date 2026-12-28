@@ -59,12 +59,24 @@ formulaires, mots de passe hachés `password_hash()`.
 | `POST sync.php?action=pull` | `{deviceId}` (Bearer) | `{revision, data}` |
 | `POST sync.php?action=push` | `{deviceId, baseRevision, data}` (Bearer) | `{revision}` ou `409 {revision, data}` |
 | `GET invite.php?code=…` | — | page de création de compte par invitation |
+| `POST md8_review_api.php?action=create` | `{docId,title,markdown,images,reviewer,comments}` (Bearer) | `{token, url, expires_at}` |
+| `GET review.php?t=…` | — | page de relecture hébergée (contenu lecture seule + commentaires) |
+| `POST review.php?t=…&action=comment` | `{author, quote, message}` | `{ok, comment}` (enregistré en base) |
 
 Le jeton est signé HMAC-SHA256, valable 90 jours, sans état côté serveur. La synchronisation
 stocke pour chaque utilisateur un espace JSON unique (`docs`, `images`, `files`, `customFolders`,
 `mediaFolders`) avec contrôle de révision optimiste : si un autre appareil a poussé entre-temps,
 le serveur répond `409` avec sa version et le client rejoue la fusion à trois points. Le quota de
 l'utilisateur est vérifié à chaque `push` (`413 Quota de stockage depasse`).
+
+## Liens de relecture hébergés
+
+`md8_review_api.php?action=create` (authentifié Bearer) crée une ligne `md8_reviews` avec un
+jeton aléatoire, le contenu Markdown, les images (data URL) et les commentaires initiaux
+(`md8_review_comments`). Le lien public `review.php?t=…` affiche tout le contenu en lecture seule
+et n'active que les commentaires ; chaque commentaire envoyé est enregistré côté serveur et
+réapparaît après rechargement. Durée par défaut : 30 jours (`expires_days` 1–365). En l'absence
+de serveur connecté, l'application retombe sur la page autonome `review.html#data=…`.
 
 ## Demandes de test et mises à jour
 

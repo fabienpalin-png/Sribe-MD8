@@ -2809,7 +2809,7 @@ function updateProofTabCounts() {
   }
 }
 
-async function buildReviewLinkForComments(reviewerName) {
+async function collectReviewPayload(reviewerName) {
   const title = currentDocTitle();
   const markdown = currentMarkdown();
   await ensureImagesLoaded();
@@ -2821,10 +2821,11 @@ async function buildReviewLinkForComments(reviewerName) {
       if (full && full.data) images[ids[i]] = full.data;
     } catch (e) { /* image ignoree */ }
   }
-  const payload = {
+  return {
     app: 'ScribeMD 8',
     type: 'review',
-    version: 2,
+    version: 3,
+    docId: state.current ? state.current.id : '',
     title: title,
     reviewer: String(reviewerName || '').trim() || 'Lecteur',
     createdAt: Date.now(),
@@ -2841,11 +2842,43 @@ async function buildReviewLinkForComments(reviewerName) {
       };
     })
   };
+}
+
+function encodeStaticReviewLink(payload) {
   const bytes = new TextEncoder().encode(JSON.stringify(payload));
   let binary = '';
   bytes.forEach(function (b) { binary += String.fromCharCode(b); });
   const encoded = btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
   return new URL('review.html', window.location.href).href + '#data=' + encoded;
+}
+
+async function buildReviewLinkForComments(reviewerName) {
+  return encodeStaticReviewLink(await collectReviewPayload(reviewerName));
+}
+
+async function createHostedReviewLink(payload) {
+  const cfg = state.cloudConfig || {};
+  if (!cfg.url || !cfg.token) return null;
+  const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const timer = setTimeout(function () { if (controller) controller.abort(); }, 8000);
+  try {
+    const response = await fetch(normalizeServerUrl(cfg.url) + '/md8_review_api.php?action=create', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+        Authorization: 'Bearer ' + cfg.token
+      },
+      body: JSON.stringify(payload)
+    });
+    const data = await response.json().catch(function () { return null; });
+    if (!response.ok || !data || !data.ok || !data.url) {
+      throw new Error((data && (data.error || data.message)) || ('HTTP ' + response.status));
+    }
+    return data.url;
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 async function openReviewLinkDialog() {
@@ -2857,11 +2890,24 @@ async function openReviewLinkDialog() {
     await infoDialog('Nom requis', 'Indiquez le nom du commentateur pour créer le lien de relecture.');
     return;
   }
-  const link = await buildReviewLinkForComments(reviewer);
+  const payload = await collectReviewPayload(reviewer);
+  let link = null;
+  let hosted = false;
+  let serverError = '';
+  try {
+    link = await createHostedReviewLink(payload);
+    if (link) hosted = true;
+  } catch (error) {
+    serverError = String(error && error.message ? error.message : error);
+  }
+  if (!link) link = encodeStaticReviewLink(payload);
   const count = (state.docComments || []).length;
+  const note = hosted
+    ? 'Lien de relecture hébergé sur le serveur cloud : contenu complet en lecture seule, commentaires enregistrés côté serveur. Relecture demandée à <strong>' + escapeHtml(reviewer) + '</strong> (' + count + ' commentaire' + (count > 1 ? 's' : '') + ' existant' + (count > 1 ? 's' : '') + ').'
+    : 'Serveur cloud non connecté ou indisponible' + (serverError ? ' (' + escapeHtml(serverError) + ')' : '') + ' : lien de relecture autonome. Relecture demandée à <strong>' + escapeHtml(reviewer) + '</strong> (' + count + ' commentaire' + (count > 1 ? 's' : '') + ' existant' + (count > 1 ? 's' : '') + ').';
   const card = showModal(
     '<h2>Lien de relecture web</h2>' +
-    '<p>Page web avec le contenu complet en lecture seule et uniquement les commentaires actifs. Relecture demandée à <strong>' + escapeHtml(reviewer) + '</strong> (' + count + ' commentaire' + (count > 1 ? 's' : '') + ' existant' + (count > 1 ? 's' : '') + ').</p>' +
+    '<p>' + note + '</p>' +
     '<input class="modal-input" id="review-link-input" type="text" readonly value="' + escapeHtml(link) + '">' +
     '<p class="tool-status" id="review-link-status"></p>' +
     '<div class="modal-actions">' +
@@ -2897,8 +2943,13 @@ function renderCommentsPanel() {
   updateProofTabCounts();
   const comments = state.docComments.slice().sort(function (a, b) { return (b.createdAt || 0) - (a.createdAt || 0); });
   if (!comments.length) {
-    host.innerHTML = '<div class="stats-card"><div class="proof-empty">Aucun commentaire.</div>' +
-      '<p class="stats-hint">Sélectionnez un passage dans le document, puis clic droit → « Commenter la sélection ».</p></div>';
+    host.innerHTML = '<div class="proof-summary"><span>Aucun commentaire</span>' +
+      '<span class="comment-summary-actions">' +
+        '<button type="button" class="proof-btn" data-comment-action="review-link" title="Créer un lien web hébergé avec le contenu en lecture seule">Lien de relecture</button>' +
+        '<button type="button" class="proof-btn" data-comment-action="new">Nouveau</button>' +
+      '</span></div>' +
+      '<div class="stats-card"><div class="proof-empty">Aucun commentaire.</div>' +
+      '<p class="stats-hint">Sélectionnez un passage dans le document, puis clic droit · « Commenter la sélection ».</p></div>';
     return;
   }
   const cards = comments.map(function (comment) {
@@ -2923,7 +2974,7 @@ function renderCommentsPanel() {
   }).join('');
   host.innerHTML = '<div class="proof-summary"><span>' + comments.length + ' commentaire' + (comments.length > 1 ? 's' : '') + ' · local</span>' +
     '<span class="comment-summary-actions">' +
-      '<button type="button" class="proof-btn" data-comment-action="review-link" title="Créer un lien web épuré avec uniquement les commentaires">Lien de relecture</button>' +
+      '<button type="button" class="proof-btn" data-comment-action="review-link" title="Créer un lien web hébergé (contenu en lecture seule et commentaires serveur)">Lien de relecture</button>' +
       '<button type="button" class="proof-btn" data-comment-action="new">Nouveau</button>' +
     '</span></div>' +
     '<div class="comment-list">' + cards + '</div>';

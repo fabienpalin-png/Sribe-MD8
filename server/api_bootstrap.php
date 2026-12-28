@@ -320,6 +320,40 @@ function md8_install_schema(PDO $pdo): void
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci'
     );
     $pdo->exec(
+        'CREATE TABLE IF NOT EXISTS md8_reviews (
+            id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+            token VARCHAR(64) NOT NULL,
+            user_id INT UNSIGNED NOT NULL,
+            doc_id VARCHAR(120) NOT NULL DEFAULT \'\',
+            title VARCHAR(255) NOT NULL DEFAULT \'\',
+            markdown LONGTEXT NULL,
+            images LONGTEXT NULL,
+            reviewer VARCHAR(120) NOT NULL DEFAULT \'\',
+            created_at DATETIME NOT NULL,
+            expires_at DATETIME NULL,
+            closed_at DATETIME NULL,
+            PRIMARY KEY (id),
+            UNIQUE KEY uniq_md8_review_token (token),
+            KEY idx_md8_review_user (user_id),
+            CONSTRAINT fk_md8_reviews_user FOREIGN KEY (user_id) REFERENCES md8_users (id) ON DELETE CASCADE
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci'
+    );
+    $pdo->exec(
+        'CREATE TABLE IF NOT EXISTS md8_review_comments (
+            id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+            review_id INT UNSIGNED NOT NULL,
+            author VARCHAR(120) NOT NULL DEFAULT \'\',
+            quote TEXT NULL,
+            message TEXT NOT NULL,
+            proposal TEXT NULL,
+            resolved TINYINT(1) NOT NULL DEFAULT 0,
+            created_at DATETIME NOT NULL,
+            PRIMARY KEY (id),
+            KEY idx_md8_review_comments_review (review_id, created_at),
+            CONSTRAINT fk_md8_review_comments_review FOREIGN KEY (review_id) REFERENCES md8_reviews (id) ON DELETE CASCADE
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci'
+    );
+    $pdo->exec(
         'CREATE TABLE IF NOT EXISTS md8_releases (
             id INT UNSIGNED NOT NULL AUTO_INCREMENT,
             version VARCHAR(40) NOT NULL,
