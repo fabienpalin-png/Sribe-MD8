@@ -7635,3 +7635,97 @@ html.dark .folder-export-panel { background: rgba(255, 255, 255, .04); }
 #updates-card #update-download-btn.hidden { display: none; }
 #updates-card #update-download-btn { text-decoration: none; }
 #updates-card #update-notes { white-space: pre-wrap; }
+
+
+/* ============================================================
+   Harmonisation visuelle (revue captures 2026-12-29)
+   ============================================================ */
+
+/* Onglets de la colonne gauche : grille équilibrée sur deux rangées lisibles */
+#left-panel-tabs {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 3px;
+  align-items: stretch;
+  padding: 3px;
+  margin-bottom: 4px;
+}
+#left-panel-tabs .side-tab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-width: 0;
+  padding: 5px 4px;
+  font-size: 10px;
+  line-height: 1.1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#left-panel-tabs [data-left-tab="documents"],
+#left-panel-tabs [data-left-tab="files"],
+#left-panel-tabs [data-left-tab="trash"] { grid-column: span 2; }
+#left-panel-tabs [data-left-tab="history"],
+#left-panel-tabs [data-left-tab="params"] { grid-column: span 3; }
+#left-panel-tabs .left-tab-count {
+  font-size: 8.5px;
+  min-width: 12px;
+  height: 12px;
+  padding: 0 3px;
+  border-radius: 99px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(128, 119, 106, .14);
+  opacity: .85;
+  margin-left: 0;
+}
+#left-panel-tabs .side-tab.is-active .left-tab-count { background: var(--paper-soft); }
+
+/* Pied de la colonne gauche : contraste lisible */
+#doc-side .side-hint {
+  color: var(--muted);
+  font-size: 9px;
+  line-height: 1.45;
+  opacity: .9;
+}
+
+/* Flèche de retour de l'en-tête alignée sur les boutons d'icône */
+.editor-back {
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  justify-content: center;
+  border-radius: 8px;
+}
+.editor-back svg { width: 16px; height: 16px; }
+
+/* Aide : le sommaire de l'aide devient la seule colonne de droite */
+.editor-shell.help-open #doc-toc,
+.editor-shell.help-open .col-resizer-toc,
+.editor-shell.help-open .panel-reveal-toc { display: none !important; }
+.editor-shell.help-open .editor-layout:not(.is-compact) {
+  grid-template-columns: var(--side-w) minmax(0, 1fr) !important;
+}
+.editor-shell.help-open .editor-layout:not(.is-compact).no-side {
+  grid-template-columns: minmax(0, 1fr) !important;
+}
+.editor-shell.help-open .editor-center { padding-right: 8px; }
+
+/* Cohérence des états vides et des petits textes d'aide */
+.stats-empty, .side-empty { line-height: 1.55; }
+.modal-card .tool-hint { line-height: 1.5; }
+.btn, .lib-side-item, .side-tab, .setting-card { transition: background .16s ease, border-color .16s ease, color .16s ease; }
+
+@media (max-width: 980px), (orientation: portrait) {
+  #left-panel-tabs {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+  #left-panel-tabs [data-left-tab] { grid-column: auto !important; padding: 7px 3px; }
+  #left-panel-tabs .side-tab { font-size: 10.5px; }
+}
+
+/* Aide : espace suffisant au-dessus du pied de page fixe */
+.help-view-content { padding-bottom: 110px; }
+.editor-shell.help-open .editor-foot { background: linear-gradient(180deg, transparent, var(--paper) 55%); }
+html.dark .editor-shell.help-open .editor-foot { background: linear-gradient(180deg, transparent, var(--paper) 55%); }

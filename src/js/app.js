@@ -4420,9 +4420,12 @@ async function openDoc(id, options) {
   if (surfaceEl) surfaceEl.setAttribute('contenteditable', readOnly ? 'false' : 'true');
   if (titleEl) titleEl.setAttribute('contenteditable', readOnly ? 'false' : 'true');
   if (bannerEl) bannerEl.classList.toggle('hidden', !readOnly);
+  const footEl = $('foot-status');
   if (readOnly) {
     setSaveLabel('Lecture seule (corbeille)', 'idle');
+    if (footEl) footEl.textContent = 'Lecture seule · corbeille';
   } else {
+    if (footEl) footEl.textContent = 'Local · sauvegarde automatique';
     await storage.setSetting('last_doc_id', doc.id);
   }
   if (opts.focus && !readOnly) {
@@ -5819,7 +5822,7 @@ async function renderImagesPanel() {
   if (filesTitle) filesTitle.textContent = 'Documents téléchargeables (' + files.length + ')';
 
   if (!images.length) {
-    const emptyText = query ? 'Aucune image ne correspond à cette recherche.' : (base ? 'Aucune image dans ce dossier.' : 'Aucune image importée. Utilisez « Images » ou déposez une image dans le document.');
+    const emptyText = query ? 'Aucune image ne correspond à cette recherche.' : (base ? 'Aucune image dans ce dossier.' : 'Aucune image importée. Utilisez « Importer » ou déposez une image dans le document.');
     grid.innerHTML = '<p class="stats-empty">' + emptyText + '</p>';
   } else {
     const cards = [];
@@ -5849,7 +5852,7 @@ async function renderImagesPanel() {
   const fileList = $('file-lib-list');
   if (fileList) {
     if (!files.length) {
-      const emptyText = query ? 'Aucun document ne correspond à cette recherche.' : (base ? 'Aucun document téléchargeable dans ce dossier.' : 'Aucun document téléchargeable. Utilisez « Document » pour en ajouter un (PDF, DOCX, ODT, ZIP…).');
+      const emptyText = query ? 'Aucun document ne correspond à cette recherche.' : (base ? 'Aucun document téléchargeable dans ce dossier.' : 'Aucun document téléchargeable. Utilisez « Importer » pour en ajouter un (PDF, DOCX, ODT, ZIP…).');
       fileList.innerHTML = '<p class="stats-empty">' + emptyText + '</p>';
     } else {
       fileList.innerHTML = files.map(function (meta) {
@@ -8586,13 +8589,13 @@ function renderHelpTool() {
     { id: 'help-context', title: 'Clic droit', html:
       '<p>Sur une sélection : Gras, Italique, Lien, Commenter, Insérer lien/image/tableau, Couper / Copier / Coller / Tout sélectionner. Sur un lien : Ouvrir le lien, Modifier le lien. En mode Commentaires du relecteur, « Commenter la sélection » apparaît en premier et les options de mise en forme sont masquées.</p>' },
     { id: 'help-left', title: 'Colonne de gauche', html:
-      '<p>La bibliothèque regroupe Documents, Fichiers (images et documents téléchargeables), Corbeille, Historique et Paramètres. Le titre Bibliothèque de la colonne permet de revenir aux documents.</p>' +
+      '<p>La bibliothèque regroupe Documents, Fichiers (images et documents téléchargeables), Corbeille, Historique et Paramètres. L’onglet Docs permet de revenir aux documents.</p>' +
       '<p><strong>Documents :</strong> dossiers et sous-dossiers, fil d’Ariane cliquable avec <code>/../</code>, glisser-déposer d’un document ou d’un dossier sur un dossier, clic sur une tuile pour déplier ses actions (Ouvrir, Renommer, Exporter, Lien de partage, Dupliquer, Dossier). L’étoile garde un document toujours visible à la racine ; l’icône cloud crée un lien de partage unique ; la poubelle met à la corbeille.</p>' +
       '<p><strong>Fichiers :</strong> un seul bouton Importer pour les images et les documents téléchargeables ; mêmes dossiers, glisser-déposer et fil d’Ariane. Un lien <code>file:&lt;id&gt;</code> inséré dans le texte télécharge le document au clic.</p>' +
-      '<p><strong>Corbeille :</strong> cliquer sur un document en corbeille affiche « Modification impossible » ; restaurez-le pour le modifier.</p>' +
+      '<p><strong>Corbeille :</strong> cliquer sur un document en corbeille l’affiche en lecture seule ; les modifications ne sont pas prises en compte. Restaurez-le pour l’éditer.</p>' +
       '<p><strong>Paramètres :</strong> cliquez sur le titre d’une tuile pour la réduire ou la développer.</p>' },
     { id: 'help-right', title: 'Colonne de droite', html:
-      '<p>Onglets Sommaire, Stats et Relecteur. Le Sommaire contient un sommaire cliquable et une tuile de recherche seule. Stats affiche les statistiques et la tuile Rechercher / Remplacer ; ' + kFind + ' n’affiche que la tuile Rechercher / Remplacer. Le Relecteur contient les corrections et les commentaires, avec un bouton « Lien de relecture » qui crée une page web épurée contenant uniquement les commentaires.</p>' },
+      '<p>Onglets Sommaire, Stats et Relecteur. Le Sommaire contient un sommaire cliquable et une tuile de recherche seule. Stats affiche les statistiques et la tuile Rechercher / Remplacer ; ' + kFind + ' n’affiche que la tuile Rechercher / Remplacer. Le Relecteur contient les corrections et les commentaires, avec un bouton « Lien de relecture » qui crée une page web hébergée (contenu complet en lecture seule, commentaires enregistrés sur le serveur) si un serveur cloud est connecté, sinon un lien autonome.</p>' },
     { id: 'help-export', title: 'Import, export et sauvegarde', html:
       '<p>' + kExport + ' ouvre le choix du format d’export : Markdown (.md), HTML, Word (.docx), OpenDocument (.odt), RTF, PDF, LaTeX et EPUB. Le bouton Importer accepte .md, .txt, .docx, .odt, .rtf, HTML, EPUB et LaTeX ; le titre est repris du premier titre et le contenu est converti en Markdown.</p>' +
       '<p>Les dossiers Documents et Fichiers peuvent être exportés (ZIP pour un dossier de documents). L’export complet JSON dans Stockage local inclut documents, images, fichiers, polices et raccourcis.</p>' },
