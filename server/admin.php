@@ -386,6 +386,94 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
                 md8_audit($pdo, $actor, 'admin.backup_delete', $file);
                 admin_flash('Sauvegarde supprimée.');
             }
+        } elseif ($action === 'approve_request' || $action === 'reject_request') {
+            $id = (int) ($_POST['id'] ?? 0);
+            $stmt = $pdo->prepare('SELECT * FROM md8_access_requests WHERE id = ? LIMIT 1');
+            $stmt->execute([$id]);
+            $req = $stmt->fetch();
+            if (!$req) {
+                throw new RuntimeException('Demande introuvable.');
+            }
+            if ($req['status'] !== 'pending') {
+                throw new RuntimeException('Cette demande a déjà été traitée.');
+            }
+            if ($action === 'reject_request') {
+                $upd = $pdo->prepare("UPDATE md8_access_requests SET status = 'rejected', handled_by = ?, handled_at = NOW() WHERE id = ?");
+                $upd->execute([$adminId, $id]);
+                md8_audit($pdo, $actor, 'admin.request_reject', 'request:' . $id, (string) $req['email']);
+                admin_flash('Demande refusée.');
+            } else {
+                $code = bin2hex(random_bytes(16));
+                $expires = date('Y-m-d H:i:s', time() + 14 * 86400);
+                $pdo->beginTransaction();
+                $ins = $pdo->prepare('INSERT INTO md8_invitations (code, email, note, created_by, created_at, expires_at, used_at, used_by) VALUES (?, ?, ?, ?, NOW(), ?, NULL, NULL)');
+                $ins->execute([$code, $req['email'], substr('Demande de test — ' . $req['name'], 0, 255), $adminId, $expires]);
+                $inviteId = (int) $pdo->lastInsertId();
+                $upd = $pdo->prepare("UPDATE md8_access_requests SET status = 'approved', handled_by = ?, handled_at = NOW(), invite_id = ? WHERE id = ?");
+                $upd->execute([$adminId, $inviteId, $id]);
+                $pdo->commit();
+                md8_audit($pdo, $actor, 'admin.request_approve', 'request:' . $id, (string) $req['email'] . ' invite:' . $inviteId);
+                admin_flash('Demande approuvée. Invitation (14 jours) : ' . base_url_dir() . '/invite.php?code=' . $code);
+            }
+        } elseif ($action === 'delete_request') {
+            $id = (int) ($_POST['id'] ?? 0);
+            $stmt = $pdo->prepare('DELETE FROM md8_access_requests WHERE id = ?');
+            $stmt->execute([$id]);
+            md8_audit($pdo, $actor, 'admin.request_delete', 'request:' . $id);
+            admin_flash('Demande supprimée.');
+        } elseif ($action === 'publish_release') {
+            $version = trim((string) ($_POST['version'] ?? ''));
+            $build = trim((string) ($_POST['build'] ?? ''));
+            $notes = trim((string) ($_POST['notes'] ?? ''));
+            $downloadUrl = trim((string) ($_POST['download_url'] ?? ''));
+            $schemaVersion = max(1, min(999, (int) ($_POST['schema_version'] ?? MD8_SCHEMA_VERSION)));
+            if (!preg_match('/^[0-9A-Za-z._-]{1,40}$/', $version)) {
+                throw new RuntimeException('Numéro de version invalide.');
+            }
+            if ($downloadUrl !== '' && !preg_match('#^(https?://|/)#i', $downloadUrl)) {
+                throw new RuntimeException('URL de téléchargement invalide (https://… ou /…).');
+            }
+            if ($schemaVersion < MD8_SCHEMA_VERSION && empty($_POST['confirm_rollback'])) {
+                throw new RuntimeException('Schéma ' . $schemaVersion . ' antérieur au schéma serveur ' . MD8_SCHEMA_VERSION . ' : cochez « Confirmer le retour arrière » pour publier malgré tout.');
+            }
+            $pdo->beginTransaction();
+            $upd = $pdo->prepare('UPDATE md8_releases SET active = 0');
+            $upd->execute();
+            $ins = $pdo->prepare('INSERT INTO md8_releases (version, build, notes, download_url, schema_version, active, created_by, created_at, activated_at) VALUES (?, ?, ?, ?, ?, 1, ?, NOW(), NOW())');
+            $ins->execute([$version, substr($build, 0, 60), $notes !== '' ? $notes : null, substr($downloadUrl, 0, 500), $schemaVersion, $adminId]);
+            $pdo->commit();
+            md8_audit($pdo, $actor, 'admin.release_publish', $version, 'build=' . $build . ' schema=' . $schemaVersion);
+            admin_flash('Version publiée : ' . $version . ' (' . $build . ').');
+        } elseif ($action === 'activate_release') {
+            $id = (int) ($_POST['id'] ?? 0);
+            $stmt = $pdo->prepare('SELECT * FROM md8_releases WHERE id = ? LIMIT 1');
+            $stmt->execute([$id]);
+            $rel = $stmt->fetch();
+            if (!$rel) {
+                throw new RuntimeException('Version introuvable.');
+            }
+            if ((int) $rel['schema_version'] < MD8_SCHEMA_VERSION && empty($_POST['confirm_rollback'])) {
+                throw new RuntimeException('Retour arrière vers ' . $rel['version'] . ' : schéma ' . (int) $rel['schema_version'] . ' antérieur au schéma serveur ' . MD8_SCHEMA_VERSION . '. Cochez « Confirmer le retour arrière » pour forcer.');
+            }
+            $pdo->beginTransaction();
+            $pdo->exec('UPDATE md8_releases SET active = 0');
+            $upd = $pdo->prepare('UPDATE md8_releases SET active = 1, activated_at = NOW() WHERE id = ?');
+            $upd->execute([$id]);
+            $pdo->commit();
+            md8_audit($pdo, $actor, 'admin.release_activate', (string) $rel['version'], 'schema=' . (int) $rel['schema_version']);
+            admin_flash('Version active : ' . $rel['version'] . ' (' . $rel['build'] . ').');
+        } elseif ($action === 'delete_release') {
+            $id = (int) ($_POST['id'] ?? 0);
+            $stmt = $pdo->prepare('SELECT active, version FROM md8_releases WHERE id = ? LIMIT 1');
+            $stmt->execute([$id]);
+            $rel = $stmt->fetch();
+            if ($rel && (int) $rel['active'] === 1) {
+                throw new RuntimeException('Impossible de supprimer la version active : activez-en une autre d’abord.');
+            }
+            $del = $pdo->prepare('DELETE FROM md8_releases WHERE id = ?');
+            $del->execute([$id]);
+            md8_audit($pdo, $actor, 'admin.release_delete', 'release:' . $id);
+            admin_flash('Version supprimée.');
         } else {
             admin_flash('Action inconnue.', 'error');
         }
@@ -461,6 +549,12 @@ if (is_dir($backupDir)) {
     }
     usort($backupFiles, function ($a, $b) { return $b['mtime'] <=> $a['mtime']; });
 }
+$requests = $pdo->query("SELECT r.*, i.code AS invite_code FROM md8_access_requests r LEFT JOIN md8_invitations i ON i.id = r.invite_id ORDER BY CASE WHEN r.status = 'pending' THEN 0 ELSE 1 END, r.id DESC LIMIT 100")->fetchAll();
+$pendingRequests = 0;
+foreach ($requests as $rq) { if ($rq['status'] === 'pending') $pendingRequests++; }
+$releases = $pdo->query('SELECT * FROM md8_releases ORDER BY id DESC LIMIT 100')->fetchAll();
+$activeRelease = null;
+foreach ($releases as $rel) { if ((int) $rel['active'] === 1) { $activeRelease = $rel; break; } }
 $hostsConfig = md8_load_local_config('hosts');
 $hosts = [['name' => md8_instance_name() . ' (ce serveur)', 'self' => true]];
 foreach ((array) ($hostsConfig['hosts'] ?? []) as $host) {
@@ -525,6 +619,8 @@ input[type=number]{width:68px}select{height:30px}.quota{width:66px}
   <a href="#sante">Santé des hôtes</a>
   <a href="#utilisateurs">Utilisateurs</a>
   <a href="#invitations">Invitations / test</a>
+  <a href="#demandes">Demandes de test</a>
+  <a href="#publications">Publications / mises à jour</a>
   <a href="#appareils">Appareils</a>
   <a href="#sauvegardes">Sauvegardes</a>
   <a href="#audit">Journal d’audit</a>
@@ -540,6 +636,8 @@ input[type=number]{width:68px}select{height:30px}.quota{width:66px}
     <div class="stat"><span>Appareils suivis</span><strong><?= count($devices) ?></strong></div>
     <div class="stat"><span>Invitations actives</span><strong><?= $activeInvites ?></strong></div>
     <div class="stat"><span>Sauvegardes</span><strong><?= count($backupFiles) ?></strong></div>
+    <div class="stat"><span>Demandes en attente</span><strong><?= $pendingRequests ?></strong></div>
+    <div class="stat"><span>Version publiée</span><strong><?= h($activeRelease ? $activeRelease['version'] : '—') ?></strong></div>
   </div>
 
   <section class="card" id="sante">
@@ -642,6 +740,90 @@ input[type=number]{width:68px}select{height:30px}.quota{width:66px}
         </tr>
       <?php endforeach; ?>
       <?php if (!$invitations): ?><tr><td colspan="5" class="muted">Aucune invitation pour l’instant.</td></tr><?php endif; ?>
+      </tbody>
+    </table></div>
+  </section>
+
+  <section class="card" id="demandes">
+    <h2>Demandes de lien de test</h2>
+    <p class="hint">Demandes envoyées depuis le mini-site OVH (<code>request.php</code>). Approuver crée une invitation de 14 jours avec l’e-mail du demandeur.</p>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Date</th><th>Demandeur</th><th>Message</th><th>État</th><th></th></tr></thead>
+      <tbody>
+      <?php foreach ($requests as $rq): ?>
+        <tr>
+          <td class="small"><?= h($rq['created_at']) ?><br><span class="muted mono"><?= h($rq['ip']) ?></span></td>
+          <td><strong><?= h($rq['name']) ?></strong><br><span class="small mono"><?= h($rq['email']) ?></span></td>
+          <td class="small" style="max-width:320px"><?= nl2br(h($rq['message'] ?? '')) ?></td>
+          <td>
+            <?php if ($rq['status'] === 'pending'): ?><span class="badge warn">En attente</span>
+            <?php elseif ($rq['status'] === 'approved'): ?><span class="badge">Approuvée</span>
+              <?php if (!empty($rq['invite_code'])): ?><br><span class="small mono"><?= h($rq['invite_code']) ?></span><?php endif; ?>
+            <?php else: ?><span class="badge bad">Refusée</span><?php endif; ?>
+          </td>
+          <td>
+            <?php if ($rq['status'] === 'pending'): ?>
+            <form method="post" action="admin.php" style="display:inline-flex;margin-bottom:4px">
+              <input type="hidden" name="action" value="approve_request"><input type="hidden" name="csrf" value="<?= h($csrf) ?>"><input type="hidden" name="id" value="<?= (int) $rq['id'] ?>">
+              <button class="btn small primary" type="submit">Approuver</button>
+            </form>
+            <form method="post" action="admin.php" style="display:inline-flex;margin-bottom:4px">
+              <input type="hidden" name="action" value="reject_request"><input type="hidden" name="csrf" value="<?= h($csrf) ?>"><input type="hidden" name="id" value="<?= (int) $rq['id'] ?>">
+              <button class="btn small" type="submit">Refuser</button>
+            </form>
+            <?php endif; ?>
+            <form method="post" action="admin.php" style="display:inline-flex" onsubmit="return confirm('Supprimer cette demande ?')">
+              <input type="hidden" name="action" value="delete_request"><input type="hidden" name="csrf" value="<?= h($csrf) ?>"><input type="hidden" name="id" value="<?= (int) $rq['id'] ?>">
+              <button class="btn small danger" type="submit">Supprimer</button>
+            </form>
+          </td>
+        </tr>
+      <?php endforeach; ?>
+      <?php if (!$requests): ?><tr><td colspan="5" class="muted">Aucune demande pour l’instant.</td></tr><?php endif; ?>
+      </tbody>
+    </table></div>
+  </section>
+
+  <section class="card" id="publications">
+    <h2>Publications / mises à jour</h2>
+    <p class="hint">Version publiée par <code>update.php</code> et vérifiée par l’application (Pi prioritaire, OVH en secours). Un retour arrière vers un schéma plus ancien demande une confirmation explicite.</p>
+    <p class="small">Version active : <?php if ($activeRelease): ?><span class="badge"><?= h($activeRelease['version']) ?></span> <span class="muted"><?= h($activeRelease['build']) ?> · schéma <?= (int) $activeRelease['schema_version'] ?> · <?= h($activeRelease['activated_at']) ?></span><?php else: ?><span class="badge warn">Aucune publication</span> <span class="muted">update.php renvoie les valeurs par défaut (8.0 / 20261228-cloud, schéma <?= MD8_SCHEMA_VERSION ?>)</span><?php endif; ?></p>
+    <form method="post" action="admin.php" class="row-form" style="margin-bottom:14px">
+      <input type="hidden" name="action" value="publish_release"><input type="hidden" name="csrf" value="<?= h($csrf) ?>">
+      <label>Version<input type="text" name="version" required placeholder="8.1.0"></label>
+      <label>Build<input type="text" name="build" placeholder="20270101-1200"></label>
+      <label>URL de téléchargement<input type="text" name="download_url" placeholder="https://…/scribemd8-setup.exe" style="width:240px"></label>
+      <label>Schéma<input type="number" name="schema_version" value="<?= MD8_SCHEMA_VERSION ?>" min="1" max="999"></label>
+      <label style="flex:1 1 100%">Notes de version<textarea name="notes" rows="2" placeholder="Nouveautés de cette version…"></textarea></label>
+      <label style="flex-direction:row;align-items:center;gap:5px"><input type="checkbox" name="confirm_rollback" value="1"> Confirmer le retour arrière</label>
+      <button class="btn primary" type="submit">Publier cette version</button>
+    </form>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Version</th><th>Build</th><th>Schéma</th><th>Notes / URL</th><th>Publiée</th><th></th></tr></thead>
+      <tbody>
+      <?php foreach ($releases as $rel): ?>
+        <tr>
+          <td><strong><?= h($rel['version']) ?></strong> <?= (int) $rel['active'] === 1 ? '<span class="badge">Active</span>' : '' ?></td>
+          <td class="mono small"><?= h($rel['build']) ?></td>
+          <td><?= (int) $rel['schema_version'] ?><?= (int) $rel['schema_version'] < MD8_SCHEMA_VERSION ? ' <span class="badge warn">ancien</span>' : '' ?></td>
+          <td class="small" style="max-width:300px"><?= nl2br(h($rel['notes'] ?? '')) ?><?php if (!empty($rel['download_url'])): ?><br><span class="mono"><?= h($rel['download_url']) ?></span><?php endif; ?></td>
+          <td class="small"><?= h($rel['created_at']) ?></td>
+          <td>
+            <?php if ((int) $rel['active'] !== 1): ?>
+            <form method="post" action="admin.php" style="display:inline-flex;margin-bottom:4px">
+              <input type="hidden" name="action" value="activate_release"><input type="hidden" name="csrf" value="<?= h($csrf) ?>"><input type="hidden" name="id" value="<?= (int) $rel['id'] ?>">
+              <label class="small" style="display:inline-flex;align-items:center;gap:4px"><input type="checkbox" name="confirm_rollback" value="1"> confirmer</label>
+              <button class="btn small" type="submit">Activer</button>
+            </form>
+            <form method="post" action="admin.php" style="display:inline-flex" onsubmit="return confirm('Supprimer cette version ?')">
+              <input type="hidden" name="action" value="delete_release"><input type="hidden" name="csrf" value="<?= h($csrf) ?>"><input type="hidden" name="id" value="<?= (int) $rel['id'] ?>">
+              <button class="btn small danger" type="submit">Supprimer</button>
+            </form>
+            <?php endif; ?>
+          </td>
+        </tr>
+      <?php endforeach; ?>
+      <?php if (!$releases): ?><tr><td colspan="6" class="muted">Aucune version publiée pour l’instant.</td></tr><?php endif; ?>
       </tbody>
     </table></div>
   </section>

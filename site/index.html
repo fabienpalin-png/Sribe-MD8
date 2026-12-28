@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ScribeMD 8 — Écrire, simplement</title>
+  <meta name="description" content="ScribeMD 8 : éditeur Markdown local-first, hors ligne, avec synchronisation cloud optionnelle. Vos écrits restent sur votre appareil.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2324201a'/%3E%3Cpath d='M9 10.5h14M9 15.5h10M9 20.5h12' stroke='%23f8f4ec' stroke-width='2' stroke-linecap='round'/%3E%3Ccircle cx='23.5' cy='21' r='2.4' fill='%23c9784f'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="top">
+    <a class="brand" href="#top" aria-label="ScribeMD 8">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><rect x="2" y="2" width="28" height="28" rx="8" fill="#24201a"/><path d="M9 10.5h14M9 15.5h10M9 20.5h12" stroke="#f8f4ec" stroke-width="1.9" stroke-linecap="round"/><circle cx="23.5" cy="21" r="2.4" fill="#c9784f"/></svg>
+      <span>ScribeMD <em>8</em></span>
+    </a>
+    <nav class="top-nav" aria-label="Navigation">
+      <a href="#fonctions">Fonctions</a>
+      <a href="#telecharger">Télécharger</a>
+      <a href="#acces">Accès de test</a>
+      <a class="btn btn-small" id="top-open-app" href="#" target="_blank" rel="noopener">Ouvrir l’application</a>
+    </nav>
+  </header>
+
+  <main id="top">
+    <section class="hero">
+      <div class="hero-copy">
+        <p class="eyebrow">Édition · Markdown · Local-first</p>
+        <h1>Écrire sans être perturbé,<br><em>vos textes restent à vous.</em></h1>
+        <p class="lead">ScribeMD 8 est un éditeur Markdown sobre et puissant : il s’ouvre directement sur votre dernier document, fonctionne hors ligne, et ne vous impose ni compte ni réseau. La synchronisation cloud est là quand vous la décidez.</p>
+        <div class="hero-actions">
+          <a class="btn btn-primary" id="hero-open-app" href="#" target="_blank" rel="noopener">Ouvrir l’application web</a>
+          <a class="btn" href="#telecharger">Télécharger la version bureau</a>
+        </div>
+        <p class="hero-note">Version publiée : <strong id="latest-version">—</strong> <span id="latest-notes"></span></p>
+      </div>
+      <div class="hero-card" aria-hidden="true">
+        <div class="mock-top"><span></span><span></span><span></span></div>
+        <div class="mock-title">Chapitre premier</div>
+        <div class="mock-lines"><i style="width:92%"></i><i style="width:78%"></i><i style="width:85%"></i><i style="width:52%"></i></div>
+        <div class="mock-toolbar"><span>Relecteur</span><span>Sommaire</span><span>Export</span></div>
+      </div>
+    </section>
+
+    <section class="features" id="fonctions">
+      <h2>Un atelier d’écriture complet, hors ligne</h2>
+      <div class="grid">
+        <article class="card"><div class="ico">✎</div><h3>Markdown vivant</h3><p>Titres, listes, citations, gras, italique, liens, images et tableaux se forment pendant la frappe. Le mode code brut reste disponible avec un rappel des codes à droite.</p></article>
+        <article class="card"><div class="ico">⌘</div><h3>Clavier d’abord</h3><p>Palette de commandes, raccourcis modifiables, aide intégrée, mode lecture, modes zen et machine à écrire. Tout est à un geste.</p></article>
+        <article class="card"><div class="ico">◈</div><h3>Bibliothèque organisée</h3><p>Documents, dossiers et sous-dossiers, étoile pour garder un texte à la racine, corbeille récupérable, glisser-déposer, liens de partage uniques.</p></article>
+        <article class="card"><div class="ico">⤓</div><h3>Exports fidèles</h3><p>Markdown, HTML, Word .docx, OpenDocument .odt, RTF, PDF, LaTeX, EPUB. Avec ou sans images ; ZIP automatique avec les liens si une image manque.</p></article>
+        <article class="card"><div class="ico">✓</div><h3>Relecture locale</h3><p>Correcteur Grammalecte hors ligne, dictionnaire, synonymes, commentaires et page de relecture web épurée, sans envoyer votre texte.</p></article>
+        <article class="card"><div class="ico">☁</div><h3>Synchronisation cloud</h3><p>Optionnelle, vers votre propre serveur PHP/MySQL ou un serveur compatible. Fusion à trois points, conflits conservés en copie locale, aucune perte silencieuse.</p></article>
+      </div>
+    </section>
+
+    <section class="downloads" id="telecharger">
+      <h2>Télécharger ScribeMD 8</h2>
+      <p class="section-sub">La version web s’ouvre dans le navigateur. Les applications de bureau et mobiles sont publiées progressivement.</p>
+      <div class="grid download-grid">
+        <article class="download-card">
+          <div class="platform">Web</div>
+          <h3>Application navigateur</h3>
+          <p>Utilisable immédiatement, stockage local dans le navigateur.</p>
+          <a class="btn btn-primary" id="download-web" href="#" target="_blank" rel="noopener">Ouvrir</a>
+        </article>
+        <article class="download-card">
+          <div class="platform">Windows</div>
+          <h3>Application bureau</h3>
+          <p>SQLite local, fichiers .md liés au disque, mode hors ligne complet.</p>
+          <a class="btn" data-download="windows" href="#">Bientôt disponible</a>
+        </article>
+        <article class="download-card">
+          <div class="platform">macOS</div>
+          <h3>Application bureau</h3>
+          <p>Même expérience local-first, compilation à venir.</p>
+          <a class="btn" data-download="macos" href="#">Bientôt disponible</a>
+        </article>
+        <article class="download-card">
+          <div class="platform">Linux</div>
+          <h3>Application bureau</h3>
+          <p>Paquet desktop à paraître.</p>
+          <a class="btn" data-download="linux" href="#">Bientôt disponible</a>
+        </article>
+        <article class="download-card">
+          <div class="platform">Android</div>
+          <h3>Application mobile</h3>
+          <p>À venir après la version bureau.</p>
+          <a class="btn" data-download="android" href="#">Bientôt disponible</a>
+        </article>
+        <article class="download-card">
+          <div class="platform">iOS / iPadOS</div>
+          <h3>Application mobile</h3>
+          <p>À venir ; synchronisation via le serveur ou les fichiers iCloud Drive.</p>
+          <a class="btn" data-download="ios" href="#">Bientôt disponible</a>
+        </article>
+      </div>
+      <p class="mirror">Hôte de secours : <a id="pi-link" href="#">Pi</a></p>
+    </section>
+
+    <section class="access" id="acces">
+      <div class="access-card">
+        <div>
+          <p class="eyebrow">Offre de test / dépannage</p>
+          <h2>Demander un lien de test cloud</h2>
+          <p>La synchronisation cloud fonctionne avec votre propre serveur PHP/MySQL. Un serveur de test limité est aussi proposé pour découvrir la synchronisation multi-appareils : envoyez une demande, un administrateur vous répondra avec un lien personnel.</p>
+          <ul class="check-list">
+            <li>Lien unique, limité à votre adresse e-mail</li>
+            <li>Aucune revente ni publicité, vos textes restent les vôtres</li>
+            <li>L’application reste utilisable hors ligne sans compte</li>
+          </ul>
+        </div>
+        <form id="access-form" class="access-form" autocomplete="on">
+          <label for="req-name">Nom ou prénom</label>
+          <input id="req-name" name="name" type="text" required maxlength="120" autocomplete="name" placeholder="Camille Dupont">
+          <label for="req-email">Adresse e-mail</label>
+          <input id="req-email" name="email" type="email" required maxlength="190" autocomplete="email" placeholder="camille@exemple.fr">
+          <label for="req-message">Votre usage (facultatif)</label>
+          <textarea id="req-message" name="message" rows="3" maxlength="2000" placeholder="Quelques mots sur ce que vous souhaitez tester…"></textarea>
+          <label class="honeypot" aria-hidden="true">Ne pas remplir<input type="text" name="website" tabindex="-1" autocomplete="off"></label>
+          <button class="btn btn-primary" type="submit" id="access-submit">Envoyer la demande</button>
+          <p class="form-status" id="access-status" aria-live="polite"></p>
+        </form>
+      </div>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <span>ScribeMD 8 · version 8.0 · local-first</span>
+    <span><a href="#fonctions">Fonctions</a> · <a href="#telecharger">Télécharger</a> · <a href="#acces">Accès de test</a></span>
+  </footer>
+
+  <script src="config.js"></script>
+  <script src="site.js"></script>
+</body>
+</html>

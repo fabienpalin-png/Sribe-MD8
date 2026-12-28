@@ -10,6 +10,7 @@ declare(strict_types=1);
  */
 
 const MD8_API_VERSION = '8.0';
+const MD8_SCHEMA_VERSION = 2;
 const MD8_TOKEN_TTL = 90 * 86400;
 const MD8_MAX_WORKSPACE_BYTES = 64 * 1024 * 1024;
 
@@ -300,6 +301,38 @@ function md8_install_schema(PDO $pdo): void
             created_at DATETIME NOT NULL,
             PRIMARY KEY (id),
             KEY idx_md8_audit_created (created_at)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci'
+    );
+    $pdo->exec(
+        'CREATE TABLE IF NOT EXISTS md8_access_requests (
+            id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+            name VARCHAR(120) NOT NULL DEFAULT \'\',
+            email VARCHAR(190) NOT NULL,
+            message TEXT NULL,
+            status ENUM(\'pending\',\'approved\',\'rejected\') NOT NULL DEFAULT \'pending\',
+            ip VARCHAR(45) NOT NULL DEFAULT \'\',
+            created_at DATETIME NOT NULL,
+            handled_by INT UNSIGNED NULL,
+            handled_at DATETIME NULL,
+            invite_id INT UNSIGNED NULL,
+            PRIMARY KEY (id),
+            KEY idx_md8_requests_status (status, created_at)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci'
+    );
+    $pdo->exec(
+        'CREATE TABLE IF NOT EXISTS md8_releases (
+            id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+            version VARCHAR(40) NOT NULL,
+            build VARCHAR(60) NOT NULL DEFAULT \'\',
+            notes TEXT NULL,
+            download_url VARCHAR(500) NOT NULL DEFAULT \'\',
+            schema_version INT UNSIGNED NOT NULL DEFAULT 1,
+            active TINYINT(1) NOT NULL DEFAULT 0,
+            created_by INT UNSIGNED NULL,
+            created_at DATETIME NOT NULL,
+            activated_at DATETIME NULL,
+            PRIMARY KEY (id),
+            KEY idx_md8_release_active (active)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci'
     );
 }

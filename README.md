@@ -82,7 +82,18 @@ La version 7 reste intacte dans `MD7/` (sauvegarde) ; la maquette validée est d
   d’appareil, sauvegarde, audit.
 - **Aide** : se referme automatiquement dès qu’une autre action est déclenchée (clic hors aide,
   palette, onglet, raccourci clavier) et le bouton `?` bascule ouverture/fermeture.
-- En attente (étapes suivantes du plan validé) : mises à jour Pi et mini-site OVH.
+- **Mises à jour** : l’application (carte Paramètres › Mise à jour, `src/js/version.js`) vérifie
+  la version publiée via `update.php` sur le serveur configuré puis le Pi et OVH en secours,
+  affiche version/build/notes et propose le téléchargement. La console d’administration publie
+  les versions (version, build, notes, URL, schéma) et gère le retour arrière avec confirmation
+  obligatoire si le schéma est antérieur au schéma serveur.
+- **Mini-site OVH** (`site/`) : page vitrine statique sans dépendance externe (présentation,
+  fonctions, téléchargements configurables, dernière version publiée, formulaire de demande de
+  lien de test). Le serveur expose `request.php` (file d’attente des demandes, anti-robot et
+  limite horaire) et `update.php` ; la console approuve/refuse les demandes et crée l’invitation.
+  Validé en navigateur : rendu, version publiée, formulaire et envoi de la demande.
+- En attente : déploiement effectif sur OVH/Pi (mini-site, serveur cloud) et build des binaires
+  Windows/macOS/Linux/Android/iOS.
 
 ## Ce qui fonctionne dans ce prototype (étape 2 → 3)
 
@@ -253,6 +264,7 @@ MD8/v1/
     js/shortcuts.js raccourcis clavier éditables (logique pure)
     js/cloud.js     synchronisation cloud local-first (fusion, client HTTP)
   server/           backend PHP/MySQL (health, auth, sync, install)
+  site/             mini-site vitrine OVH (statique, sans dépendance)
     js/app.js       application (éditeur, bibliothèque, palette, réglages, lecture)
   src-tauri/        coque Tauri 2 + commandes SQLite (rusqlite)
   tests/            auto-checks Node

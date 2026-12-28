@@ -242,7 +242,13 @@
 
             <section class="setting-card" id="updates-card">
               <h2>Mise à jour</h2>
-              <p class="tool-hint">Mises à jour hébergées sur le Pi (OVH en secours) ; retour arrière possible avec avertissement si la base ne le permet plus. Module à connecter.</p>
+              <p class="tool-hint">Mises à jour hébergées sur le Pi (OVH en secours). Version actuelle : <strong id="update-current-version"></strong>.</p>
+              <div class="card-actions">
+                <button class="btn btn-accent" id="update-check-btn" type="button">Vérifier les mises à jour</button>
+                <a class="btn btn-ghost hidden" id="update-download-btn" href="#" target="_blank" rel="noopener">Télécharger</a>
+              </div>
+              <p class="tool-status" id="update-status">Aucune vérification effectuée.</p>
+              <p class="tool-hint" id="update-notes"></p>
             </section>
           </div>
           <p class="side-hint">Bibliothèque et paramètres généraux. <code>Ctrl+K</code> ouvre toutes les commandes.</p>

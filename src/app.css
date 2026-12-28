@@ -7627,3 +7627,11 @@ html.dark .folder-export-panel { background: rgba(255, 255, 255, .04); }
 
 .folder-toggle:disabled { opacity: .3; cursor: default; }
 #left-panel-title:empty { display: none; }
+
+#update-status.is-ok { color: var(--moss); }
+#update-status.is-error { color: var(--accent-strong); }
+#update-status.is-warn { color: var(--gold); }
+#update-status.is-busy { color: var(--muted); font-style: italic; }
+#updates-card #update-download-btn.hidden { display: none; }
+#updates-card #update-download-btn { text-decoration: none; }
+#updates-card #update-notes { white-space: pre-wrap; }

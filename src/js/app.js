@@ -13,6 +13,7 @@ import { buildZip, dataUrlToBytes } from './zip.js';
 import { markdownToHtml, markdownToRtf, markdownToLatex, markdownToDocx, markdownToOdt, markdownToPdf, markdownToEpub, importDocument } from './convert.js';
 import { SHORTCUT_DEFS, DEFAULT_SHORTCUTS, comboFromKeyEvent, formatShortcutCombo, mergeShortcuts, findShortcutConflict, actionForCombo } from './shortcuts.js';
 import { normalizeServerUrl, normalizeWorkspace, createCloudClient } from './cloud.js';
+import { APP_VERSION, APP_BUILD } from './version.js';
 import { computeStatistics, formatDecimal, escapeRegExp, countWordOccurrences } from './stats.js';
 import { predictCompletions, predictNextWords, currentWordContext, setDictionary, isDictionaryLoaded, isDictionaryWord } from './prediction.js';
 
@@ -539,6 +540,8 @@ function setupCloudAutoSync() {
 }
 
 function bindCloudEvents() {
+  const updateCheckBtn = $('update-check-btn');
+  if (updateCheckBtn) updateCheckBtn.addEventListener('click', checkForUpdates);
   const testBtn = $('cloud-test-btn');
   if (testBtn) testBtn.addEventListener('click', cloudTestServer);
   const connectBtn = $('cloud-connect-btn');
@@ -858,6 +861,111 @@ async function deleteCustomFont(id) {
   applySettings();
 }
 
+const DEFAULT_UPDATE_URLS = [
+  'https://fabiencloud.duckdns.org/MD8-Cloud',
+  'https://arts-vivants.fr/MD8-Cloud'
+];
+
+function updateEndpoints() {
+  const urls = [];
+  const configured = state.cloudConfig && state.cloudConfig.url ? normalizeServerUrl(state.cloudConfig.url) : '';
+  if (configured) urls.push(configured);
+  DEFAULT_UPDATE_URLS.forEach(function (url) {
+    if (urls.indexOf(url) === -1) urls.push(url);
+  });
+  return urls;
+}
+
+function compareVersions(a, b) {
+  const pa = String(a || '').split('.').map(function (n) { return parseInt(n, 10) || 0; });
+  const pb = String(b || '').split('.').map(function (n) { return parseInt(n, 10) || 0; });
+  const len = Math.max(pa.length, pb.length);
+  for (let i = 0; i < len; i++) {
+    const da = pa[i] || 0;
+    const db = pb[i] || 0;
+    if (da > db) return 1;
+    if (da < db) return -1;
+  }
+  return 0;
+}
+
+async function fetchUpdateManifest(baseUrl) {
+  const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const timer = setTimeout(function () { if (controller) controller.abort(); }, 5000);
+  try {
+    const response = await fetch(baseUrl + '/update.php', {
+      method: 'GET',
+      headers: { Accept: 'application/json' },
+      cache: 'no-store',
+      signal: controller ? controller.signal : undefined
+    });
+    if (!response.ok) throw new Error('HTTP ' + response.status);
+    const data = await response.json();
+    if (!data || !data.version) throw new Error('Réponse invalide');
+    return data;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function renderUpdatesPanel() {
+  const current = $('update-current-version');
+  if (current) current.textContent = APP_VERSION + ' (' + APP_BUILD + ')';
+}
+
+async function checkForUpdates() {
+  const status = $('update-status');
+  const notes = $('update-notes');
+  const download = $('update-download-btn');
+  if (status) {
+    status.textContent = 'Recherche des mises à jour (Pi puis OVH)…';
+    status.className = 'tool-status is-busy';
+  }
+  if (notes) notes.textContent = '';
+  if (download) download.classList.add('hidden');
+  const endpoints = updateEndpoints();
+  let found = null;
+  let lastError = '';
+  for (let i = 0; i < endpoints.length; i++) {
+    try {
+      found = await fetchUpdateManifest(endpoints[i]);
+      break;
+    } catch (error) {
+      lastError = String(error && error.message ? error.message : error);
+    }
+  }
+  if (!found) {
+    if (status) {
+      status.textContent = 'Serveur de mise à jour injoignable (Pi/OVH). ' + lastError;
+      status.className = 'tool-status is-error';
+    }
+    return;
+  }
+  const cmp = compareVersions(found.version, APP_VERSION);
+  const different = cmp > 0 || (cmp === 0 && found.build && found.build !== APP_BUILD);
+  if (different) {
+    if (status) {
+      status.textContent = 'Mise à jour disponible : version ' + found.version + (found.build ? ' (' + found.build + ')' : '') + '.';
+      status.className = 'tool-status is-warn';
+    }
+    if (download && found.download_url) {
+      download.href = found.download_url;
+      download.classList.remove('hidden');
+    }
+  } else if (cmp < 0) {
+    if (status) {
+      status.textContent = 'Version publiée antérieure (' + found.version + '). Version actuelle conservée : ' + APP_VERSION + '.';
+      status.className = 'tool-status is-ok';
+    }
+  } else {
+    if (status) {
+      status.textContent = 'Application à jour : version ' + APP_VERSION + ' (' + APP_BUILD + ').';
+      status.className = 'tool-status is-ok';
+    }
+  }
+  if (notes) notes.textContent = found.notes || '';
+}
+
 const CMD_SHORTCUT_ACTIONS = {
   'new-doc': 'new-doc',
   'open-library': 'docs',
@@ -939,6 +1047,7 @@ function applySettings() {
   renderFontCustomList();
   renderShortcutsEditor();
   renderCloudPanel();
+  renderUpdatesPanel();
   refreshShortcutLabels();
   const set = function (id, value) { const el = $(id); if (el) el.value = value; };
   set('set-size', s.size);

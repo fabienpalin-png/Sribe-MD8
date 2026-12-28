@@ -66,6 +66,17 @@ stocke pour chaque utilisateur un espace JSON unique (`docs`, `images`, `files`,
 le serveur répond `409` avec sa version et le client rejoue la fusion à trois points. Le quota de
 l'utilisateur est vérifié à chaque `push` (`413 Quota de stockage depasse`).
 
+## Demandes de test et mises à jour
+
+- `request.php` (public, POST JSON ou formulaire) : enregistre une demande de lien de test depuis
+  le mini-site OVH (champ anti-robot `website`, 5 demandes/heure/IP, doublon en attente ignoré).
+  La console › **Demandes de test** permet d'approuver (crée une invitation de 14 jours) ou de
+  refuser.
+- `update.php` (public, GET) : renvoie la version active publiée (`version`, `build`, `notes`,
+  `download_url`, `schema_version`). La console › **Publications / mises à jour** publie ou
+  réactive une version ; si son `schema_version` est inférieur à `MD8_SCHEMA_VERSION`, la case
+  « Confirmer le retour arrière » est obligatoire.
+
 ## Sécurité du déploiement
 
 - Ne jamais versionner `db.local.php`, `secrets.local.php`, `cors.local.php`, `instance.local.php`,
