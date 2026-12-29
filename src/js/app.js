@@ -1289,10 +1289,23 @@ async function refreshDocs() {
   updateLibraryCounts();
 }
 
+function updateTabTooltip(tab, label, count) {
+  const btn = document.querySelector('#left-panel-tabs [data-left-tab="' + tab + '"]');
+  if (!btn) return;
+  const text = count == null ? label : label + ' (' + count + ')';
+  btn.setAttribute('data-tip', text);
+  btn.setAttribute('aria-label', text);
+}
+
 function updateLibraryCounts() {
   const docCount = $('side-doc-count'); if (docCount) docCount.textContent = String(state.docs.length);
   const trashCount = $('side-trash-count'); if (trashCount) trashCount.textContent = String(state.trash.length);
   const imageCount = $('side-image-count'); if (imageCount) imageCount.textContent = String((state.images || []).length + (state.attachments || []).length);
+  updateTabTooltip('documents', 'Docs', state.docs.length);
+  updateTabTooltip('trash', 'Corbeille', state.trash.length);
+  updateTabTooltip('files', 'Fichiers', (state.images || []).length + (state.attachments || []).length);
+  updateTabTooltip('history', 'Historique des versions');
+  updateTabTooltip('params', 'Paramètres');
   const count = $('library-count');
   if (count) {
     const n = state.trashView ? state.trash.length : state.docs.length;

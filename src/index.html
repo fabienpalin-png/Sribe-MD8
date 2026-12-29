@@ -47,11 +47,26 @@
             
           </div>
           <div class="side-tabs left-tabs" id="left-panel-tabs" role="tablist" aria-label="Bibliothèque et paramètres">
-            <button type="button" class="side-tab is-active" data-left-tab="documents" role="tab" aria-selected="true" title="Documents">Docs <span class="left-tab-count" id="side-doc-count">0</span></button>
-            <button type="button" class="side-tab" data-left-tab="files" role="tab" aria-selected="false" title="Images et fichiers">Fichiers <span class="left-tab-count" id="side-image-count">0</span></button>
-            <button type="button" class="side-tab" data-left-tab="trash" role="tab" aria-selected="false" title="Corbeille">Corbeille <span class="left-tab-count" id="side-trash-count">0</span></button>
-            <button type="button" class="side-tab" data-left-tab="history" role="tab" aria-selected="false" title="Historique des versions">Histo</button>
-            <button type="button" class="side-tab" data-left-tab="params" role="tab" aria-selected="false" title="Paramètres généraux">Paramètres</button>
+            <button type="button" class="side-tab is-active" data-left-tab="documents" role="tab" aria-selected="true" aria-label="Docs" data-tip="Docs">
+              <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3.5h6l3 3v10H5v-13Z"/><path d="M11 3.5v3h3"/><path d="M7 10h5M7 12.5h4"/></svg>
+              <span class="side-tab-label">Docs</span><span class="left-tab-count" id="side-doc-count">0</span>
+            </button>
+            <button type="button" class="side-tab" data-left-tab="files" role="tab" aria-selected="false" aria-label="Fichiers" data-tip="Fichiers">
+              <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 6h5l1.5 1.5h6.5v7.5h-13V6Z"/></svg>
+              <span class="side-tab-label">Fichiers</span><span class="left-tab-count" id="side-image-count">0</span>
+            </button>
+            <button type="button" class="side-tab" data-left-tab="trash" role="tab" aria-selected="false" aria-label="Corbeille" data-tip="Corbeille">
+              <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 6h11M8 6V4.5h4V6M6 6l.6 9.5h6.8L14 6M8.5 8.5v4.5M11.5 8.5v4.5"/></svg>
+              <span class="side-tab-label">Corbeille</span><span class="left-tab-count" id="side-trash-count">0</span>
+            </button>
+            <button type="button" class="side-tab" data-left-tab="history" role="tab" aria-selected="false" aria-label="Historique des versions" data-tip="Historique des versions">
+              <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10" cy="10" r="6.2"/><path d="M10 6.5V10l2.5 1.6"/></svg>
+              <span class="side-tab-label">Histo</span>
+            </button>
+            <button type="button" class="side-tab" data-left-tab="params" role="tab" aria-selected="false" aria-label="Paramètres" data-tip="Paramètres">
+              <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M4 6h12M4 10h12M4 14h12"/><circle cx="7" cy="6" r="1.5" fill="currentColor"/><circle cx="13" cy="10" r="1.5" fill="currentColor"/><circle cx="9" cy="14" r="1.5" fill="currentColor"/></svg>
+              <span class="side-tab-label">Paramètres</span>
+            </button>
           </div>
 
           <div class="left-panel-body" id="left-documents-panel">
