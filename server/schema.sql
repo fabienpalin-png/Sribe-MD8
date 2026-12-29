@@ -122,3 +122,23 @@ CREATE TABLE IF NOT EXISTS md8_review_comments (
   KEY idx_md8_review_comments_review (review_id, created_at),
   CONSTRAINT fk_md8_review_comments_review FOREIGN KEY (review_id) REFERENCES md8_reviews (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS md8_login_links (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  user_id INT UNSIGNED NOT NULL,
+  email VARCHAR(190) NOT NULL,
+  token_hash CHAR(64) NOT NULL,
+  code_hash CHAR(64) NOT NULL,
+  purpose VARCHAR(16) NOT NULL DEFAULT 'login',
+  device_id VARCHAR(120) NOT NULL DEFAULT '',
+  device_label VARCHAR(190) NOT NULL DEFAULT '',
+  created_at DATETIME NOT NULL,
+  expires_at DATETIME NOT NULL,
+  used_at DATETIME NULL,
+  PRIMARY KEY (id),
+  UNIQUE KEY uniq_md8_login_token (token_hash),
+  UNIQUE KEY uniq_md8_login_code (code_hash),
+  KEY idx_md8_login_email (email),
+  KEY idx_md8_login_expires (expires_at),
+  CONSTRAINT fk_md8_login_links_user FOREIGN KEY (user_id) REFERENCES md8_users (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
