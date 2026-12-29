@@ -265,6 +265,27 @@ function admin_send_invite_email(string $to, string $code, string $name): array
     return md8_send_mail($to, $subject, $body);
 }
 
+function admin_issue_login_link(PDO $pdo, string $email, string $name): array
+{
+    $email = strtolower(trim($email));
+    if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+        throw new RuntimeException('Adresse e-mail invalide.');
+    }
+    $stmt = $pdo->prepare('SELECT id FROM md8_users WHERE email = ? LIMIT 1');
+    $stmt->execute([$email]);
+    $user = $stmt->fetch();
+    if ($user) {
+        $userId = (int) $user['id'];
+    } else {
+        $ins = $pdo->prepare('INSERT INTO md8_users (email, password_hash, role, quota_bytes, created_at, updated_at) VALUES (?, ?, \'user\', 67108864, NOW(), NOW())');
+        $ins->execute([$email, password_hash(bin2hex(random_bytes(32)), PASSWORD_DEFAULT)]);
+        $userId = (int) $pdo->lastInsertId();
+    }
+    $link = md8_create_login_link($pdo, $userId, $email, 'login', 900);
+    $mail = md8_send_login_link_email($email, $name, $link['token'], $link['code'], 15);
+    return ['link' => $link, 'mail' => $mail];
+}
+
 // Actions POST authentifiees
 if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
     admin_verify_csrf();
@@ -418,31 +439,25 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
                 md8_audit($pdo, $actor, 'admin.request_reject', 'request:' . $id, (string) $req['email']);
                 admin_flash('Demande refusée.');
             } else {
-                $code = bin2hex(random_bytes(16));
-                $expires = date('Y-m-d H:i:s', time() + 14 * 86400);
-                $pdo->beginTransaction();
-                $ins = $pdo->prepare('INSERT INTO md8_invitations (code, email, note, created_by, created_at, expires_at, used_at, used_by) VALUES (?, ?, ?, ?, NOW(), ?, NULL, NULL)');
-                $ins->execute([$code, $req['email'], substr('Demande de test — ' . $req['name'], 0, 255), $adminId, $expires]);
-                $inviteId = (int) $pdo->lastInsertId();
-                $upd = $pdo->prepare("UPDATE md8_access_requests SET status = 'approved', handled_by = ?, handled_at = NOW(), invite_id = ? WHERE id = ?");
-                $upd->execute([$adminId, $inviteId, $id]);
-                $pdo->commit();
-                md8_audit($pdo, $actor, 'admin.request_approve', 'request:' . $id, (string) $req['email'] . ' invite:' . $inviteId);
-                $mail = admin_send_invite_email((string) $req['email'], $code, (string) ($req['name'] ?? ''));
-                $link = base_url_dir() . '/invite.php?code=' . $code;
-                admin_flash('Demande approuvée. Invitation (14 jours) : ' . $link . ($mail[0] ? ' — e-mail envoyé à ' . $req['email'] . '.' : ' — e-mail non envoyé : ' . $mail[1] . ' (configurez mail.local.php).'));
+                $issued = admin_issue_login_link($pdo, (string) $req['email'], (string) ($req['name'] ?? ''));
+                $upd = $pdo->prepare("UPDATE md8_access_requests SET status = 'approved', handled_by = ?, handled_at = NOW() WHERE id = ?");
+                $upd->execute([$adminId, $id]);
+                md8_audit($pdo, $actor, 'admin.request_approve', 'request:' . $id, (string) $req['email']);
+                $mail = $issued['mail'];
+                admin_flash('Demande approuvée. Lien de connexion envoyé à ' . $req['email'] . ($mail[0] ? '.' : ' — e-mail non envoyé : ' . $mail[1] . ' (configurez mail.local.php).'));
             }
         } elseif ($action === 'resend_invite_email') {
             $id = (int) ($_POST['id'] ?? 0);
-            $stmt = $pdo->prepare('SELECT r.name, r.email, i.code FROM md8_access_requests r LEFT JOIN md8_invitations i ON i.id = r.invite_id WHERE r.id = ? LIMIT 1');
+            $stmt = $pdo->prepare('SELECT name, email FROM md8_access_requests WHERE id = ? LIMIT 1');
             $stmt->execute([$id]);
             $row = $stmt->fetch();
-            if (!$row || empty($row['code'])) {
-                throw new RuntimeException('Aucune invitation à renvoyer pour cette demande.');
+            if (!$row) {
+                throw new RuntimeException('Demande introuvable.');
             }
-            $mail = admin_send_invite_email((string) $row['email'], (string) $row['code'], (string) ($row['name'] ?? ''));
+            $issued = admin_issue_login_link($pdo, (string) $row['email'], (string) ($row['name'] ?? ''));
+            $mail = $issued['mail'];
             md8_audit($pdo, $actor, 'admin.request_resend_email', 'request:' . $id, (string) $row['email']);
-            admin_flash($mail[0] ? 'E-mail renvoyé à ' . $row['email'] . '.' : 'E-mail non envoyé : ' . $mail[1] . '.');
+            admin_flash($mail[0] ? 'Nouveau lien envoyé à ' . $row['email'] . '.' : 'E-mail non envoyé : ' . $mail[1] . '.');
         } elseif ($action === 'delete_request') {
             $id = (int) ($_POST['id'] ?? 0);
             $stmt = $pdo->prepare('DELETE FROM md8_access_requests WHERE id = ?');
@@ -774,7 +789,7 @@ input[type=number]{width:68px}select{height:30px}.quota{width:66px}
 
   <section class="card" id="demandes">
     <h2>Demandes de lien de test</h2>
-    <p class="hint">Demandes envoyées depuis le mini-site OVH (<code>request.php</code>). Approuver crée une invitation de 14 jours avec l’e-mail du demandeur.</p>
+    <p class="hint">Demandes envoyées depuis le mini-site ou l'application. Approuver envoie automatiquement un lien de connexion unique (15 min) à l’adresse du demandeur.</p>
     <div class="table-wrap"><table>
       <thead><tr><th>Date</th><th>Demandeur</th><th>Message</th><th>État</th><th></th></tr></thead>
       <tbody>
@@ -789,7 +804,7 @@ input[type=number]{width:68px}select{height:30px}.quota{width:66px}
               <?php if (!empty($rq['invite_code'])): ?><br><span class="small mono"><?= h($rq['invite_code']) ?></span><?php endif; ?>
               <form method="post" action="admin.php" style="margin-top:4px">
                 <input type="hidden" name="action" value="resend_invite_email"><input type="hidden" name="csrf" value="<?= h($csrf) ?>"><input type="hidden" name="id" value="<?= (int) $rq['id'] ?>">
-                <button class="btn small" type="submit">Renvoyer l’e-mail</button>
+                <button class="btn small" type="submit">Renvoyer le lien</button>
               </form>
             <?php else: ?><span class="badge bad">Refusée</span><?php endif; ?>
           </td>
