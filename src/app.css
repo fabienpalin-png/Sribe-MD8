@@ -8243,3 +8243,20 @@ html.dark .editor-toc { border-left-color: var(--line) !important; }
 .col-resizer-toc:hover::after,
 .col-resizer-toc:focus-visible::after { left: 11px; width: 2px; opacity: .55; }
 .col-resizer-toc.is-dragging::after { left: 11px; width: 3px; opacity: .85; }
+
+/* Elements imbriques dans l'arborescence Fichiers */
+.media-tree-items {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 2px;
+  margin-bottom: 6px;
+  padding-left: 4px;
+}
+.media-tree-items .img-lib-card,
+.media-tree-items .file-lib-card { padding: 7px; }
+.breadcrumb-path:empty { display: none; }
+.doc-folder-row { justify-content: flex-end; }
+
+.doc-folder-row #doc-folder-path.breadcrumb-path:empty,
+.doc-folder-row #media-folder-path.breadcrumb-path:empty { display: none !important; }

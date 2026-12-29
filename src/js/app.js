@@ -1415,7 +1415,7 @@ async function persistDocFolders() {
 
 function renderBreadcrumbHtml(path, attrName) {
   const base = normalizeFolderPath(path);
-  if (!base) return '<span class="crumb-current">Racine</span>';
+  if (!base) return '';
   const parts = base.split('/');
   let html = '<button type="button" class="crumb-btn" ' + attrName + '="' + escapeHtml(folderParent(base)) + '" title="Dossier parent">/../</button>';
   let cur = '';
@@ -1542,34 +1542,6 @@ function exportFormatOptionsHtml(selected) {
   }).join('');
 }
 
-function renderDocFolderRows(parentPath, depth) {
-  const folders = childFolders(parentPath);
-  let html = '';
-  folders.forEach(function (folder) {
-    const name = folderDisplayName(folder);
-    const count = folderDocs(folder, true).length;
-    const children = childFolders(folder);
-    const hasChildren = children.length > 0;
-    const expanded = Boolean(state.expandedFolders[folder]);
-    const armed = state.pendingDocAction && state.pendingDocAction.type === 'folder-delete' && state.pendingDocAction.id === folder;
-    const toggle = '<button type="button" class="folder-toggle" data-folder-toggle="' + escapeHtml(folder) + '" title="Développer ou réduire le dossier" aria-label="Développer ou réduire le dossier"' + (hasChildren ? '' : ' disabled') + '>' + (hasChildren ? (expanded ? '▾' : '▸') : '▸') + '</button>';
-    html += '<div class="folder-row lib-side-item' + (expanded ? ' is-expanded' : '') + '" data-folder="' + escapeHtml(folder) + '" draggable="true" style="margin-left:' + (depth * 10) + 'px">' +
-      toggle +
-      '<button type="button" class="folder-open-btn" draggable="true" data-folder-open-btn="' + escapeHtml(folder) + '">' +
-        '<svg class="folder-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 6h5l1.5 1.5h6.5v7.5h-13V6Z"/></svg>' +
-        '<span class="folder-name">' + escapeHtml(name) + '</span>' +
-        '<span class="folder-count">' + count + '</span>' +
-      '</button>' +
-      '<div class="lib-side-actions">' +
-        '<button type="button" class="lib-icon-btn" data-folder-action="rename" data-folder="' + escapeHtml(folder) + '" title="Renommer le dossier">✎</button>' +
-        '<button type="button" class="lib-icon-btn danger' + (armed ? ' is-armed' : '') + '" data-folder-action="delete" data-folder="' + escapeHtml(folder) + '" title="Supprimer le dossier">' + (armed ? 'Confirmer ?' : '✕') + '</button>' +
-      '</div>' +
-    '</div>';
-    if (expanded && hasChildren) html += renderDocFolderRows(folder, depth + 1);
-  });
-  return html;
-}
-
 function renderDocSwitcher() {
   const host = $('doc-switch-list');
   if (!host) return;
@@ -1578,37 +1550,21 @@ function renderDocSwitcher() {
   if (pathEl) pathEl.innerHTML = renderBreadcrumbHtml(basePath, 'data-crumb');
   const searchEl = $('side-library-search');
   const query = searchEl ? normalizeText(searchEl.value || '') : '';
-  const folders = query ? [] : childFolders(basePath);
-  let docs;
-  if (query) {
-    docs = state.docs.filter(function (doc) {
-      return normalizeText((doc.title || '') + ' ' + (doc.preview || '') + ' ' + (state.docFolders[doc.id] || '')).indexOf(query) !== -1;
-    });
-  } else if (!basePath) {
-    docs = state.docs.filter(function (doc) {
-      return normalizeFolderPath(state.docFolders[doc.id] || '') === '' || doc.pinned;
-    });
-  } else {
-    docs = folderDocs(basePath, false);
-  }
-  let html = renderDocFolderRows(basePath, 0);
-  if (!docs.length && !folders.length) {
-    if (!html) html = '<div class="side-empty">' + (query ? 'Aucun document ne correspond à cette recherche.' : 'Ce dossier est vide. Créez un document ou un sous-dossier.') + '</div>';
-  }
-  docs.forEach(function (doc) {
+
+  function renderDocTileHtml(doc, depth) {
     const active = state.current && doc.id === state.current.id;
     const words = wordCountOfDoc(doc);
     const armedTrash = state.pendingDocAction && state.pendingDocAction.type === 'trash' && state.pendingDocAction.id === doc.id;
     const folder = normalizeFolderPath(state.docFolders[doc.id] || '');
     const expanded = state.expandedDocId === doc.id;
-    const showFolderMeta = folder && (query || (!basePath && (doc.pinned || folder)));
+    const showFolderMeta = folder && (query || (basePath === '' && depth === 0));
     const folderMeta = showFolderMeta ? ' · ' + escapeHtml(folder) : '';
     const starSvg = doc.pinned
       ? '<svg viewBox="0 0 20 20" fill="currentColor" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round" aria-hidden="true"><path d="m10 2.8 2.2 4.5 4.9.7-3.6 3.5.9 4.9L10 14.1l-4.4 2.3.9-4.9L2.9 8l4.9-.7L10 2.8Z"/></svg>'
       : '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" aria-hidden="true"><path d="m10 2.8 2.2 4.5 4.9.7-3.6 3.5.9 4.9L10 14.1l-4.4 2.3.9-4.9L2.9 8l4.9-.7L10 2.8Z"/></svg>';
     const cloudSvg = '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.2 15h8.1a3.1 3.1 0 0 0 .5-6.16A4.7 4.7 0 0 0 5.9 7.4 3.9 3.9 0 0 0 6.2 15Z"/></svg>';
     const trashSvg = '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 6.5h11M8 6.5V5h4v1.5M6 6.5l.6 9h6.8l.6-9M8.5 9v4M11.5 9v4"/></svg>';
-    html += '<div class="switch-item lib-side-item doc-tile' + (active ? ' is-active' : '') + (expanded ? ' is-expanded' : '') + '" data-doc-id="' + escapeHtml(doc.id) + '" draggable="true">' +
+    return '<div class="switch-item lib-side-item doc-tile' + (active ? ' is-active' : '') + (expanded ? ' is-expanded' : '') + (depth > 0 ? ' is-nested' : '') + '" data-doc-id="' + escapeHtml(doc.id) + '" draggable="true"' + (depth > 0 ? ' style="margin-left:' + (depth * 12) + 'px"' : '') + '>' +
       '<div class="lib-side-top">' +
         '<span class="lib-side-main">' +
           '<span class="switch-title">' + escapeHtml(doc.title || 'Sans titre') + '</span>' +
@@ -1641,7 +1597,66 @@ function renderDocSwitcher() {
         '</div>' : '') +
       '</div>' : '') +
     '</div>';
-  });
+  }
+
+  function renderDocFolderRows(parentPath, depth) {
+    let html = '';
+    childFolders(parentPath).forEach(function (folder) {
+      const name = folderDisplayName(folder);
+      const count = folderDocs(folder, true).length;
+      const children = childFolders(folder);
+      const hasChildren = children.length > 0 || folderDocs(folder, false).length > 0;
+      const expanded = Boolean(state.expandedFolders[folder]);
+      const armed = state.pendingDocAction && state.pendingDocAction.type === 'folder-delete' && state.pendingDocAction.id === folder;
+      const toggle = '<button type="button" class="folder-toggle" data-folder-toggle="' + escapeHtml(folder) + '" title="Développer ou réduire le dossier" aria-label="Développer ou réduire le dossier"' + (hasChildren ? '' : ' disabled') + '>' + (hasChildren ? (expanded ? '▾' : '▸') : '▸') + '</button>';
+      html += '<div class="folder-row lib-side-item' + (expanded ? ' is-expanded' : '') + '" data-folder="' + escapeHtml(folder) + '" draggable="true" style="margin-left:' + (depth * 12) + 'px">' +
+        toggle +
+        '<button type="button" class="folder-open-btn" draggable="true" data-folder-open-btn="' + escapeHtml(folder) + '">' +
+          '<svg class="folder-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 6h5l1.5 1.5h6.5v7.5h-13V6Z"/></svg>' +
+          '<span class="folder-name">' + escapeHtml(name) + '</span>' +
+          '<span class="folder-count">' + count + '</span>' +
+        '</button>' +
+        '<div class="lib-side-actions">' +
+          '<button type="button" class="lib-icon-btn" data-folder-action="rename" data-folder="' + escapeHtml(folder) + '" title="Renommer le dossier">✎</button>' +
+          '<button type="button" class="lib-icon-btn danger' + (armed ? ' is-armed' : '') + '" data-folder-action="delete" data-folder="' + escapeHtml(folder) + '" title="Supprimer le dossier">' + (armed ? 'Confirmer ?' : '✕') + '</button>' +
+        '</div>' +
+      '</div>';
+      if (expanded) {
+        html += renderDocFolderRows(folder, depth + 1);
+        folderDocs(folder, false).forEach(function (doc) {
+          if (basePath === '' && doc.pinned) return;
+          html += renderDocTileHtml(doc, depth + 1);
+        });
+      }
+    });
+    return html;
+  }
+
+  let html = '';
+  let docs = [];
+  let foldersCount = 0;
+  if (query) {
+    docs = state.docs.filter(function (doc) {
+      return normalizeText((doc.title || '') + ' ' + (doc.preview || '') + ' ' + (state.docFolders[doc.id] || '')).indexOf(query) !== -1;
+    });
+    docs.forEach(function (doc) { html += renderDocTileHtml(doc, 0); });
+  } else {
+    html += renderDocFolderRows(basePath, 0);
+    foldersCount += childFolders(basePath).length;
+    docs = folderDocs(basePath, false);
+    if (basePath === '') {
+      const rootDocs = state.docs.filter(function (doc) {
+        return normalizeFolderPath(state.docFolders[doc.id] || '') === '' || doc.pinned;
+      });
+      docs = rootDocs;
+    }
+    docs.forEach(function (doc) { html += renderDocTileHtml(doc, 0); });
+  }
+  if (!docs.length && !foldersCount && !query) {
+    html += '<div class="side-empty">Ce dossier est vide. Créez un document ou un sous-dossier.</div>';
+  } else if (query && !docs.length) {
+    html = '<div class="side-empty">Aucun document ne correspond à cette recherche.</div>';
+  }
   host.innerHTML = html;
 }
 
@@ -5772,45 +5787,96 @@ function mediaItemMatches(meta, query) {
   return normalizeText((meta.name || '') + ' ' + (meta.folder || '') + ' ' + (meta.mime || '')).indexOf(query) !== -1;
 }
 
-function renderMediaFolderRows(parentPath, depth) {
-  const folders = mediaChildFolders(parentPath);
-  let html = '';
-  folders.forEach(function (folder) {
-    const name = folderDisplayName(folder);
-    const count = mediaFolderCount(folder);
-    const children = mediaChildFolders(folder);
-    const hasChildren = children.length > 0;
-    const expanded = Boolean(state.expandedMediaFolders[folder]);
-    const armed = state.pendingDocAction && state.pendingDocAction.type === 'media-folder-delete' && state.pendingDocAction.id === folder;
-    const toggle = '<button type="button" class="folder-toggle" data-media-folder-toggle="' + escapeHtml(folder) + '" title="Développer ou réduire le dossier" aria-label="Développer ou réduire le dossier"' + (hasChildren ? '' : ' disabled') + '>' + (hasChildren ? (expanded ? '▾' : '▸') : '▸') + '</button>';
-    html += '<div class="folder-row lib-side-item' + (expanded ? ' is-expanded' : '') + '" data-media-folder="' + escapeHtml(folder) + '" draggable="true" style="margin-left:' + (depth * 10) + 'px">' +
-      toggle +
-      '<button type="button" class="folder-open-btn" draggable="true" data-media-folder-open-btn="' + escapeHtml(folder) + '">' +
-        '<svg class="folder-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 6h5l1.5 1.5h6.5v7.5h-13V6Z"/></svg>' +
-        '<span class="folder-name">' + escapeHtml(name) + '</span>' +
-        '<span class="folder-count">' + count + '</span>' +
-      '</button>' +
-      '<div class="lib-side-actions">' +
-        '<button type="button" class="lib-icon-btn" data-media-folder-action="rename" data-folder="' + escapeHtml(folder) + '" title="Renommer le dossier">✎</button>' +
-        '<button type="button" class="lib-icon-btn danger' + (armed ? ' is-armed' : '') + '" data-media-folder-action="delete" data-folder="' + escapeHtml(folder) + '" title="Supprimer le dossier">' + (armed ? 'Confirmer ?' : '✕') + '</button>' +
-      '</div>' +
-    '</div>';
-    if (expanded && hasChildren) html += renderMediaFolderRows(folder, depth + 1);
-  });
-  return html;
-}
-
 async function renderImagesPanel() {
   const grid = $('img-lib-grid');
   if (!grid) return;
   await ensureImagesLoaded();
   await ensureAttachmentsLoaded();
+  const imageDataMap = {};
+  for (let i = 0; i < state.images.length; i++) {
+    imageDataMap[state.images[i].id] = await loadImageData(state.images[i].id);
+  }
   const knownFolders = mediaFolderPaths();
   if (state.mediaFolderPath && knownFolders.indexOf(normalizeFolderPath(state.mediaFolderPath)) === -1) state.mediaFolderPath = '';
   const base = normalizeFolderPath(state.mediaFolderPath);
   const searchEl = $('media-library-search');
   const query = searchEl ? normalizeText(searchEl.value || '') : '';
-  const folders = query ? [] : mediaChildFolders(base);
+
+  function imageCardHtml(meta, showFolder) {
+    const data = imageDataMap[meta.id] || '';
+    const armed = state.pendingImageDeleteId === meta.id;
+    const folder = normalizeFolderPath(meta.folder || '');
+    const folderMeta = showFolder && folder ? ' · ' + escapeHtml(folder) : '';
+    return '<div class="img-lib-card" data-image-id="' + escapeHtml(meta.id) + '" draggable="true" data-media-kind="image">' +
+      '<div class="img-lib-thumb">' + (data ? '<img src="' + escapeHtml(data) + '" alt="">' : '<span class="stats-empty">Aperçu indisponible</span>') + '</div>' +
+      '<div class="img-lib-meta"><strong title="' + escapeHtml(meta.name) + '">' + escapeHtml(meta.name) + '</strong>' +
+        '<span>' + (meta.width || '?') + ' × ' + (meta.height || '?') + ' · ' + formatBytes(meta.size) + folderMeta + '</span></div>' +
+      mediaFolderSelectHtml('img', meta, folder) +
+      '<div class="img-lib-actions">' +
+        '<button class="btn btn-accent" type="button" data-img-lib-action="insert" data-image-id="' + escapeHtml(meta.id) + '">Insérer</button>' +
+        '<button class="btn btn-ghost" type="button" data-img-lib-action="rename" data-image-id="' + escapeHtml(meta.id) + '">Renommer</button>' +
+        '<button class="btn btn-quiet' + (armed ? ' is-armed' : '') + '" type="button" data-img-lib-action="delete" data-image-id="' + escapeHtml(meta.id) + '">' + (armed ? 'Confirmer ?' : 'Supprimer') + '</button>' +
+      '</div>' +
+    '</div>';
+  }
+
+  function fileCardHtml(meta, showFolder) {
+    const armed = state.pendingAttachmentDeleteId === meta.id;
+    const folder = normalizeFolderPath(meta.folder || '');
+    const folderMeta = showFolder && folder ? ' · ' + escapeHtml(folder) : '';
+    return '<div class="file-lib-card" data-file-id="' + escapeHtml(meta.id) + '" draggable="true" data-media-kind="file">' +
+      '<span class="file-lib-badge" aria-hidden="true">' + escapeHtml(attachmentExtension(meta.name)) + '</span>' +
+      '<div class="file-lib-main">' +
+        '<div class="img-lib-meta"><strong title="' + escapeHtml(meta.name) + '">' + escapeHtml(meta.name) + '</strong>' +
+          '<span>' + formatBytes(meta.size) + ' · ' + escapeHtml(formatRelative(meta.createdAt)) + folderMeta + '</span></div>' +
+        mediaFolderSelectHtml('file', meta, folder) +
+        '<div class="img-lib-actions file-lib-actions">' +
+          '<button class="btn btn-accent" type="button" data-file-lib-action="insert" data-file-id="' + escapeHtml(meta.id) + '" title="Insérer un lien téléchargeable dans le document">Lien</button>' +
+          '<button class="btn btn-ghost" type="button" data-file-lib-action="download" data-file-id="' + escapeHtml(meta.id) + '">Télécharger</button>' +
+          '<button class="btn btn-ghost" type="button" data-file-lib-action="rename" data-file-id="' + escapeHtml(meta.id) + '">Renommer</button>' +
+          '<button class="btn btn-quiet' + (armed ? ' is-armed' : '') + '" type="button" data-file-lib-action="delete" data-file-id="' + escapeHtml(meta.id) + '">' + (armed ? 'Confirmer ?' : 'Supprimer') + '</button>' +
+        '</div>' +
+      '</div>' +
+    '</div>';
+  }
+
+  function renderMediaFolderRows(parentPath, depth) {
+    let html = '';
+    mediaChildFolders(parentPath).forEach(function (folder) {
+      const name = folderDisplayName(folder);
+      const count = mediaFolderCount(folder);
+      const children = mediaChildFolders(folder);
+      const insideImages = state.images.filter(function (meta) { return normalizeFolderPath(meta.folder || '') === folder; });
+      const insideFiles = state.attachments.filter(function (meta) { return normalizeFolderPath(meta.folder || '') === folder; });
+      const hasChildren = children.length > 0 || insideImages.length > 0 || insideFiles.length > 0;
+      const expanded = Boolean(state.expandedMediaFolders[folder]);
+      const armed = state.pendingDocAction && state.pendingDocAction.type === 'media-folder-delete' && state.pendingDocAction.id === folder;
+      const toggle = '<button type="button" class="folder-toggle" data-media-folder-toggle="' + escapeHtml(folder) + '" title="Développer ou réduire le dossier" aria-label="Développer ou réduire le dossier"' + (hasChildren ? '' : ' disabled') + '>' + (hasChildren ? (expanded ? '▾' : '▸') : '▸') + '</button>';
+      html += '<div class="folder-row lib-side-item' + (expanded ? ' is-expanded' : '') + '" data-media-folder="' + escapeHtml(folder) + '" draggable="true" style="margin-left:' + (depth * 12) + 'px">' +
+        toggle +
+        '<button type="button" class="folder-open-btn" draggable="true" data-media-folder-open-btn="' + escapeHtml(folder) + '">' +
+          '<svg class="folder-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 6h5l1.5 1.5h6.5v7.5h-13V6Z"/></svg>' +
+          '<span class="folder-name">' + escapeHtml(name) + '</span>' +
+          '<span class="folder-count">' + count + '</span>' +
+        '</button>' +
+        '<div class="lib-side-actions">' +
+          '<button type="button" class="lib-icon-btn" data-media-folder-action="rename" data-folder="' + escapeHtml(folder) + '" title="Renommer le dossier">✎</button>' +
+          '<button type="button" class="lib-icon-btn danger' + (armed ? ' is-armed' : '') + '" data-media-folder-action="delete" data-folder="' + escapeHtml(folder) + '" title="Supprimer le dossier">' + (armed ? 'Confirmer ?' : '✕') + '</button>' +
+        '</div>' +
+      '</div>';
+      if (expanded) {
+        html += renderMediaFolderRows(folder, depth + 1);
+        if (insideImages.length || insideFiles.length) {
+          html += '<div class="media-tree-items" style="margin-left:' + ((depth + 1) * 12) + 'px">' +
+            insideImages.map(function (meta) { return imageCardHtml(meta, false); }).join('') +
+            insideFiles.map(function (meta) { return fileCardHtml(meta, false); }).join('') +
+          '</div>';
+        }
+      }
+    });
+    return html;
+  }
+
   const images = state.images.filter(function (meta) {
     if (query) return mediaItemMatches(meta, query);
     return normalizeFolderPath(meta.folder || '') === base;
@@ -5825,7 +5891,7 @@ async function renderImagesPanel() {
 
   const folderList = $('media-folder-list');
   if (folderList) {
-    const folderHtml = renderMediaFolderRows(base, 0);
+    const folderHtml = query ? '' : renderMediaFolderRows(base, 0);
     folderList.innerHTML = folderHtml;
     folderList.classList.toggle('hidden', !folderHtml);
   }
@@ -5843,28 +5909,7 @@ async function renderImagesPanel() {
     const emptyText = query ? 'Aucune image ne correspond à cette recherche.' : (base ? 'Aucune image dans ce dossier.' : 'Aucune image importée. Utilisez « Importer » ou déposez une image dans le document.');
     grid.innerHTML = '<p class="stats-empty">' + emptyText + '</p>';
   } else {
-    const cards = [];
-    for (let i = 0; i < images.length; i++) {
-      const meta = images[i];
-      const data = await loadImageData(meta.id);
-      const armed = state.pendingImageDeleteId === meta.id;
-      const folder = normalizeFolderPath(meta.folder || '');
-      const folderMeta = query && folder ? ' · ' + escapeHtml(folder) : '';
-      cards.push(
-        '<div class="img-lib-card" data-image-id="' + escapeHtml(meta.id) + '" draggable="true" data-media-kind="image">' +
-          '<div class="img-lib-thumb">' + (data ? '<img src="' + escapeHtml(data) + '" alt="">' : '<span class="stats-empty">Aperçu indisponible</span>') + '</div>' +
-          '<div class="img-lib-meta"><strong title="' + escapeHtml(meta.name) + '">' + escapeHtml(meta.name) + '</strong>' +
-            '<span>' + (meta.width || '?') + ' × ' + (meta.height || '?') + ' · ' + formatBytes(meta.size) + folderMeta + '</span></div>' +
-          mediaFolderSelectHtml('img', meta, folder) +
-          '<div class="img-lib-actions">' +
-            '<button class="btn btn-accent" type="button" data-img-lib-action="insert" data-image-id="' + escapeHtml(meta.id) + '">Insérer</button>' +
-            '<button class="btn btn-ghost" type="button" data-img-lib-action="rename" data-image-id="' + escapeHtml(meta.id) + '">Renommer</button>' +
-            '<button class="btn btn-quiet' + (armed ? ' is-armed' : '') + '" type="button" data-img-lib-action="delete" data-image-id="' + escapeHtml(meta.id) + '">' + (armed ? 'Confirmer ?' : 'Supprimer') + '</button>' +
-          '</div>' +
-        '</div>'
-      );
-    }
-    grid.innerHTML = cards.join('');
+    grid.innerHTML = images.map(function (meta) { return imageCardHtml(meta, Boolean(query)); }).join('');
   }
 
   const fileList = $('file-lib-list');
@@ -5873,25 +5918,7 @@ async function renderImagesPanel() {
       const emptyText = query ? 'Aucun document ne correspond à cette recherche.' : (base ? 'Aucun document téléchargeable dans ce dossier.' : 'Aucun document téléchargeable. Utilisez « Importer » pour en ajouter un (PDF, DOCX, ODT, ZIP…).');
       fileList.innerHTML = '<p class="stats-empty">' + emptyText + '</p>';
     } else {
-      fileList.innerHTML = files.map(function (meta) {
-        const armed = state.pendingAttachmentDeleteId === meta.id;
-        const folder = normalizeFolderPath(meta.folder || '');
-        const folderMeta = query && folder ? ' · ' + escapeHtml(folder) : '';
-        return '<div class="file-lib-card" data-file-id="' + escapeHtml(meta.id) + '" draggable="true" data-media-kind="file">' +
-          '<span class="file-lib-badge" aria-hidden="true">' + escapeHtml(attachmentExtension(meta.name)) + '</span>' +
-          '<div class="file-lib-main">' +
-            '<div class="img-lib-meta"><strong title="' + escapeHtml(meta.name) + '">' + escapeHtml(meta.name) + '</strong>' +
-              '<span>' + formatBytes(meta.size) + ' · ' + escapeHtml(formatRelative(meta.createdAt)) + folderMeta + '</span></div>' +
-            mediaFolderSelectHtml('file', meta, folder) +
-            '<div class="img-lib-actions file-lib-actions">' +
-              '<button class="btn btn-accent" type="button" data-file-lib-action="insert" data-file-id="' + escapeHtml(meta.id) + '" title="Insérer un lien téléchargeable dans le document">Lien</button>' +
-              '<button class="btn btn-ghost" type="button" data-file-lib-action="download" data-file-id="' + escapeHtml(meta.id) + '">Télécharger</button>' +
-              '<button class="btn btn-ghost" type="button" data-file-lib-action="rename" data-file-id="' + escapeHtml(meta.id) + '">Renommer</button>' +
-              '<button class="btn btn-quiet' + (armed ? ' is-armed' : '') + '" type="button" data-file-lib-action="delete" data-file-id="' + escapeHtml(meta.id) + '">' + (armed ? 'Confirmer ?' : 'Supprimer') + '</button>' +
-            '</div>' +
-          '</div>' +
-        '</div>';
-      }).join('');
+      fileList.innerHTML = files.map(function (meta) { return fileCardHtml(meta, Boolean(query)); }).join('');
     }
   }
 }
@@ -6249,7 +6276,9 @@ async function handleMediaFolderClick(event) {
   const openBtn = event.target.closest('[data-media-folder-open-btn]');
   if (openBtn) {
     state.pendingDocAction = null;
-    state.mediaFolderPath = normalizeFolderPath(openBtn.getAttribute('data-media-folder-open-btn'));
+    const folderPath = normalizeFolderPath(openBtn.getAttribute('data-media-folder-open-btn'));
+    if (state.expandedMediaFolders[folderPath]) delete state.expandedMediaFolders[folderPath];
+    else state.expandedMediaFolders[folderPath] = true;
     await renderImagesPanel();
   }
 }
@@ -8948,7 +8977,9 @@ function bindEvents() {
     if (folderOpenBtn) {
       state.pendingDocAction = null;
       state.expandedDocId = '';
-      state.docFolderPath = normalizeFolderPath(folderOpenBtn.getAttribute('data-folder-open-btn'));
+      const folderPath = normalizeFolderPath(folderOpenBtn.getAttribute('data-folder-open-btn'));
+      if (state.expandedFolders[folderPath]) delete state.expandedFolders[folderPath];
+      else state.expandedFolders[folderPath] = true;
       renderDocSwitcher();
       return;
     }
@@ -9017,6 +9048,13 @@ function bindEvents() {
   });
   const docSwitchList = $('doc-switch-list');
   if (docSwitchList) {
+    docSwitchList.addEventListener('dblclick', function (event) {
+      const folderOpenBtn = event.target.closest('[data-folder-open-btn]');
+      if (!folderOpenBtn) return;
+      state.pendingDocAction = null;
+      state.docFolderPath = normalizeFolderPath(folderOpenBtn.getAttribute('data-folder-open-btn'));
+      renderDocSwitcher();
+    });
     docSwitchList.addEventListener('change', async function (event) {
       const select = event.target.closest('[data-doc-folder-select]');
       if (!select) return;
@@ -9856,6 +9894,15 @@ function bindEvents() {
   }
   const mediaFolderList = $('media-folder-list');
   if (mediaFolderList) mediaFolderList.addEventListener('click', handleMediaFolderClick);
+  if (mediaFolderList) {
+    mediaFolderList.addEventListener('dblclick', async function (event) {
+      const openBtn = event.target.closest('[data-media-folder-open-btn]');
+      if (!openBtn) return;
+      state.pendingDocAction = null;
+      state.mediaFolderPath = normalizeFolderPath(openBtn.getAttribute('data-media-folder-open-btn'));
+      await renderImagesPanel();
+    });
+  }
   const mediaFolderPathEl = $('media-folder-path');
   if (mediaFolderPathEl) {
     mediaFolderPathEl.addEventListener('click', async function (event) {
