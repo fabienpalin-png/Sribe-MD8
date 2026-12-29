@@ -276,6 +276,27 @@ function md8_install_schema(PDO $pdo): void
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci'
     );
     $pdo->exec(
+        'CREATE TABLE IF NOT EXISTS md8_login_links (
+            id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+            user_id INT UNSIGNED NOT NULL,
+            email VARCHAR(190) NOT NULL,
+            token_hash CHAR(64) NOT NULL,
+            code_hash CHAR(64) NOT NULL,
+            purpose VARCHAR(16) NOT NULL DEFAULT \'login\',
+            device_id VARCHAR(120) NOT NULL DEFAULT \'\',
+            device_label VARCHAR(190) NOT NULL DEFAULT \'\',
+            created_at DATETIME NOT NULL,
+            expires_at DATETIME NOT NULL,
+            used_at DATETIME NULL,
+            PRIMARY KEY (id),
+            UNIQUE KEY uniq_md8_login_token (token_hash),
+            UNIQUE KEY uniq_md8_login_code (code_hash),
+            KEY idx_md8_login_email (email),
+            KEY idx_md8_login_expires (expires_at),
+            CONSTRAINT fk_md8_login_links_user FOREIGN KEY (user_id) REFERENCES md8_users (id) ON DELETE CASCADE
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci'
+    );
+    $pdo->exec(
         'CREATE TABLE IF NOT EXISTS md8_invitations (
             id INT UNSIGNED NOT NULL AUTO_INCREMENT,
             code VARCHAR(96) NOT NULL,
@@ -432,6 +453,68 @@ function md8_touch_device(PDO $pdo, int $userId, string $deviceId): bool
     $ins = $pdo->prepare('INSERT INTO md8_devices (user_id, device_id, label, first_seen, last_seen, revoked_at) VALUES (?, ?, \'\', NOW(), NOW(), NULL)');
     $ins->execute([$userId, $deviceId]);
     return true;
+}
+
+function md8_register_device(PDO $pdo, int $userId, string $deviceId, string $label = ''): bool
+{
+    $deviceId = trim($deviceId);
+    if ($deviceId === '') {
+        return false;
+    }
+    $deviceId = substr($deviceId, 0, 120);
+    $label = substr(trim($label), 0, 190);
+    $stmt = $pdo->prepare('SELECT id FROM md8_devices WHERE user_id = ? AND device_id = ? LIMIT 1');
+    $stmt->execute([$userId, $deviceId]);
+    $row = $stmt->fetch();
+    if ($row) {
+        if ($label !== '') {
+            $upd = $pdo->prepare('UPDATE md8_devices SET revoked_at = NULL, last_seen = NOW(), label = ? WHERE id = ?');
+            $upd->execute([$label, (int) $row['id']]);
+        } else {
+            $upd = $pdo->prepare('UPDATE md8_devices SET revoked_at = NULL, last_seen = NOW() WHERE id = ?');
+            $upd->execute([(int) $row['id']]);
+        }
+        return true;
+    }
+    $ins = $pdo->prepare('INSERT INTO md8_devices (user_id, device_id, label, first_seen, last_seen, revoked_at) VALUES (?, ?, ?, NOW(), NOW(), NULL)');
+    $ins->execute([$userId, $deviceId, $label]);
+    return true;
+}
+
+function md8_extract_login_token(string $value): string
+{
+    $value = trim($value);
+    if ($value === '') {
+        return '';
+    }
+    if (preg_match('/[?&]token=([^&#]+)/i', $value, $matches)) {
+        return rawurldecode($matches[1]);
+    }
+    return $value;
+}
+
+function md8_create_login_link(PDO $pdo, int $userId, string $email, string $purpose = 'login', int $ttlSeconds = 900): array
+{
+    $token = bin2hex(random_bytes(32));
+    $code = strtoupper(bin2hex(random_bytes(4)));
+    $ttl = max(60, $ttlSeconds);
+    $expiresAt = date('Y-m-d H:i:s', time() + $ttl);
+    $stmt = $pdo->prepare('INSERT INTO md8_login_links (user_id, email, token_hash, code_hash, purpose, created_at, expires_at) VALUES (?, ?, ?, ?, ?, NOW(), ?)');
+    $stmt->execute([$userId, $email, hash('sha256', $token), hash('sha256', $code), substr($purpose, 0, 16), $expiresAt]);
+    return ['id' => (int) $pdo->lastInsertId(), 'token' => $token, 'code' => $code, 'expires_at' => $expiresAt, 'ttl' => $ttl];
+}
+
+function md8_send_login_link_email(string $to, string $name, string $token, string $code, int $ttlMinutes = 15): array
+{
+    $link = 'scribemd8://login?token=' . rawurlencode($token);
+    $subject = 'ScribeMD 8 — votre lien de connexion';
+    $body = "Bonjour" . ($name !== '' ? ' ' . $name : '') . ",\n\n"
+        . "Voici votre lien de connexion unique pour ScribeMD 8 :\n"
+        . $link . "\n\n"
+        . "Code de secours (si l'application ne se lance pas) : " . $code . "\n\n"
+        . "Ce lien est valable " . $ttlMinutes . " minutes et ne peut être utilisé qu'une seule fois.\n"
+        . "Si vous n'êtes pas à l'origine de cette demande, ignorez ce message.\n";
+    return md8_send_mail($to, $subject, $body);
 }
 
 function md8_empty_workspace(): array
