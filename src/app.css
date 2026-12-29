@@ -8297,3 +8297,17 @@ html.dark .folder-context-menu button:hover { background: rgba(255, 255, 255, .0
 #left-files-panel .img-lib-card,
 #left-files-panel .file-lib-card { cursor: grab; }
 .doc-tile[draggable="true"] .lib-side-top { cursor: grab; }
+
+/* Roue crantée des réglages en haut à gauche de l'en-tête */
+.editor-top > #settings-open-btn {
+  grid-column: 1;
+  justify-self: start;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+}
+.editor-top > #settings-open-btn.is-active {
+  background: var(--paper-soft);
+  color: var(--accent-strong);
+}
+html.dark .editor-top > #settings-open-btn.is-active { background: var(--paper-deep); }
