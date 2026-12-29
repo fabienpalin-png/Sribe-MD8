@@ -270,6 +270,73 @@ function renderCloudPanel() {
   renderCloudDevices();
 }
 
+function renderCloudDevices() {
+  const cfg = state.cloudConfig || {};
+  const block = $('cloud-devices-block');
+  const list = $('cloud-device-list');
+  if (!block || !list) return;
+  const connected = Boolean(cfg.token);
+  block.classList.toggle('hidden', !connected);
+  if (!connected) {
+    list.innerHTML = '';
+    return;
+  }
+  if (state.cloudDevicesLoading) {
+    list.innerHTML = '<li class="cloud-device-empty">Chargement des appareils…</li>';
+    return;
+  }
+  if (state.cloudDevicesError) {
+    list.innerHTML = '<li class="cloud-device-empty">' + escapeHtml(state.cloudDevicesError) + '</li>';
+    return;
+  }
+  const devices = state.cloudDevices || [];
+  if (!devices.length) {
+    list.innerHTML = '<li class="cloud-device-empty">Aucun appareil connecté.</li>';
+    return;
+  }
+  list.innerHTML = devices.map(function (device) {
+    const label = device.label || ('Appareil ' + (device.device_id || ''));
+    const current = device.current ? ' <span class="cloud-device-current">cet appareil</span>' : '';
+    const lastSeen = formatDeviceDate(device.last_seen);
+    return '<li class="cloud-device-item">' +
+      '<div class="cloud-device-main"><strong>' + escapeHtml(label) + current + '</strong>' +
+      '<span class="cloud-device-meta">' + escapeHtml(lastSeen ? 'Dernière activité : ' + lastSeen : '') + '</span></div>' +
+      '<div class="cloud-device-actions">' +
+      '<button type="button" class="btn btn-ghost" data-cloud-device-action="revoke" data-device-id="' + escapeHtml(String(device.id)) + '">Révoquer</button>' +
+      '<button type="button" class="btn btn-ghost" data-cloud-device-action="renew" data-device-id="' + escapeHtml(String(device.id)) + '">Renouveler le lien</button>' +
+      '</div></li>';
+  }).join('');
+}
+
+async function cloudRefreshDevices() {
+  const cfg = state.cloudConfig || {};
+  if (!cfg.token) {
+    state.cloudDevices = [];
+    state.cloudDevicesLoaded = false;
+    state.cloudDevicesLoading = false;
+    state.cloudDevicesError = '';
+    renderCloudDevices();
+    return;
+  }
+  if (state.cloudDevicesLoading) return;
+  state.cloudDevicesLoading = true;
+  state.cloudDevicesError = '';
+  renderCloudDevices();
+  try {
+    const client = createCloudClient(cfg);
+    const result = await client.listDevices();
+    state.cloudDevices = Array.isArray(result.devices) ? result.devices : [];
+    state.cloudDevicesLoaded = true;
+  } catch (error) {
+    state.cloudDevicesError = 'Appareils indisponibles : ' + String(error && error.message ? error.message : error);
+    state.cloudDevices = [];
+    state.cloudDevicesLoaded = true;
+  } finally {
+    state.cloudDevicesLoading = false;
+    renderCloudDevices();
+  }
+}
+
 async function buildLocalWorkspace() {
   await flushSave();
   const docs = [];
