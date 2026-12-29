@@ -109,6 +109,10 @@ const state = {
   cloudConfig: { url: '', email: '', token: '', deviceId: '', autoSync: false, lastSyncAt: 0, revision: 0, lastError: '', serverMode: 'personal', pendingRequest: false, pendingAt: 0 },
   cloudSyncing: false,
   cloudSyncTimer: null,
+  cloudSyncDebounce: null,
+  cloudSyncQueued: false,
+  cloudDirty: false,
+  cloudApplying: false,
   cloudStatusOverride: null,
   cloudDevices: [],
   cloudDevicesLoaded: false,
@@ -750,6 +754,8 @@ async function cloudDisconnect() {
   const cfg = state.cloudConfig;
   cfg.token = '';
   cfg.lastError = '';
+  state.cloudDirty = false;
+  state.cloudSyncQueued = false;
   cfg.pendingRequest = false;
   cfg.pendingAt = 0;
   await persistCloudConfig();
@@ -826,10 +832,60 @@ async function requestCloudLink() {
   }
 }
 
+function markCloudDirty() {
+  if (state.cloudApplying) return;
+  const cfg = state.cloudConfig || {};
+  if (!cfg.url || !cfg.token) return;
+  state.cloudDirty = true;
+  if (state.cloudSyncing) {
+    state.cloudSyncQueued = true;
+    return;
+  }
+  if (cfg.autoSync) scheduleCloudSync('local');
+}
+
+function scheduleCloudSync(reason) {
+  const cfg = state.cloudConfig || {};
+  if (!cfg.url || !cfg.token || !cfg.autoSync) return;
+  if (state.cloudSyncDebounce) clearTimeout(state.cloudSyncDebounce);
+  state.cloudSyncDebounce = setTimeout(function () {
+    state.cloudSyncDebounce = null;
+    cloudSyncNow({ silent: true, force: true, reason: reason || 'auto' });
+  }, 600);
+}
+
+async function applyCloudConflictHistory(conflicts) {
+  const list = Array.isArray(conflicts) ? conflicts : [];
+  for (const conflict of list) {
+    if (!conflict || conflict.kind !== 'doc' || conflict.action !== 'history') continue;
+    if (!conflict.id || typeof conflict.historyMarkdown !== 'string') continue;
+    const label = conflict.historyLabel || 'Conflit de synchronisation';
+    let history = [];
+    try {
+      const parsed = JSON.parse(await storage.getSetting('doc_history_' + conflict.id, '[]'));
+      if (Array.isArray(parsed)) history = parsed;
+    } catch (e) { history = []; }
+    const exists = history.some(function (entry) {
+      return entry && entry.label === label && entry.markdown === conflict.historyMarkdown;
+    });
+    if (!exists) {
+      history.unshift(createHistoryEntry(label, conflict.historyMarkdown, conflict.historyTitle || conflict.title || 'Sans titre'));
+      history.sort(function (a, b) { return (b.ts || 0) - (a.ts || 0); });
+      await storage.setSetting('doc_history_' + conflict.id, JSON.stringify(history.slice(0, HISTORY_LIMIT)));
+    }
+    if (state.current && state.current.id === conflict.id) {
+      state.docHistory = await loadDocHistory(conflict.id);
+      if (state.leftTab === 'history') renderHistoryPanel();
+    }
+  }
+}
+
 async function cloudSyncNow(options) {
   const opts = options || {};
   const cfg = state.cloudConfig;
+  const force = opts.force !== false;
   if (state.cloudSyncing) {
+    state.cloudSyncQueued = true;
     if (!opts.silent) cloudSetStatus('Synchronisation déjà en cours…', 'busy');
     return null;
   }
@@ -839,10 +895,14 @@ async function cloudSyncNow(options) {
     return null;
   }
   state.cloudSyncing = true;
-  cloudSetStatus('Synchronisation en cours…', 'busy');
   renderCloudPanel();
   try {
     const client = createCloudClient(cfg);
+    if (!force && !state.cloudDirty) {
+      const remoteRevision = await client.revision();
+      if (Number(remoteRevision) === Number(cfg.revision || 0)) return null;
+    }
+    if (!opts.silent) cloudSetStatus('Synchronisation en cours…', 'busy');
     const local = await buildLocalWorkspace();
     let baseline = { docs: {}, images: {}, files: {} };
     try {
@@ -850,25 +910,36 @@ async function cloudSyncNow(options) {
       if (raw && typeof raw === 'object') baseline = raw;
     } catch (e) { baseline = { docs: {}, images: {}, files: {} }; }
     const result = await client.syncOnce(local, baseline, {});
-    await applyCloudWorkspace(result.merged);
+    state.cloudApplying = true;
+    try {
+      await applyCloudWorkspace(result.merged);
+    } finally {
+      state.cloudApplying = false;
+    }
+    await applyCloudConflictHistory(result.conflicts || []);
     await storage.setSetting('cloud_baseline_v1', JSON.stringify(result.baseline));
     cfg.revision = result.revision;
     cfg.lastSyncAt = Date.now();
     cfg.lastError = '';
+    state.cloudDirty = false;
     await persistCloudConfig();
     const conflictCount = (result.conflicts || []).length;
     cloudSetStatus('Synchronisé — ' + new Date(cfg.lastSyncAt).toLocaleTimeString('fr-FR') +
-      (conflictCount ? ' · ' + conflictCount + ' conflit(s) résolu(s) par copie locale' : ''), conflictCount ? 'warn' : 'ok');
+      (conflictCount ? ' · ' + conflictCount + ' conflit(s) conservé(s) dans l\'historique' : ''), conflictCount ? 'warn' : 'ok');
     renderCloudPanel();
     return result;
   } catch (error) {
     cfg.lastError = String(error && error.message ? error.message : error);
     await persistCloudConfig();
-    cloudSetStatus('Échec de la synchronisation : ' + cfg.lastError, 'error');
+    if (!opts.silent) cloudSetStatus('Échec de la synchronisation : ' + cfg.lastError, 'error');
     renderCloudPanel();
     return null;
   } finally {
     state.cloudSyncing = false;
+    if (state.cloudSyncQueued) {
+      state.cloudSyncQueued = false;
+      setTimeout(function () { cloudSyncNow({ silent: true, force: true }); }, 100);
+    }
     renderCloudPanel();
   }
 }
@@ -878,6 +949,10 @@ function stopCloudAutoSync() {
     clearInterval(state.cloudSyncTimer);
     state.cloudSyncTimer = null;
   }
+  if (state.cloudSyncDebounce) {
+    clearTimeout(state.cloudSyncDebounce);
+    state.cloudSyncDebounce = null;
+  }
 }
 
 function setupCloudAutoSync() {
@@ -885,9 +960,10 @@ function setupCloudAutoSync() {
   const cfg = state.cloudConfig || {};
   if (!cfg.autoSync || !cfg.token) return;
   state.cloudSyncTimer = setInterval(function () {
+    if (typeof document !== 'undefined' && document.hidden) return;
     const current = state.cloudConfig || {};
-    if (current.autoSync && current.token && !state.cloudSyncing) cloudSyncNow({ silent: true });
-  }, 60000);
+    if (current.autoSync && current.token && !state.cloudSyncing) cloudSyncNow({ silent: true, force: false });
+  }, 5000);
 }
 
 function bindCloudEvents() {
@@ -944,7 +1020,16 @@ function bindCloudEvents() {
   }
   window.addEventListener('online', function () {
     const cfg = state.cloudConfig || {};
-    if (cfg.autoSync && cfg.token && !state.cloudSyncing) cloudSyncNow({ silent: false });
+    if (cfg.autoSync && cfg.token && !state.cloudSyncing) cloudSyncNow({ silent: true, force: true });
+  });
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) return;
+    const cfg = state.cloudConfig || {};
+    if (cfg.autoSync && cfg.token && !state.cloudSyncing) cloudSyncNow({ silent: true, force: false });
+  });
+  window.addEventListener('focus', function () {
+    const cfg = state.cloudConfig || {};
+    if (cfg.autoSync && cfg.token && !state.cloudSyncing) cloudSyncNow({ silent: true, force: false });
   });
   if (state.cloudConfig && state.cloudConfig.token) cloudRefreshDevices();
   const bannerLogin = $('web-banner-login-btn');
@@ -1105,6 +1190,8 @@ async function loadSettings() {
   } catch (e) { state.shortcuts = mergeShortcuts(null); }
   state.customFonts = await storage.listFonts();
   state.cloudConfig = await loadCloudConfig();
+  state.cloudDirty = Boolean(state.cloudConfig.token);
+  state.cloudSyncQueued = false;
   state.updateDismissed = await storage.getSetting('update_dismissed_v1', '');
   state.storageConfig = await loadStorageConfig();
 }
@@ -1883,6 +1970,7 @@ async function refreshDocs() {
   });
   renderDocSwitcher();
   updateLibraryCounts();
+  markCloudDirty();
 }
 
 function updateTabTooltip(tab, label, count) {
@@ -2007,6 +2095,7 @@ function folderDocs(path, recursive) {
 async function persistDocFolders() {
   await storage.setSetting('doc_folders_v1', JSON.stringify(state.docFolders || {}));
   await storage.setSetting('custom_folders_v1', JSON.stringify(state.customFolders || []));
+  markCloudDirty();
 }
 
 function renderBreadcrumbHtml(path, attrName) {
@@ -6079,6 +6168,7 @@ async function importImageFile(file) {
   });
   state.imageCache[id] = prepared.data;
   await ensureImagesLoaded();
+  markCloudDirty();
   return meta;
 }
 
@@ -6326,6 +6416,7 @@ async function persistMediaFolders() {
     return true;
   });
   await storage.setSetting('media_folders_v1', JSON.stringify(state.mediaFolders));
+  markCloudDirty();
 }
 
 function mediaFolderPaths() {
@@ -6544,6 +6635,7 @@ function startInlineImageRename(card, meta) {
     if (save && name && name !== meta.name) {
       try {
         await storage.updateImageMeta(meta.id, { name: name });
+        markCloudDirty();
         meta.name = name;
         await ensureImagesLoaded();
       } catch (e) { /* ignore */ }
@@ -6577,6 +6669,7 @@ function startInlineAttachmentRename(card, meta) {
     if (save && name && name !== meta.name) {
       try {
         await storage.updateAttachmentMeta(meta.id, { name: name });
+        markCloudDirty();
         meta.name = name;
         await ensureAttachmentsLoaded();
       } catch (e) { /* ignore */ }
@@ -6615,6 +6708,7 @@ async function handleImageLibraryClick(event) {
     }
     state.pendingImageDeleteId = '';
     await storage.deleteImage(id);
+    markCloudDirty();
     delete state.imageCache[id];
     await ensureImagesLoaded();
     hydrateImages($('editor-surface'));
@@ -6676,6 +6770,7 @@ async function handleFileLibraryClick(event) {
     }
     state.pendingAttachmentDeleteId = '';
     await storage.deleteAttachment(id);
+    markCloudDirty();
     await ensureAttachmentsLoaded();
     await renderImagesPanel();
   }
@@ -6698,6 +6793,7 @@ async function handleMediaFolderChange(event) {
     const saved = await storage.updateAttachmentMeta(id, { folder: folder });
     if (saved) meta.folder = saved.folder || '';
   }
+  markCloudDirty();
   await renderImagesPanel();
 }
 
@@ -6813,6 +6909,7 @@ async function moveMediaItemToFolder(kind, id, targetFolder) {
     const saved = await storage.updateAttachmentMeta(id, { folder: target });
     if (saved) meta.folder = saved.folder || '';
   }
+  markCloudDirty();
   await renderImagesPanel();
 }
 
@@ -6898,6 +6995,7 @@ async function importAttachmentFile(file) {
     data: data
   });
   await ensureAttachmentsLoaded();
+  markCloudDirty();
   return meta;
 }
 
