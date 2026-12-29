@@ -1,11 +1,10 @@
 // Configuration du mini-site ScribeMD 8 (OVH).
-// Adapter les URL après déploiement.
 window.MD8_SITE_CONFIG = {
   cloudUrl: '/MD8-Cloud',
-  appUrl: '/MD8/',
-  piUrl: 'https://fabiencloud.duckdns.org/MD8/',
+  appUrl: '/MD8-Cloud/',
+  piUrl: 'https://fabiencloud.duckdns.org/MD8-Cloud/',
   downloads: {
-    windows: '',
+    windows: 'https://arts-vivants.fr/MD8-Cloud/downloads/ScribeMD_8.0.1_x64-setup.exe',
     macos: '',
     linux: '',
     android: '',

@@ -2,7 +2,7 @@
 // Le document reste la source locale ; la synchronisation fusionne a trois points
 // (base locale, etat local, etat distant) et preserve les conflits par une copie locale.
 
-import { loginField } from './cloud-auth.js';
+import { loginField } from './cloud-auth.js?v=8.0.1';
 
 export function normalizeServerUrl(value) {
   let url = String(value == null ? '' : value).trim();
