@@ -221,8 +221,6 @@ function renderCloudPanel() {
   if (serverModeSel) serverModeSel.value = cfg.serverMode === 'beta' ? 'beta' : 'personal';
   const urlInput = $('cloud-url');
   if (urlInput && document.activeElement !== urlInput) urlInput.value = cfg.url || '';
-  const requestBtn = $('cloud-request-access-btn');
-  if (requestBtn) requestBtn.classList.toggle('hidden', cfg.serverMode !== 'beta');
   const emailInput = $('cloud-email');
   if (emailInput && document.activeElement !== emailInput) emailInput.value = cfg.email || '';
   const auto = $('cloud-auto-sync');
@@ -233,6 +231,12 @@ function renderCloudPanel() {
   if (discBtn) discBtn.disabled = !cfg.token;
   const connectBtn = $('cloud-connect-btn');
   if (connectBtn) connectBtn.disabled = Boolean(state.cloudSyncing);
+  const requestBtn = $('cloud-request-link-btn');
+  if (requestBtn) requestBtn.classList.toggle('hidden', Boolean(cfg.token) || Boolean(cfg.pendingRequest));
+  const loginField = $('cloud-login-field');
+  if (loginField) loginField.classList.toggle('hidden', Boolean(cfg.token));
+  const loginInput = $('cloud-login-link');
+  if (loginInput && cfg.token) loginInput.value = '';
   const status = $('cloud-status');
   if (status) {
     if (state.cloudStatusOverride) {
@@ -248,6 +252,9 @@ function renderCloudPanel() {
       status.textContent = 'Connecté : ' + (cfg.email || 'compte') +
         (cfg.lastSyncAt ? ' — dernière synchronisation : ' + new Date(cfg.lastSyncAt).toLocaleString('fr-FR') : ' — jamais synchronisé');
       status.className = 'tool-status is-ok';
+    } else if (cfg.pendingRequest) {
+      status.textContent = 'Demande en cours de validation par l’administrateur.';
+      status.className = 'tool-status';
     } else {
       status.textContent = 'Local — aucune connexion requise.';
       status.className = 'tool-status';
@@ -260,6 +267,7 @@ function renderCloudPanel() {
     if (cfg.deviceId) parts.push('Appareil : ' + cfg.deviceId);
     info.textContent = parts.join(' · ');
   }
+  renderCloudDevices();
 }
 
 async function buildLocalWorkspace() {
