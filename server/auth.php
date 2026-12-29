@@ -13,6 +13,59 @@ if ($action === 'status') {
     md8_json_response(200, ['ok' => true, 'success' => true, 'auth' => 'token', 'user' => $user]);
 }
 
+if ($action === 'request') {
+    $email = strtolower(trim((string) ($body['email'] ?? '')));
+    $name = trim((string) ($body['name'] ?? ''));
+    if ($email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+        md8_json_response(400, ['ok' => false, 'error' => 'E-mail invalide.']);
+    }
+    try {
+        $pdo = md8_db();
+        md8_migrate_schema($pdo);
+        $ip = substr((string) ($_SERVER['REMOTE_ADDR'] ?? ''), 0, 45);
+        $limit = $pdo->prepare('SELECT COUNT(*) FROM md8_access_requests WHERE ip = ? AND created_at >= DATE_SUB(NOW(), INTERVAL 1 HOUR)');
+        $limit->execute([$ip]);
+        if ((int) $limit->fetchColumn() >= 5) {
+            md8_json_response(429, ['ok' => false, 'error' => 'Trop de demandes. Reessayez plus tard.']);
+        }
+        $dup = $pdo->prepare("SELECT COUNT(*) FROM md8_access_requests WHERE email = ? AND status = 'pending' AND created_at >= DATE_SUB(NOW(), INTERVAL 24 HOUR)");
+        $dup->execute([$email]);
+        if ((int) $dup->fetchColumn() === 0) {
+            $stmt = $pdo->prepare('INSERT INTO md8_access_requests (name, email, message, status, ip, created_at) VALUES (?, ?, ?, \'pending\', ?, NOW())');
+            $stmt->execute([substr($name, 0, 120), $email, 'Demande de lien de connexion depuis l\'application', $ip]);
+            md8_audit($pdo, $email, 'access.request', 'request:' . (int) $pdo->lastInsertId(), 'login_link');
+        }
+        md8_json_response(200, ['ok' => true, 'state' => 'pending', 'message' => 'Demande en cours de validation par l\'administrateur.']);
+    } catch (Throwable $e) {
+        error_log('MD8 auth request error: ' . $e->getMessage());
+        md8_json_response(500, ['ok' => false, 'error' => 'Service momentanement indisponible.']);
+    }
+}
+
+if ($action === 'exchange') {
+    $deviceId = trim((string) ($body['deviceId'] ?? ''));
+    $deviceLabel = trim((string) ($body['deviceLabel'] ?? ''));
+    $value = trim((string) ($body['token'] ?? ($body['code'] ?? '')));
+    if ($deviceId === '' || $value === '') {
+        md8_json_response(400, ['ok' => false, 'error' => 'Parametres manquants.']);
+    }
+    try {
+        $pdo = md8_db();
+        md8_migrate_schema($pdo);
+        try {
+            $user = md8_consume_login_link($pdo, $value, $deviceId, $deviceLabel);
+        } catch (RuntimeException $e) {
+            md8_json_response(401, ['ok' => false, 'error' => 'Lien invalide ou expire.']);
+        }
+        $token = md8_token_issue((int) $user['id'], (string) $user['email'], $deviceId);
+        md8_audit($pdo, (string) $user['email'], 'auth.link_exchange', 'device:' . $deviceId, 'label=' . $deviceLabel);
+        md8_json_response(200, ['ok' => true, 'token' => $token, 'user' => ['id' => (int) $user['id'], 'email' => (string) $user['email']], 'deviceId' => $deviceId]);
+    } catch (Throwable $e) {
+        error_log('MD8 auth exchange error: ' . $e->getMessage());
+        md8_json_response(500, ['ok' => false, 'error' => 'Erreur serveur.']);
+    }
+}
+
 if ($action !== 'login') {
     md8_json_response(400, ['ok' => false, 'error' => 'Action inconnue.']);
 }
