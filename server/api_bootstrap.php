@@ -548,11 +548,14 @@ function md8_create_login_link(PDO $pdo, int $userId, string $email, string $pur
 {
     $token = bin2hex(random_bytes(32));
     $code = strtoupper(bin2hex(random_bytes(4)));
-    $ttl = max(60, $ttlSeconds);
-    $expiresAt = date('Y-m-d H:i:s', time() + $ttl);
-    $stmt = $pdo->prepare('INSERT INTO md8_login_links (user_id, email, token_hash, code_hash, purpose, created_at, expires_at) VALUES (?, ?, ?, ?, ?, NOW(), ?)');
-    $stmt->execute([$userId, $email, hash('sha256', $token), hash('sha256', $code), substr($purpose, 0, 16), $expiresAt]);
-    return ['id' => (int) $pdo->lastInsertId(), 'token' => $token, 'code' => $code, 'expires_at' => $expiresAt, 'ttl' => $ttl];
+    $ttl = (int) max(60, $ttlSeconds);
+    $stmt = $pdo->prepare('INSERT INTO md8_login_links (user_id, email, token_hash, code_hash, purpose, created_at, expires_at) VALUES (?, ?, ?, ?, ?, NOW(), DATE_ADD(NOW(), INTERVAL ' . $ttl . ' SECOND))');
+    $stmt->execute([$userId, $email, hash('sha256', $token), hash('sha256', $code), substr($purpose, 0, 16)]);
+    $id = (int) $pdo->lastInsertId();
+    $expiresStmt = $pdo->prepare('SELECT expires_at FROM md8_login_links WHERE id = ? LIMIT 1');
+    $expiresStmt->execute([$id]);
+    $expiresAt = (string) $expiresStmt->fetchColumn();
+    return ['id' => $id, 'token' => $token, 'code' => $code, 'expires_at' => $expiresAt, 'ttl' => $ttl];
 }
 
 function md8_send_login_link_email(string $to, string $name, string $token, string $code, int $ttlMinutes = 15): array

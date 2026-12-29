@@ -22,6 +22,7 @@ const groups = {
   },
   helpers: () => {
     check('login link helpers', bootstrap.includes('function md8_create_login_link') && bootstrap.includes("hash('sha256', $token)") && bootstrap.includes("hash('sha256', $code)"));
+    check('login link db time', bootstrap.includes('DATE_ADD(NOW(), INTERVAL'));
     check('extract token helper', bootstrap.includes('function md8_extract_login_token') && bootstrap.includes('?&]token='));
     check('login email helper', bootstrap.includes('function md8_send_login_link_email') && bootstrap.includes('scribemd8://login?token='));
   },
