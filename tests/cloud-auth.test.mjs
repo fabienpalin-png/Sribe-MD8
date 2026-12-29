@@ -46,6 +46,7 @@ const groups = {
   exchange: () => {
     check('auth exchange action', auth.includes("action === 'exchange'") && auth.includes('md8_consume_login_link') && auth.includes('md8_token_issue'));
     check('auth exchange rate limit', auth.includes('auth.link_exchange_failed') && auth.includes('INTERVAL 15 MINUTE') && auth.includes('Trop de tentatives'));
+    check('password login disabled', !auth.includes('password_verify') && auth.includes('Connexion par mot de passe'));
   },
   devices: () => {
     check('devices actions', devices.includes("action === 'list'") && devices.includes("action === 'revoke'") && devices.includes("action === 'renew'") && devices.includes('md8_send_login_link_email'));
