@@ -13,6 +13,7 @@ import { buildZip, dataUrlToBytes } from './zip.js';
 import { markdownToHtml, markdownToRtf, markdownToLatex, markdownToDocx, markdownToOdt, markdownToPdf, markdownToEpub, importDocument } from './convert.js';
 import { SHORTCUT_DEFS, DEFAULT_SHORTCUTS, comboFromKeyEvent, formatShortcutCombo, mergeShortcuts, findShortcutConflict, actionForCombo } from './shortcuts.js';
 import { normalizeServerUrl, normalizeWorkspace, createCloudClient } from './cloud.js';
+import { deviceLabelFromUserAgent, formatDeviceDate } from './cloud-auth.js';
 import { APP_VERSION, APP_BUILD } from './version.js';
 import { computeStatistics, formatDecimal, escapeRegExp, countWordOccurrences } from './stats.js';
 import { predictCompletions, predictNextWords, currentWordContext, setDictionary, isDictionaryLoaded, isDictionaryWord } from './prediction.js';
@@ -105,10 +106,14 @@ const state = {
   pendingFontDeleteId: '',
   shortcuts: mergeShortcuts(null),
   shortcutCapture: null,
-  cloudConfig: { url: '', email: '', token: '', deviceId: '', autoSync: false, lastSyncAt: 0, revision: 0, lastError: '', serverMode: 'personal' },
+  cloudConfig: { url: '', email: '', token: '', deviceId: '', autoSync: false, lastSyncAt: 0, revision: 0, lastError: '', serverMode: 'personal', pendingRequest: false, pendingAt: 0 },
   cloudSyncing: false,
   cloudSyncTimer: null,
   cloudStatusOverride: null,
+  cloudDevices: [],
+  cloudDevicesLoaded: false,
+  cloudDevicesLoading: false,
+  cloudDevicesError: '',
   expandedDocId: '',
   dragPayload: null,
   statsSearchOnly: false,
@@ -185,7 +190,7 @@ function wordCountOfDoc(doc) {
 // ------------------------------------------------------------
 
 async function loadCloudConfig() {
-  const cfg = { url: '', email: '', token: '', deviceId: '', autoSync: false, lastSyncAt: 0, revision: 0, lastError: '', serverMode: 'personal' };
+  const cfg = { url: '', email: '', token: '', deviceId: '', autoSync: false, lastSyncAt: 0, revision: 0, lastError: '', serverMode: 'personal', pendingRequest: false, pendingAt: 0 };
   try {
     const raw = JSON.parse(await storage.getSetting('cloud_config_v1', '{}'));
     if (raw && typeof raw === 'object') Object.assign(cfg, raw);
@@ -651,7 +656,7 @@ function bindCloudEvents() {
   });
 }
 
-const OVH_BETA_SERVER_URL = 'https://arts-vivants.fr/jeux/MD8-Cloud';
+const OVH_BETA_SERVER_URL = 'https://arts-vivants.fr/MD8-Cloud';
 
 async function loadStorageConfig() {
   const cfg = { mode: 'local', provider: 'nextcloud', folderName: '', folderPath: '', nextcloudUrl: '', nextcloudUser: '', nextcloudPassword: '' };
