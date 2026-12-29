@@ -151,7 +151,7 @@ function md8_b64url_decode(string $data): string|false
     return base64_decode(strtr($data, '-_', '+/'), true);
 }
 
-function md8_token_issue(int $userId, string $email): string
+function md8_token_issue(int $userId, string $email, string $deviceId = ''): string
 {
     $now = time();
     $payload = [
@@ -161,6 +161,9 @@ function md8_token_issue(int $userId, string $email): string
         'exp' => $now + MD8_TOKEN_TTL,
         'n' => bin2hex(random_bytes(8)),
     ];
+    if ($deviceId !== '') {
+        $payload['dev'] = substr(trim($deviceId), 0, 120);
+    }
     $body = md8_b64url_encode(json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
     $sig = hash_hmac('sha256', $body, md8_secret(), true);
     return $body . '.' . md8_b64url_encode($sig);
@@ -228,11 +231,20 @@ function md8_require_auth(): array
     if (!$user) {
         md8_json_response(401, ['ok' => false, 'error' => 'Compte introuvable.']);
     }
+    $deviceId = (string) ($payload['dev'] ?? '');
+    if ($deviceId !== '') {
+        $deviceStmt = $pdo->prepare('SELECT id FROM md8_devices WHERE user_id = ? AND device_id = ? AND revoked_at IS NULL LIMIT 1');
+        $deviceStmt->execute([(int) $user['id'], $deviceId]);
+        if (!$deviceStmt->fetch()) {
+            md8_json_response(401, ['ok' => false, 'error' => 'Appareil revoque.']);
+        }
+    }
     return [
         'id' => (int) $user['id'],
         'email' => (string) $user['email'],
         'role' => (string) ($user['role'] ?? 'user'),
         'quota_bytes' => (int) ($user['quota_bytes'] ?? 67108864),
+        'device_id' => $deviceId,
     ];
 }
 
