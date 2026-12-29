@@ -117,6 +117,7 @@ const state = {
   expandedFolders: {},
   expandedMediaFolders: {},
   docExportOptionsId: '',
+  lastDocClick: null,
   folderExportOpen: false,
   readOnlyDoc: false,
   mediaFolders: [],
@@ -1564,7 +1565,7 @@ function renderDocSwitcher() {
       : '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" aria-hidden="true"><path d="m10 2.8 2.2 4.5 4.9.7-3.6 3.5.9 4.9L10 14.1l-4.4 2.3.9-4.9L2.9 8l4.9-.7L10 2.8Z"/></svg>';
     const cloudSvg = '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.2 15h8.1a3.1 3.1 0 0 0 .5-6.16A4.7 4.7 0 0 0 5.9 7.4 3.9 3.9 0 0 0 6.2 15Z"/></svg>';
     const trashSvg = '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 6.5h11M8 6.5V5h4v1.5M6 6.5l.6 9h6.8l.6-9M8.5 9v4M11.5 9v4"/></svg>';
-    return '<div class="switch-item lib-side-item doc-tile' + (active ? ' is-active' : '') + (expanded ? ' is-expanded' : '') + (depth > 0 ? ' is-nested' : '') + '" data-doc-id="' + escapeHtml(doc.id) + '" draggable="true"' + (depth > 0 ? ' style="margin-left:' + (depth * 12) + 'px"' : '') + '>' +
+    return '<div class="switch-item lib-side-item doc-tile' + (active ? ' is-active' : '') + (expanded ? ' is-expanded' : '') + (depth > 0 ? ' is-nested' : '') + '" data-doc-id="' + escapeHtml(doc.id) + '" draggable="true"' + (depth > 0 ? ' style="margin-left:' + (Math.min(depth, 3) * 8) + 'px"' : '') + '>' +
       '<div class="lib-side-top">' +
         '<span class="lib-side-main">' +
           '<span class="switch-title">' + escapeHtml(doc.title || 'Sans titre') + '</span>' +
@@ -1609,7 +1610,7 @@ function renderDocSwitcher() {
       const expanded = Boolean(state.expandedFolders[folder]);
       const armed = state.pendingDocAction && state.pendingDocAction.type === 'folder-delete' && state.pendingDocAction.id === folder;
       const toggle = '<button type="button" class="folder-toggle" data-folder-toggle="' + escapeHtml(folder) + '" title="Développer ou réduire le dossier" aria-label="Développer ou réduire le dossier"' + (hasChildren ? '' : ' disabled') + '>' + (hasChildren ? (expanded ? '▾' : '▸') : '▸') + '</button>';
-      html += '<div class="folder-row lib-side-item' + (expanded ? ' is-expanded' : '') + '" data-folder="' + escapeHtml(folder) + '" draggable="true" style="margin-left:' + (depth * 12) + 'px">' +
+      html += '<div class="folder-row lib-side-item' + (expanded ? ' is-expanded' : '') + '" data-folder="' + escapeHtml(folder) + '" draggable="true" style="margin-left:' + (Math.min(depth, 3) * 8) + 'px">' +
         toggle +
         '<button type="button" class="folder-open-btn" draggable="true" data-folder-open-btn="' + escapeHtml(folder) + '">' +
           '<svg class="folder-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 6h5l1.5 1.5h6.5v7.5h-13V6Z"/></svg>' +
@@ -5852,7 +5853,7 @@ async function renderImagesPanel() {
       const expanded = Boolean(state.expandedMediaFolders[folder]);
       const armed = state.pendingDocAction && state.pendingDocAction.type === 'media-folder-delete' && state.pendingDocAction.id === folder;
       const toggle = '<button type="button" class="folder-toggle" data-media-folder-toggle="' + escapeHtml(folder) + '" title="Développer ou réduire le dossier" aria-label="Développer ou réduire le dossier"' + (hasChildren ? '' : ' disabled') + '>' + (hasChildren ? (expanded ? '▾' : '▸') : '▸') + '</button>';
-      html += '<div class="folder-row lib-side-item' + (expanded ? ' is-expanded' : '') + '" data-media-folder="' + escapeHtml(folder) + '" draggable="true" style="margin-left:' + (depth * 12) + 'px">' +
+      html += '<div class="folder-row lib-side-item' + (expanded ? ' is-expanded' : '') + '" data-media-folder="' + escapeHtml(folder) + '" draggable="true" style="margin-left:' + (Math.min(depth, 3) * 8) + 'px">' +
         toggle +
         '<button type="button" class="folder-open-btn" draggable="true" data-media-folder-open-btn="' + escapeHtml(folder) + '">' +
           '<svg class="folder-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 6h5l1.5 1.5h6.5v7.5h-13V6Z"/></svg>' +
@@ -5867,7 +5868,7 @@ async function renderImagesPanel() {
       if (expanded) {
         html += renderMediaFolderRows(folder, depth + 1);
         if (insideImages.length || insideFiles.length) {
-          html += '<div class="media-tree-items" style="margin-left:' + ((depth + 1) * 12) + 'px">' +
+          html += '<div class="media-tree-items" style="margin-left:' + (Math.min(depth + 1, 3) * 8) + 'px">' +
             insideImages.map(function (meta) { return imageCardHtml(meta, false); }).join('') +
             insideFiles.map(function (meta) { return fileCardHtml(meta, false); }).join('') +
           '</div>';
@@ -9104,6 +9105,15 @@ function bindEvents() {
       event.stopPropagation();
       state.pendingDocAction = null;
       const id = row.getAttribute('data-doc-id');
+      const now = Date.now();
+      if (state.lastDocClick && state.lastDocClick.id === id && (now - state.lastDocClick.time) < 420) {
+        state.lastDocClick = null;
+        state.expandedDocId = state.expandedDocId === id ? '' : id;
+        state.docExportOptionsId = '';
+        renderDocSwitcher();
+        return;
+      }
+      state.lastDocClick = { id: id, time: now };
       state.expandedDocId = '';
       state.docExportOptionsId = '';
       await openDoc(id, { focus: true });
@@ -9128,21 +9138,9 @@ function bindEvents() {
     });
     docSwitchList.addEventListener('dblclick', function (event) {
       const folderOpenBtn = event.target.closest('[data-folder-open-btn]');
-      if (folderOpenBtn) {
-        state.pendingDocAction = null;
-        state.docFolderPath = normalizeFolderPath(folderOpenBtn.getAttribute('data-folder-open-btn'));
-        renderDocSwitcher();
-        return;
-      }
-      if (event.target.closest('.lib-icon-btn, select, input, [data-doc-action], [data-folder-action], .lib-side-rename-input')) return;
-      const docRow = event.target.closest('[data-doc-id]');
-      if (!docRow) return;
-      event.preventDefault();
-      event.stopPropagation();
-      const docId = docRow.getAttribute('data-doc-id');
+      if (!folderOpenBtn) return;
       state.pendingDocAction = null;
-      state.expandedDocId = state.expandedDocId === docId ? '' : docId;
-      if (!state.expandedDocId) state.docExportOptionsId = '';
+      state.docFolderPath = normalizeFolderPath(folderOpenBtn.getAttribute('data-folder-open-btn'));
       renderDocSwitcher();
     });
     docSwitchList.addEventListener('change', async function (event) {
