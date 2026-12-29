@@ -7907,3 +7907,25 @@ html.dark .editor-top {
 #right-panel-tabs .side-tab:nth-child(1):hover::after { transform: translateX(0) translateY(0); }
 #right-panel-tabs .side-tab:nth-child(3)::after { left: auto; right: 0; transform: translateX(0) translateY(-2px); }
 #right-panel-tabs .side-tab:nth-child(3):hover::after { transform: translateX(0) translateY(0); }
+
+/* Barre d'onglets gauche avec chevron de fermeture */
+.left-tabs-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: 0 0 auto;
+  margin-bottom: 4px;
+}
+.left-tabs-row #left-panel-tabs {
+  flex: 1 1 auto;
+  margin-bottom: 0;
+}
+.left-tabs-row .panel-fold {
+  flex: 0 0 auto;
+  width: 28px;
+  height: 32px;
+  border-radius: 8px;
+  color: var(--muted);
+}
+.left-tabs-row .panel-fold:hover { background: rgba(255, 252, 246, .6); color: var(--ink); }
+html.dark .left-tabs-row .panel-fold:hover { background: rgba(255, 255, 255, .06); }

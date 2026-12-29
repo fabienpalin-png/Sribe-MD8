@@ -43,7 +43,8 @@
         <!-- Gauche : bibliothèque complète (documents, images, corbeille, historique) -->
         <aside class="editor-side" id="doc-side" aria-label="Bibliothèque et paramètres">
           
-          <div class="side-tabs left-tabs" id="left-panel-tabs" role="tablist" aria-label="Bibliothèque et paramètres">
+          <div class="left-tabs-row">
+            <div class="side-tabs left-tabs" id="left-panel-tabs" role="tablist" aria-label="Bibliothèque et paramètres">
             <button type="button" class="side-tab is-active" data-left-tab="documents" role="tab" aria-selected="true" aria-label="Docs" data-tip="Docs">
               <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3.5h6l3 3v10H5v-13Z"/><path d="M11 3.5v3h3"/><path d="M7 10h5M7 12.5h4"/></svg>
               <span class="side-tab-label">Docs</span><span class="left-tab-count" id="side-doc-count">0</span>
@@ -61,6 +62,10 @@
               <span class="side-tab-label">Histo</span>
             </button>
             
+          </div>
+            <button class="panel-fold" id="fold-side-btn" type="button" aria-label="Masquer le panneau gauche" title="Masquer le panneau gauche">
+              <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4.5 7 10l5 5.5"/></svg>
+            </button>
           </div>
 
           <div class="left-panel-body" id="left-documents-panel">
