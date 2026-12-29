@@ -480,6 +480,38 @@ function openCloudLoginModal() {
   if (emailInput) emailInput.focus();
 }
 
+// Lien profond Tauri : scribemd8://login?token=...
+function handleCloudDeepLink(url) {
+  const value = String(url || '').trim();
+  if (!/^scribemd8:\/\//i.test(value)) return;
+  const cfg = state.cloudConfig || {};
+  cfg.serverMode = 'beta';
+  cfg.url = OVH_BETA_SERVER_URL;
+  const urlInput = $('cloud-url');
+  if (urlInput) urlInput.value = OVH_BETA_SERVER_URL;
+  const linkInput = $('cloud-login-link');
+  if (linkInput) linkInput.value = value;
+  renderCloudPanel();
+  cloudConnect();
+}
+
+function setupCloudDeepLink() {
+  if (!isTauriApp() || !window.__TAURI__ || !window.__TAURI__.core) return;
+  const invoke = window.__TAURI__.core.invoke;
+  if (typeof invoke === 'function') {
+    Promise.resolve(invoke('md8_deep_link_startup')).then(function (urls) {
+      if (Array.isArray(urls)) urls.forEach(handleCloudDeepLink);
+    }).catch(function () {});
+  }
+  if (window.__TAURI__.event && typeof window.__TAURI__.event.listen === 'function') {
+    Promise.resolve(window.__TAURI__.event.listen('md8-deep-link', function (event) {
+      const urls = event && event.payload;
+      if (Array.isArray(urls)) urls.forEach(handleCloudDeepLink);
+      else if (typeof urls === 'string') handleCloudDeepLink(urls);
+    })).catch(function () {});
+  }
+}
+
 async function buildLocalWorkspace() {
   await flushSave();
   const docs = [];
@@ -10753,6 +10785,7 @@ async function init() {
   bindCloudEvents();
   bindStorageEvents();
   setupCloudAutoSync();
+  setupCloudDeepLink();
   if (state.settings.prediction) ensureDictionary();
   setTimeout(function () { ensureSynonyms(); }, 600);
   setTimeout(function () { ensureLexique(); }, 900);

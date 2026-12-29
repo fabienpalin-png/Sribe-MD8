@@ -5,7 +5,9 @@ use rusqlite::{params, Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 use std::sync::Mutex;
-use tauri::{Manager, State};
+use tauri::{Emitter, Manager, State};
+#[cfg(desktop)]
+use tauri_plugin_deep_link::DeepLinkExt;
 
 mod fs_commands;
 
@@ -233,12 +235,45 @@ fn md_setting_set(state: State<DbState>, key: String, value: String) -> Result<(
     Ok(())
 }
 
+#[tauri::command]
+fn md8_deep_link_startup(app: tauri::AppHandle) -> Vec<String> {
+    #[cfg(desktop)]
+    {
+        app.deep_link()
+            .get_current()
+            .ok()
+            .flatten()
+            .map(|urls| urls.into_iter().map(|url| url.to_string()).collect())
+            .unwrap_or_default()
+    }
+    #[cfg(not(desktop))]
+    {
+        let _ = app;
+        Vec::new()
+    }
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
+    let builder = tauri::Builder::default();
+    #[cfg(desktop)]
+    let builder = builder.plugin(tauri_plugin_single_instance::init(|_app, _args, _cwd| {}));
+    builder
+        .plugin(tauri_plugin_deep_link::init())
         .setup(|app| {
             let conn = open_db(app.handle()).map_err(|e| Box::<dyn std::error::Error>::from(e))?;
             app.manage(DbState(Mutex::new(conn)));
+            #[cfg(desktop)]
+            {
+                let handle = app.handle().clone();
+                app.deep_link().on_open_url(move |event| {
+                    let urls: Vec<String> = event.urls().into_iter().map(|url| url.to_string()).collect();
+                    if !urls.is_empty() {
+                        let _ = handle.emit("md8-deep-link", urls);
+                    }
+                });
+                let _ = app.deep_link().register_all();
+            }
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -255,7 +290,8 @@ pub fn run() {
             fs_commands::md_file_save_dialog,
             fs_commands::md_file_read,
             fs_commands::md_file_write,
-            fs_commands::md_folder_pick_dialog
+            fs_commands::md_folder_pick_dialog,
+            md8_deep_link_startup
         ])
         .run(tauri::generate_context!())
         .expect("erreur au demarrage de ScribeMD 8");
