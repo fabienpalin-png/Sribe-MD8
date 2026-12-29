@@ -7729,3 +7729,48 @@ html.dark .folder-export-panel { background: rgba(255, 255, 255, .04); }
 .help-view-content { padding-bottom: 110px; }
 .editor-shell.help-open .editor-foot { background: linear-gradient(180deg, transparent, var(--paper) 55%); }
 html.dark .editor-shell.help-open .editor-foot { background: linear-gradient(180deg, transparent, var(--paper) 55%); }
+
+/* En-tête revu : titre réellement centré, icônes alignées à droite */
+.editor-top {
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 14px;
+  padding: 9px 22px 7px;
+  border-bottom: 1px solid var(--line-soft);
+  background: linear-gradient(180deg, rgba(248, 244, 236, .96), rgba(248, 244, 236, .72));
+}
+html.dark .editor-top {
+  background: linear-gradient(180deg, rgba(30, 27, 23, .96), rgba(30, 27, 23, .7));
+  border-bottom-color: var(--line);
+}
+.editor-head-center {
+  grid-column: 2;
+  align-items: center;
+  justify-self: center;
+  max-width: min(54vw, 760px);
+}
+.editor-top-title.editable-title {
+  font-size: clamp(23px, 2.5vw, 33px);
+  line-height: 1.18;
+  text-align: center;
+}
+.editor-head-stats { justify-content: center; }
+.editor-top-right {
+  grid-column: 3;
+  justify-self: end;
+  gap: 8px;
+}
+.editor-top-right .icon-btn {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+}
+.editor-top-right .save-state { margin-right: 2px; }
+@media (max-width: 760px) {
+  .editor-top { padding: 8px 12px 6px; gap: 6px; }
+  .editor-head-center { max-width: 58vw; }
+  .editor-top-title.editable-title { font-size: clamp(20px, 4.6vw, 28px); }
+  .editor-top-right { gap: 4px; }
+  .editor-top-right .save-state { padding: 4px 7px; }
+  .editor-top-right .save-state .label { max-width: 74px; overflow: hidden; text-overflow: ellipsis; }
+}
