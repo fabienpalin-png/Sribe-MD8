@@ -7976,3 +7976,102 @@ html.dark #doc-switch-list .folder-row {
   border-color: rgba(255, 255, 255, .08);
 }
 html.dark #doc-switch-list .folder-row:hover { background: rgba(255, 255, 255, .065); }
+
+
+/* Navigation dans les dossiers : lisibilité renforcée */
+.doc-folder-row {
+  gap: 5px;
+  margin-bottom: 2px;
+}
+.doc-folder-row .doc-folder-path.breadcrumb-path,
+.breadcrumb-path {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 2px;
+  flex: 1 1 100%;
+  min-height: 28px;
+  padding: 3px 6px;
+  border: 1px solid var(--line-soft);
+  border-radius: 8px;
+  background: rgba(255, 253, 248, .55);
+  font-size: 11px;
+  line-height: 1.35;
+  color: var(--ink-soft);
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+}
+html.dark .breadcrumb-path {
+  background: rgba(255, 255, 255, .04);
+  border-color: rgba(255, 255, 255, .08);
+}
+.crumb-btn {
+  padding: 2px 6px;
+  border-radius: 5px;
+  font-size: 11px;
+  font-weight: 650;
+  color: var(--accent-strong);
+  white-space: nowrap;
+}
+.crumb-btn:hover, .crumb-btn:focus-visible {
+  background: var(--accent-wash);
+  color: var(--accent-strong);
+}
+.crumb-sep { color: var(--faint); font-size: 11px; padding: 0 1px; }
+.crumb-current {
+  color: var(--ink);
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 4px;
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  word-break: break-word;
+}
+.doc-folder-row .lib-icon-btn {
+  height: 27px;
+  padding: 0 7px;
+  font-size: 9.5px;
+  font-weight: 600;
+}
+.folder-row {
+  padding: 6px 6px;
+  gap: 5px;
+  min-height: 36px;
+}
+.folder-toggle {
+  width: 22px;
+  height: 26px;
+  font-size: 12px;
+}
+.folder-icon {
+  width: 15px;
+  height: 15px;
+  flex: 0 0 auto;
+  color: var(--accent);
+  opacity: .85;
+}
+.folder-open-btn {
+  gap: 6px;
+  font-size: 12px;
+  padding: 3px 2px;
+  min-height: 26px;
+}
+.folder-name { font-weight: 600; color: var(--ink-soft); }
+.folder-count {
+  flex: 0 0 auto;
+  padding: 1px 5px;
+  border-radius: 99px;
+  background: rgba(128, 119, 106, .14);
+  font-size: 9.5px;
+  font-weight: 600;
+  color: var(--muted);
+}
+html.dark .folder-count { background: rgba(255, 255, 255, .09); }
+.doc-folder-row .lib-icon-btn#doc-folder-export-btn,
+.doc-folder-row .lib-icon-btn#media-folder-new-btn,
+.doc-folder-row .lib-icon-btn#doc-folder-new-btn {
+  flex: 1 1 auto;
+  justify-content: center;
+}
