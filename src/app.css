@@ -8348,3 +8348,15 @@ html.dark .editor-top > #settings-open-btn.is-active { background: var(--paper-d
 }
 #doc-switch-list .doc-tile .doc-tile-quick .lib-icon-btn svg { width: 12px; height: 12px; }
 #doc-switch-list .doc-tile .doc-tile-expanded { min-width: 0; max-width: 100%; overflow: hidden; }
+
+/* Evite tout debordement horizontal de la colonne Documents */
+#doc-side,
+#left-documents-panel,
+#doc-switch-list { overflow-x: hidden; }
+#doc-switch-list .doc-tile {
+  width: auto;
+  max-width: 100%;
+  align-self: stretch;
+}
+#doc-switch-list .doc-tile .lib-side-top,
+#doc-switch-list .doc-tile .doc-tile-expanded { width: auto; max-width: 100%; }
