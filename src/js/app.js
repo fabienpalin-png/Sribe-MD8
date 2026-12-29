@@ -1555,7 +1555,7 @@ function renderDocFolderRows(parentPath, depth) {
     const toggle = '<button type="button" class="folder-toggle" data-folder-toggle="' + escapeHtml(folder) + '" title="Développer ou réduire le dossier" aria-label="Développer ou réduire le dossier"' + (hasChildren ? '' : ' disabled') + '>' + (hasChildren ? (expanded ? '▾' : '▸') : '▸') + '</button>';
     html += '<div class="folder-row lib-side-item' + (expanded ? ' is-expanded' : '') + '" data-folder="' + escapeHtml(folder) + '" draggable="true" style="margin-left:' + (depth * 10) + 'px">' +
       toggle +
-      '<button type="button" class="folder-open-btn" data-folder-open-btn="' + escapeHtml(folder) + '">' +
+      '<button type="button" class="folder-open-btn" draggable="true" data-folder-open-btn="' + escapeHtml(folder) + '">' +
         '<svg class="folder-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 6h5l1.5 1.5h6.5v7.5h-13V6Z"/></svg>' +
         '<span class="folder-name">' + escapeHtml(name) + '</span>' +
         '<span class="folder-count">' + count + '</span>' +
@@ -5785,7 +5785,7 @@ function renderMediaFolderRows(parentPath, depth) {
     const toggle = '<button type="button" class="folder-toggle" data-media-folder-toggle="' + escapeHtml(folder) + '" title="Développer ou réduire le dossier" aria-label="Développer ou réduire le dossier"' + (hasChildren ? '' : ' disabled') + '>' + (hasChildren ? (expanded ? '▾' : '▸') : '▸') + '</button>';
     html += '<div class="folder-row lib-side-item' + (expanded ? ' is-expanded' : '') + '" data-media-folder="' + escapeHtml(folder) + '" draggable="true" style="margin-left:' + (depth * 10) + 'px">' +
       toggle +
-      '<button type="button" class="folder-open-btn" data-media-folder-open-btn="' + escapeHtml(folder) + '">' +
+      '<button type="button" class="folder-open-btn" draggable="true" data-media-folder-open-btn="' + escapeHtml(folder) + '">' +
         '<svg class="folder-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 6h5l1.5 1.5h6.5v7.5h-13V6Z"/></svg>' +
         '<span class="folder-name">' + escapeHtml(name) + '</span>' +
         '<span class="folder-count">' + count + '</span>' +

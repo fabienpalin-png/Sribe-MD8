@@ -8174,3 +8174,34 @@ html.dark .editor-side { border-right-color: var(--line); }
 html.dark .editor-toc { border-left-color: var(--line); }
 .editor-layout > #fold-toc-btn { box-shadow: 0 2px 8px -5px rgba(35, 27, 17, .45); }
 .editor-layout > #fold-side-btn { box-shadow: 0 2px 8px -5px rgba(35, 27, 17, .45); }
+
+
+/* Drag and drop : zones de saisie fiables et cible bien visible */
+#doc-switch-list .doc-tile,
+#doc-switch-list .folder-row,
+#left-files-panel .folder-row,
+#left-files-panel .img-lib-card,
+#left-files-panel .file-lib-card {
+  -webkit-user-drag: element;
+}
+#doc-switch-list .doc-tile .lib-side-main,
+#doc-switch-list .folder-open-btn,
+#left-files-panel .folder-open-btn,
+#left-files-panel .file-lib-main,
+#left-files-panel .img-lib-meta {
+  user-select: none;
+}
+#left-files-panel .img-lib-thumb img { pointer-events: none; -webkit-user-drag: none; }
+#doc-switch-list .folder-row.is-drop-target,
+#left-files-panel .folder-row.is-drop-target,
+.crumb-btn.is-drop-target {
+  background: var(--accent-wash) !important;
+  border-color: var(--accent) !important;
+  outline: 2px dashed var(--accent);
+  outline-offset: -1px;
+}
+html.dark #doc-switch-list .folder-row.is-drop-target,
+html.dark #left-files-panel .folder-row.is-drop-target,
+html.dark .crumb-btn.is-drop-target {
+  background: rgba(217, 138, 106, .22) !important;
+}
