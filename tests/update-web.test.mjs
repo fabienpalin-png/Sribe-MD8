@@ -15,7 +15,7 @@ const check = (name, ok) => { if (!ok) { failures += 1; console.log('FAIL ' + na
 
 const groups = {
   cacheHeaders: () => {
-    check('htaccess no-cache', htaccess.includes('Cache-Control') && htaccess.includes('no-cache, must-revalidate'));
+    check('htaccess no-cache', htaccess.includes('Cache-Control') && htaccess.includes('no-cache, no-store, must-revalidate'));
     check('htaccess html/js/css', htaccess.includes('html|js|css'));
   },
   html: () => {
