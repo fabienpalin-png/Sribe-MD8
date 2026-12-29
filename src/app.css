@@ -8208,3 +8208,15 @@ html.dark .crumb-btn.is-drop-target {
 
 /* Panneau droit : plus de ligne verticale pleine hauteur, le chevron marque la bordure */
 .editor-toc { border-left: 0 !important; }
+
+
+/* Panneau droit : la séparation grise longe le chevron (comme à gauche), sans trait décalé dans le sommaire */
+.toc-list {
+  border-left: 0;
+  margin-left: 0;
+  padding-left: 0;
+}
+.editor-toc {
+  border-left: 1px solid var(--line-soft) !important;
+}
+html.dark .editor-toc { border-left-color: var(--line) !important; }
