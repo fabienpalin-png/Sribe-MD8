@@ -250,6 +250,21 @@ button{width:100%;height:38px;margin-top:16px;border:0;border-radius:9px;backgro
     exit;
 }
 
+function admin_send_invite_email(string $to, string $code, string $name): array
+{
+    $link = base_url_dir() . '/invite.php?code=' . $code;
+    $server = base_url_dir();
+    $subject = 'ScribeMD 8 — votre accès au serveur Bêta de test';
+    $body = "Bonjour " . ($name !== '' ? $name : '') . ",\n\n"
+        . "Votre demande d'accès au serveur Bêta ScribeMD 8 a été acceptée.\n\n"
+        . "Pour connecter une nouvelle machine, ouvrez ce lien et choisissez votre mot de passe :\n"
+        . $link . "\n\n"
+        . "Adresse du serveur : " . $server . "\n"
+        . "Dans ScribeMD 8 : Paramètres › Cloud ScribeMD, choisissez « Serveur Bêta test (OVH) », saisissez votre e-mail et votre mot de passe.\n\n"
+        . "Ce lien est valable 14 jours.\n";
+    return md8_send_mail($to, $subject, $body);
+}
+
 // Actions POST authentifiees
 if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
     admin_verify_csrf();
@@ -413,8 +428,21 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
                 $upd->execute([$adminId, $inviteId, $id]);
                 $pdo->commit();
                 md8_audit($pdo, $actor, 'admin.request_approve', 'request:' . $id, (string) $req['email'] . ' invite:' . $inviteId);
-                admin_flash('Demande approuvée. Invitation (14 jours) : ' . base_url_dir() . '/invite.php?code=' . $code);
+                $mail = admin_send_invite_email((string) $req['email'], $code, (string) ($req['name'] ?? ''));
+                $link = base_url_dir() . '/invite.php?code=' . $code;
+                admin_flash('Demande approuvée. Invitation (14 jours) : ' . $link . ($mail[0] ? ' — e-mail envoyé à ' . $req['email'] . '.' : ' — e-mail non envoyé : ' . $mail[1] . ' (configurez mail.local.php).'));
             }
+        } elseif ($action === 'resend_invite_email') {
+            $id = (int) ($_POST['id'] ?? 0);
+            $stmt = $pdo->prepare('SELECT r.name, r.email, i.code FROM md8_access_requests r LEFT JOIN md8_invitations i ON i.id = r.invite_id WHERE r.id = ? LIMIT 1');
+            $stmt->execute([$id]);
+            $row = $stmt->fetch();
+            if (!$row || empty($row['code'])) {
+                throw new RuntimeException('Aucune invitation à renvoyer pour cette demande.');
+            }
+            $mail = admin_send_invite_email((string) $row['email'], (string) $row['code'], (string) ($row['name'] ?? ''));
+            md8_audit($pdo, $actor, 'admin.request_resend_email', 'request:' . $id, (string) $row['email']);
+            admin_flash($mail[0] ? 'E-mail renvoyé à ' . $row['email'] . '.' : 'E-mail non envoyé : ' . $mail[1] . '.');
         } elseif ($action === 'delete_request') {
             $id = (int) ($_POST['id'] ?? 0);
             $stmt = $pdo->prepare('DELETE FROM md8_access_requests WHERE id = ?');
@@ -759,6 +787,10 @@ input[type=number]{width:68px}select{height:30px}.quota{width:66px}
             <?php if ($rq['status'] === 'pending'): ?><span class="badge warn">En attente</span>
             <?php elseif ($rq['status'] === 'approved'): ?><span class="badge">Approuvée</span>
               <?php if (!empty($rq['invite_code'])): ?><br><span class="small mono"><?= h($rq['invite_code']) ?></span><?php endif; ?>
+              <form method="post" action="admin.php" style="margin-top:4px">
+                <input type="hidden" name="action" value="resend_invite_email"><input type="hidden" name="csrf" value="<?= h($csrf) ?>"><input type="hidden" name="id" value="<?= (int) $rq['id'] ?>">
+                <button class="btn small" type="submit">Renvoyer l’e-mail</button>
+              </form>
             <?php else: ?><span class="badge bad">Refusée</span><?php endif; ?>
           </td>
           <td>

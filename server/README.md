@@ -89,6 +89,13 @@ de serveur connecté, l'application retombe sur la page autonome `review.html#da
   réactive une version ; si son `schema_version` est inférieur à `MD8_SCHEMA_VERSION`, la case
   « Confirmer le retour arrière » est obligatoire.
 
+## E-mails d'invitation
+
+Copier `mail.local.example.php` vers `mail.local.php` et renseigner `from`, `from_name` et
+`reply_to`. Lorsqu'une demande d'accès est approuvée dans la console, l'invitation de 14 jours est
+envoyée par `mail()` à l'adresse du demandeur (le lien reste aussi affiché dans l'interface).
+Le bouton « Renvoyer l'e-mail » permet de répéter l'envoi.
+
 ## Sécurité du déploiement
 
 - Ne jamais versionner `db.local.php`, `secrets.local.php`, `cors.local.php`, `instance.local.php`,

@@ -254,7 +254,8 @@ pub fn run() {
             fs_commands::md_file_open_dialog,
             fs_commands::md_file_save_dialog,
             fs_commands::md_file_read,
-            fs_commands::md_file_write
+            fs_commands::md_file_write,
+            fs_commands::md_folder_pick_dialog
         ])
         .run(tauri::generate_context!())
         .expect("erreur au demarrage de ScribeMD 8");

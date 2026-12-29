@@ -215,7 +215,42 @@
             </section>
 
             <section class="setting-card" id="storage-card">
-              <h2>Stockage local</h2>
+              <h2>Stockage</h2>
+              <label class="field-label" for="storage-mode-select">Mode de stockage</label>
+              <select id="storage-mode-select" class="app-select">
+                <option value="local">Local (cet appareil)</option>
+                <option value="cloud">Cloud (Nextcloud, Drive…)</option>
+              </select>
+              <div id="storage-local-fields">
+                <p class="tool-hint">Répertoire de sauvegarde local :</p>
+                <div class="path-box"><span id="backup-folder-path">Aucun dossier choisi</span></div>
+                <div class="card-actions">
+                  <button class="btn btn-ghost" id="backup-folder-choose-btn" type="button">Choisir un dossier</button>
+                </div>
+              </div>
+              <div id="storage-cloud-fields" class="hidden">
+                <label class="field-label" for="storage-provider-select">Fournisseur cloud</label>
+                <select id="storage-provider-select" class="app-select">
+                  <option value="nextcloud">Nextcloud / WebDAV</option>
+                  <option value="googledrive">Google Drive</option>
+                  <option value="onedrive">OneDrive</option>
+                  <option value="dropbox">Dropbox</option>
+                  <option value="icloud">iCloud Drive (bientôt)</option>
+                </select>
+                <div id="storage-nextcloud-fields">
+                  <label class="field-label" for="storage-nc-url">Adresse Nextcloud</label>
+                  <input class="modal-input" id="storage-nc-url" type="url" placeholder="https://nuage.exemple.fr" autocomplete="off" spellcheck="false">
+                  <label class="field-label" for="storage-nc-user">Identifiant</label>
+                  <input class="modal-input" id="storage-nc-user" type="text" placeholder="Utilisateur Nextcloud" autocomplete="username">
+                  <label class="field-label" for="storage-nc-password">Mot de passe d’application</label>
+                  <input class="modal-input" id="storage-nc-password" type="password" placeholder="Mot de passe d’application" autocomplete="off">
+                </div>
+                <p class="tool-hint" id="storage-provider-hint"></p>
+                <div class="card-actions">
+                  <button class="btn btn-ghost" id="storage-save-config-btn" type="button">Enregistrer la configuration</button>
+                </div>
+              </div>
+              <p class="tool-status" id="storage-status"></p>
               <p class="hint" id="storage-mode-hint">Source de vérité : base SQLite dans le dossier de données de l'application.</p>
               <div class="path-box"><span id="storage-info">.</span></div>
               <div class="card-actions">
@@ -234,8 +269,16 @@
             </section>
 
             <section class="setting-card" id="server-card">
-              <h2>Réglage serveur</h2>
+              <h2>Cloud ScribeMD</h2>
               <p class="tool-hint">Synchronisation cloud ScribeMD (API HTTPS + MySQL) : le document reste local-first ; les conflits sont résolus par fusion à trois points et copie locale.</p>
+              <div class="cloud-install-line">
+                <button class="btn btn-quiet" id="cloud-install-link" type="button">API d’installation sur serveur personnel</button>
+              </div>
+              <label class="field-label" for="cloud-server-mode">Serveur</label>
+              <select id="cloud-server-mode" class="app-select">
+                <option value="personal">Mon serveur personnel</option>
+                <option value="beta">Serveur Bêta test (OVH)</option>
+              </select>
               <label class="field-label" for="cloud-url">Adresse du serveur</label>
               <input class="modal-input" id="cloud-url" type="url" placeholder="https://exemple.fr/MD8" autocomplete="off" spellcheck="false">
               <label class="field-label" for="cloud-email">E-mail du compte</label>
@@ -248,6 +291,10 @@
                 <button class="btn btn-ghost" id="cloud-sync-btn" type="button">Synchroniser</button>
                 <button class="btn btn-quiet" id="cloud-disconnect-btn" type="button">Se déconnecter</button>
               </div>
+              <div class="card-actions cloud-request-actions">
+                <button class="btn btn-ghost" id="cloud-request-access-btn" type="button">Demander l’accès (serveur Bêta OVH)</button>
+              </div>
+              <p class="tool-status" id="cloud-access-status"></p>
               <label class="cloud-check"><input type="checkbox" id="cloud-auto-sync"> Synchronisation automatique (toutes les 60 s)</label>
               <p class="tool-status" id="cloud-status">Local — aucune connexion requise.</p>
               <p class="tool-hint" id="cloud-sync-info"></p>

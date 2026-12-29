@@ -103,6 +103,12 @@ La version 7 reste intacte dans `MD7/` (sauvegarde) ; la maquette validée est d
   sont fusionnées au rechargement et rendues avec `<br>`) ; une seconde `Entrée` sur la ligne vide
   crée un nouveau paragraphe. `Entrée` coupe aussi correctement un titre, une citation ou un
   élément de liste à la position du curseur.
+- **Stockage & Cloud ScribeMD** : carte Stockage renommée avec choix **Local** (répertoire de
+  sauvegarde local) ou **Cloud** (Nextcloud/WebDAV, Google Drive, OneDrive, Dropbox, iCloud) ;
+  carte serveur renommée **Cloud ScribeMD** avec lien d’installation sur serveur personnel,
+  choix **Mon serveur / Serveur Bêta test (OVH)**, e-mail et bouton **Demander l’accès** (envoi
+  d’une demande à `request.php`). Côté serveur, l’approbation d’une demande crée l’invitation et
+  envoie le lien de connexion par e-mail (`mail.local.php`), avec bouton de renvoi.
 - En attente : déploiement effectif sur OVH/Pi (mini-site, serveur cloud) et build des binaires
   Windows/macOS/Linux/Android/iOS.
 

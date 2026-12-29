@@ -8360,3 +8360,22 @@ html.dark .editor-top > #settings-open-btn.is-active { background: var(--paper-d
 }
 #doc-switch-list .doc-tile .lib-side-top,
 #doc-switch-list .doc-tile .doc-tile-expanded { width: auto; max-width: 100%; }
+
+/* Cartes Stockage et Cloud ScribeMD */
+#storage-card .app-select,
+#server-card .app-select { width: 100%; height: 30px; margin-bottom: 6px; font-size: 10.5px; }
+#storage-card .field-label,
+#server-card .field-label { margin-top: 5px; }
+#storage-card .modal-input { height: 30px; margin-bottom: 5px; font-size: 10.5px; }
+#storage-card .path-box { margin: 4px 0; }
+#storage-card .card-actions { margin-top: 4px; }
+#storage-card .tool-status,
+#server-card .tool-status { margin: 4px 0 0; }
+.cloud-install-line { margin: 4px 0 8px; }
+.cloud-install-line .btn { width: 100%; height: 28px; font-size: 9.5px; white-space: normal; }
+#server-card .cloud-request-actions { margin-top: 4px; }
+#server-card #cloud-request-access-btn { width: 100%; height: 29px; font-size: 9.5px; white-space: normal; }
+#storage-status.is-ok, #cloud-access-status.is-ok, #storage-status.is-error, #cloud-access-status.is-error { display: block; }
+#storage-status.is-ok, #cloud-access-status.is-ok { color: var(--moss); }
+#storage-status.is-error, #cloud-access-status.is-error { color: var(--accent-strong); }
+#storage-status.is-busy, #cloud-access-status.is-busy { color: var(--muted); font-style: italic; }

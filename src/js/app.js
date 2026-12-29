@@ -105,7 +105,7 @@ const state = {
   pendingFontDeleteId: '',
   shortcuts: mergeShortcuts(null),
   shortcutCapture: null,
-  cloudConfig: { url: '', email: '', token: '', deviceId: '', autoSync: false, lastSyncAt: 0, revision: 0, lastError: '' },
+  cloudConfig: { url: '', email: '', token: '', deviceId: '', autoSync: false, lastSyncAt: 0, revision: 0, lastError: '', serverMode: 'personal' },
   cloudSyncing: false,
   cloudSyncTimer: null,
   cloudStatusOverride: null,
@@ -118,6 +118,8 @@ const state = {
   expandedMediaFolders: {},
   docExportOptionsId: '',
   lastDocClick: null,
+  storageConfig: { mode: 'local', provider: 'nextcloud', folderName: '', folderPath: '', nextcloudUrl: '', nextcloudUser: '', nextcloudPassword: '' },
+  backupDirectoryHandle: null,
   folderExportOpen: false,
   readOnlyDoc: false,
   mediaFolders: [],
@@ -183,7 +185,7 @@ function wordCountOfDoc(doc) {
 // ------------------------------------------------------------
 
 async function loadCloudConfig() {
-  const cfg = { url: '', email: '', token: '', deviceId: '', autoSync: false, lastSyncAt: 0, revision: 0, lastError: '' };
+  const cfg = { url: '', email: '', token: '', deviceId: '', autoSync: false, lastSyncAt: 0, revision: 0, lastError: '', serverMode: 'personal' };
   try {
     const raw = JSON.parse(await storage.getSetting('cloud_config_v1', '{}'));
     if (raw && typeof raw === 'object') Object.assign(cfg, raw);
@@ -210,8 +212,12 @@ function cloudSetStatus(message, kind) {
 
 function renderCloudPanel() {
   const cfg = state.cloudConfig || {};
+  const serverModeSel = $('cloud-server-mode');
+  if (serverModeSel) serverModeSel.value = cfg.serverMode === 'beta' ? 'beta' : 'personal';
   const urlInput = $('cloud-url');
   if (urlInput && document.activeElement !== urlInput) urlInput.value = cfg.url || '';
+  const requestBtn = $('cloud-request-access-btn');
+  if (requestBtn) requestBtn.classList.toggle('hidden', cfg.serverMode !== 'beta');
   const emailInput = $('cloud-email');
   if (emailInput && document.activeElement !== emailInput) emailInput.value = cfg.email || '';
   const auto = $('cloud-auto-sync');
@@ -476,6 +482,74 @@ async function cloudDisconnect() {
   renderCloudPanel();
 }
 
+function showCloudInstallHelp() {
+  infoDialog('Installer l’API sur un serveur personnel',
+    'Déployez le dossier server/ de ScribeMD 8 sur un hébergement PHP 8.1+ avec MySQL : copiez db.local.example.php vers db.local.php, lancez « php install.php email motdepasse » en ligne de commande, puis ouvrez admin.php pour la console d’administration. Indiquez ensuite l’adresse publique du dossier dans « Adresse du serveur » ci-dessus. Le guide complet se trouve dans server/README.md.');
+}
+
+async function changeCloudServerMode() {
+  const sel = $('cloud-server-mode');
+  const cfg = state.cloudConfig;
+  cfg.serverMode = sel && sel.value === 'beta' ? 'beta' : 'personal';
+  if (cfg.serverMode === 'beta') {
+    cfg.url = OVH_BETA_SERVER_URL;
+    const urlInput = $('cloud-url');
+    if (urlInput) urlInput.value = OVH_BETA_SERVER_URL;
+  } else if (cfg.url === OVH_BETA_SERVER_URL) {
+    cfg.url = '';
+    const urlInput = $('cloud-url');
+    if (urlInput && document.activeElement !== urlInput) urlInput.value = '';
+  }
+  await persistCloudConfig();
+  renderCloudPanel();
+}
+
+function setCloudAccessStatus(text, kind) {
+  const el = $('cloud-access-status');
+  if (!el) return;
+  el.textContent = text || '';
+  el.className = 'tool-status' + (kind ? ' is-' + kind : '');
+}
+
+async function requestCloudAccess() {
+  const cfg = state.cloudConfig;
+  const emailInput = $('cloud-email');
+  const email = String(emailInput ? emailInput.value : (cfg.email || '')).trim();
+  if (!email || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
+    setCloudAccessStatus('Indiquez une adresse e-mail valide pour demander l’accès.', 'error');
+    return;
+  }
+  const nameInput = await promptDialog('Demande d’accès au serveur Bêta OVH', 'Votre nom ou prénom', '', 'Envoyer la demande');
+  if (nameInput === null) return;
+  const name = String(nameInput || '').trim();
+  if (!name) {
+    setCloudAccessStatus('Indiquez votre nom pour la demande.', 'error');
+    return;
+  }
+  const betaUrl = normalizeServerUrl(OVH_BETA_SERVER_URL);
+  setCloudAccessStatus('Envoi de la demande d’accès…', 'busy');
+  try {
+    const response = await fetch(betaUrl + '/request.php', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({ name: name, email: email, message: 'Demande d’accès depuis ScribeMD 8', website: '' })
+    });
+    const data = await response.json().catch(function () { return null; });
+    if (!response.ok || !data || !data.ok) {
+      throw new Error((data && (data.error || data.message)) || ('HTTP ' + response.status));
+    }
+    cfg.email = email;
+    cfg.serverMode = 'beta';
+    cfg.url = betaUrl;
+    await persistCloudConfig();
+    const msg = data.message || 'Demande envoyée.';
+    setCloudAccessStatus(msg + ' Si l’accès est autorisé, un lien de connexion pour votre nouvelle machine sera envoyé à ' + email + '.', 'ok');
+    renderCloudPanel();
+  } catch (error) {
+    setCloudAccessStatus('Demande impossible : ' + String(error && error.message ? error.message : error), 'error');
+  }
+}
+
 async function cloudSyncNow(options) {
   const opts = options || {};
   const cfg = state.cloudConfig;
@@ -543,6 +617,12 @@ function setupCloudAutoSync() {
 function bindCloudEvents() {
   const updateCheckBtn = $('update-check-btn');
   if (updateCheckBtn) updateCheckBtn.addEventListener('click', checkForUpdates);
+  const cloudServerMode = $('cloud-server-mode');
+  if (cloudServerMode) cloudServerMode.addEventListener('change', changeCloudServerMode);
+  const cloudInstallLink = $('cloud-install-link');
+  if (cloudInstallLink) cloudInstallLink.addEventListener('click', showCloudInstallHelp);
+  const cloudRequestAccess = $('cloud-request-access-btn');
+  if (cloudRequestAccess) cloudRequestAccess.addEventListener('click', requestCloudAccess);
   const testBtn = $('cloud-test-btn');
   if (testBtn) testBtn.addEventListener('click', cloudTestServer);
   const connectBtn = $('cloud-connect-btn');
@@ -569,6 +649,128 @@ function bindCloudEvents() {
     const cfg = state.cloudConfig || {};
     if (cfg.autoSync && cfg.token && !state.cloudSyncing) cloudSyncNow({ silent: false });
   });
+}
+
+const OVH_BETA_SERVER_URL = 'https://arts-vivants.fr/jeux/MD8-Cloud';
+
+async function loadStorageConfig() {
+  const cfg = { mode: 'local', provider: 'nextcloud', folderName: '', folderPath: '', nextcloudUrl: '', nextcloudUser: '', nextcloudPassword: '' };
+  try {
+    const raw = JSON.parse(await storage.getSetting('storage_config_v1', '{}'));
+    if (raw && typeof raw === 'object') Object.assign(cfg, raw);
+  } catch (e) { /* configuration par defaut */ }
+  return cfg;
+}
+
+async function persistStorageConfig() {
+  await storage.setSetting('storage_config_v1', JSON.stringify(state.storageConfig || {}));
+}
+
+const STORAGE_PROVIDER_HINTS = {
+  nextcloud: 'Synchronisation Nextcloud / WebDAV : renseignez l’adresse du nuage, l’identifiant et un mot de passe d’application.',
+  googledrive: 'Google Drive : la connexion OAuth sera proposée dans une prochaine étape ; la configuration est conservée localement.',
+  onedrive: 'OneDrive : la connexion OAuth sera proposée dans une prochaine étape ; la configuration est conservée localement.',
+  dropbox: 'Dropbox : la connexion OAuth sera proposée dans une prochaine étape ; la configuration est conservée localement.',
+  icloud: 'iCloud Drive : sur iPad/iOS, utilisez le sélecteur de fichiers/iCloud Drive ; la synchronisation automatique viendra plus tard.'
+};
+
+function renderStoragePanel() {
+  const cfg = state.storageConfig || {};
+  const modeSel = $('storage-mode-select');
+  if (modeSel) modeSel.value = cfg.mode === 'cloud' ? 'cloud' : 'local';
+  const localFields = $('storage-local-fields');
+  const cloudFields = $('storage-cloud-fields');
+  if (localFields) localFields.classList.toggle('hidden', cfg.mode === 'cloud');
+  if (cloudFields) cloudFields.classList.toggle('hidden', cfg.mode !== 'cloud');
+  const pathEl = $('backup-folder-path');
+  if (pathEl) pathEl.textContent = cfg.folderPath || cfg.folderName || 'Aucun dossier choisi';
+  const providerSel = $('storage-provider-select');
+  if (providerSel) providerSel.value = cfg.provider || 'nextcloud';
+  const ncFields = $('storage-nextcloud-fields');
+  if (ncFields) ncFields.classList.toggle('hidden', (cfg.provider || 'nextcloud') !== 'nextcloud');
+  const hint = $('storage-provider-hint');
+  if (hint) hint.textContent = STORAGE_PROVIDER_HINTS[cfg.provider || 'nextcloud'] || '';
+  const setVal = function (id, value) { const el = $(id); if (el && document.activeElement !== el) el.value = value || ''; };
+  setVal('storage-nc-url', cfg.nextcloudUrl);
+  setVal('storage-nc-user', cfg.nextcloudUser);
+  setVal('storage-nc-password', cfg.nextcloudPassword);
+}
+
+function setStorageStatus(text, kind) {
+  const el = $('storage-status');
+  if (!el) return;
+  el.textContent = text || '';
+  el.className = 'tool-status' + (kind ? ' is-' + kind : '');
+}
+
+async function chooseBackupFolder() {
+  const cfg = state.storageConfig;
+  try {
+    if (isTauriApp() && window.__TAURI__ && typeof window.__TAURI__.core.invoke === 'function') {
+      const picked = await tauriInvoke('md_folder_pick_dialog');
+      if (!picked) return;
+      cfg.folderPath = String(picked);
+      cfg.folderName = basenamePath(String(picked));
+      await persistStorageConfig();
+      renderStoragePanel();
+      setStorageStatus('Dossier de sauvegarde local : ' + cfg.folderPath, 'ok');
+      return;
+    }
+    if (typeof window.showDirectoryPicker === 'function') {
+      const handle = await window.showDirectoryPicker({ mode: 'readwrite' });
+      if (!handle) return;
+      state.backupDirectoryHandle = handle;
+      cfg.folderName = handle.name || 'Dossier choisi';
+      cfg.folderPath = handle.name || '';
+      await persistStorageConfig();
+      renderStoragePanel();
+      setStorageStatus('Dossier de sauvegarde local choisi : ' + cfg.folderName, 'ok');
+      return;
+    }
+    await infoDialog('Choix du dossier', 'Le sélecteur de dossier n’est pas disponible dans cet aperçu. Utilisez l’application bureau ou exportez le JSON depuis le bouton ci-dessous.');
+  } catch (error) {
+    if (error && error.name === 'AbortError') return;
+    setStorageStatus('Impossible de choisir le dossier : ' + String(error && error.message ? error.message : error), 'error');
+  }
+}
+
+async function saveStorageCloudConfig() {
+  const cfg = state.storageConfig;
+  cfg.provider = $('storage-provider-select') ? $('storage-provider-select').value : 'nextcloud';
+  if (cfg.provider === 'nextcloud') {
+    cfg.nextcloudUrl = $('storage-nc-url') ? $('storage-nc-url').value.trim() : '';
+    cfg.nextcloudUser = $('storage-nc-user') ? $('storage-nc-user').value.trim() : '';
+    cfg.nextcloudPassword = $('storage-nc-password') ? $('storage-nc-password').value : '';
+  }
+  await persistStorageConfig();
+  renderStoragePanel();
+  const labels = { nextcloud: 'Nextcloud / WebDAV', googledrive: 'Google Drive', onedrive: 'OneDrive', dropbox: 'Dropbox', icloud: 'iCloud Drive' };
+  setStorageStatus('Configuration enregistrée pour ' + (labels[cfg.provider] || cfg.provider) + '.', 'ok');
+}
+
+function bindStorageEvents() {
+  const modeSel = $('storage-mode-select');
+  if (modeSel) {
+    modeSel.addEventListener('change', async function () {
+      state.storageConfig.mode = modeSel.value === 'cloud' ? 'cloud' : 'local';
+      await persistStorageConfig();
+      renderStoragePanel();
+      setStorageStatus('');
+    });
+  }
+  const folderBtn = $('backup-folder-choose-btn');
+  if (folderBtn) folderBtn.addEventListener('click', chooseBackupFolder);
+  const providerSel = $('storage-provider-select');
+  if (providerSel) {
+    providerSel.addEventListener('change', async function () {
+      state.storageConfig.provider = providerSel.value;
+      await persistStorageConfig();
+      renderStoragePanel();
+      setStorageStatus('');
+    });
+  }
+  const saveBtn = $('storage-save-config-btn');
+  if (saveBtn) saveBtn.addEventListener('click', saveStorageCloudConfig);
 }
 
 async function loadSettings() {
@@ -599,6 +801,7 @@ async function loadSettings() {
   } catch (e) { state.shortcuts = mergeShortcuts(null); }
   state.customFonts = await storage.listFonts();
   state.cloudConfig = await loadCloudConfig();
+  state.storageConfig = await loadStorageConfig();
 }
 
 async function saveSetting(key, value) {
@@ -1048,6 +1251,7 @@ function applySettings() {
   renderFontCustomList();
   renderShortcutsEditor();
   renderCloudPanel();
+  renderStoragePanel();
   renderUpdatesPanel();
   refreshShortcutLabels();
   const set = function (id, value) { const el = $(id); if (el) el.value = value; };
@@ -10295,6 +10499,7 @@ async function init() {
   applySettings();
   bindEvents();
   bindCloudEvents();
+  bindStorageEvents();
   setupCloudAutoSync();
   if (state.settings.prediction) ensureDictionary();
   setTimeout(function () { ensureSynonyms(); }, 600);

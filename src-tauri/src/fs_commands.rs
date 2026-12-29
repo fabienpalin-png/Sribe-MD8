@@ -86,3 +86,18 @@ pub fn md_file_write(path: String, content: String) -> Result<(), String> {
     fs::rename(&tmp, &p).map_err(|e| e.to_string())?;
     Ok(())
 }
+
+#[cfg(any(target_os = "windows", target_os = "linux", target_os = "macos"))]
+#[tauri::command]
+pub fn md_folder_pick_dialog() -> Result<Option<String>, String> {
+    let picked = rfd::FileDialog::new()
+        .set_title("Choisir un dossier de sauvegarde")
+        .pick_folder();
+    Ok(picked.map(|p| p.to_string_lossy().to_string()))
+}
+
+#[cfg(not(any(target_os = "windows", target_os = "linux", target_os = "macos")))]
+#[tauri::command]
+pub fn md_folder_pick_dialog() -> Result<Option<String>, String> {
+    Err("dialogue non disponible sur mobile".to_string())
+}

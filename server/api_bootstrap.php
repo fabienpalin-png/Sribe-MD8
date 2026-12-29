@@ -500,3 +500,36 @@ function md8_ensure_secret_file(): string
     @chmod($path, 0600);
     return $path;
 }
+
+/**
+ * Envoi d'un e-mail simple via la fonction mail() de PHP.
+ * Configuration optionnelle dans mail.local.php :
+ *   ['from' => 'no-reply@exemple.fr', 'from_name' => 'ScribeMD 8', 'reply_to' => 'admin@exemple.fr']
+ * Retourne [succes, message].
+ */
+function md8_send_mail(string $to, string $subject, string $body): array
+{
+    if (!filter_var($to, FILTER_VALIDATE_EMAIL)) {
+        return [false, 'adresse e-mail invalide'];
+    }
+    $cfg = md8_load_local_config('mail');
+    $from = (string) ($cfg['from'] ?? getenv('MD8_MAIL_FROM') ?: ('no-reply@' . (string) ($_SERVER['HTTP_HOST'] ?? 'localhost')));
+    $fromName = (string) ($cfg['from_name'] ?? 'ScribeMD 8');
+    $replyTo = (string) ($cfg['reply_to'] ?? '');
+    if (!filter_var($from, FILTER_VALIDATE_EMAIL)) {
+        return [false, 'expediteur e-mail invalide (mail.local.php)'];
+    }
+    $encodedSubject = '=?UTF-8?B?' . base64_encode($subject) . '?=';
+    $fromHeader = 'From: ' . (strlen($fromName) > 0 ? '=?UTF-8?B?' . base64_encode($fromName) . '?= ' : '') . '<' . $from . '>';
+    $headers = [
+        $fromHeader,
+        'Content-Type: text/plain; charset=UTF-8',
+        'Content-Transfer-Encoding: 8bit',
+        'MIME-Version: 1.0',
+    ];
+    if ($replyTo !== '' && filter_var($replyTo, FILTER_VALIDATE_EMAIL)) {
+        $headers[] = 'Reply-To: ' . $replyTo;
+    }
+    $ok = @mail($to, $encodedSubject, $body, implode("\r\n", $headers));
+    return $ok ? [true, 'envoye a ' . $to] : [false, 'envoi mail() refuse par le serveur'];
+}
