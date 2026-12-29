@@ -8311,3 +8311,40 @@ html.dark .folder-context-menu button:hover { background: rgba(255, 255, 255, .0
   color: var(--accent-strong);
 }
 html.dark .editor-top > #settings-open-btn.is-active { background: var(--paper-deep); }
+
+/* Tuiles Documents : largeur contenue dans la colonne, libellés tronqués proprement */
+#doc-switch-list .doc-tile {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  overflow: hidden;
+}
+#doc-switch-list .doc-tile .lib-side-top {
+  width: 100%;
+  min-width: 0;
+  gap: 4px;
+}
+#doc-switch-list .doc-tile .lib-side-main {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+}
+#doc-switch-list .doc-tile .switch-title,
+#doc-switch-list .doc-tile .switch-meta {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+#doc-switch-list .doc-tile .switch-title { font-size: 11px; }
+#doc-switch-list .doc-tile .switch-meta { font-size: 8.5px; }
+#doc-switch-list .doc-tile .doc-tile-quick { flex: 0 0 auto; gap: 1px; }
+#doc-switch-list .doc-tile .doc-tile-quick .lib-icon-btn {
+  width: 19px;
+  height: 19px;
+  padding: 2px;
+}
+#doc-switch-list .doc-tile .doc-tile-quick .lib-icon-btn svg { width: 12px; height: 12px; }
+#doc-switch-list .doc-tile .doc-tile-expanded { min-width: 0; max-width: 100%; overflow: hidden; }
