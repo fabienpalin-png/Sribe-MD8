@@ -1,6 +1,6 @@
 # Plan 004 - Cloud ScribeMD UI: magic link and devices
 
-Status: TODO
+Status: DONE
 
 ## Goal
 Replace the password login in the Cloud ScribeMD card with the magic-link flow, add a logged-in device list with revoke/renew actions, update the beta URL and add Node UI checks.
@@ -21,7 +21,7 @@ Replace the password login in the Cloud ScribeMD card with the magic-link flow, 
 
 ## Steps
 
-### [ ] Step 1 - Add UI test runner and cloud constants
+### [x] Step 1 - Add UI test runner and cloud constants
 
 - File: `tests/cloud-ui.test.mjs` (create) and `src/js/app.js` (modify)
 - Change: In `src/js/app.js`, insert this import after the `cloud.js` import:
@@ -136,7 +136,7 @@ console.log('cloud-ui: OK');
 ```
 - VERIFY: `node tests/cloud-ui.test.mjs constants` -> expected: `cloud-ui: OK`
 
-### [ ] Step 2 - Replace renderCloudPanel
+### [x] Step 2 - Replace renderCloudPanel
 
 - File: `src/js/app.js` (modify)
 - Change: Replace the entire existing `function renderCloudPanel() { ... }` (the function starting at `function renderCloudPanel() {` and ending before `async function buildLocalWorkspace()`) with:
@@ -198,7 +198,7 @@ function renderCloudPanel() {
 ```
 - VERIFY: `node tests/cloud-ui.test.mjs render` -> expected: `cloud-ui: OK`
 
-### [ ] Step 3 - Add device list rendering and refresh
+### [x] Step 3 - Add device list rendering and refresh
 
 - File: `src/js/app.js` (modify)
 - Change: Insert these two functions immediately before `async function buildLocalWorkspace()`:
@@ -272,7 +272,7 @@ async function cloudRefreshDevices() {
 ```
 - VERIFY: `node tests/cloud-ui.test.mjs devices` -> expected: `cloud-ui: OK`
 
-### [ ] Step 4 - Add device revoke and renew action
+### [x] Step 4 - Add device revoke and renew action
 
 - File: `src/js/app.js` (modify)
 - Change: Insert this function immediately after the `cloudRefreshDevices` function (before `async function buildLocalWorkspace()`):
@@ -325,7 +325,7 @@ async function cloudDeviceAction(id, action) {
 ```
 - VERIFY: `node tests/cloud-ui.test.mjs deviceAction` -> expected: `cloud-ui: OK`
 
-### [ ] Step 5 - Replace cloud connect, disconnect and request functions
+### [x] Step 5 - Replace cloud connect, disconnect and request functions
 
 - File: `src/js/app.js` (modify)
 - Change: Replace the entire `async function cloudConnect()` function with:
@@ -445,7 +445,7 @@ async function requestCloudLink() {
 ```
 - VERIFY: `node tests/cloud-ui.test.mjs auth` -> expected: `cloud-ui: OK`
 
-### [ ] Step 6 - Update cloud event bindings
+### [x] Step 6 - Update cloud event bindings
 
 - File: `src/js/app.js` (modify)
 - Change: Replace the entire `function bindCloudEvents() { ... }` function with:
@@ -500,7 +500,7 @@ function bindCloudEvents() {
 ```
 - VERIFY: `node tests/cloud-ui.test.mjs events` -> expected: `cloud-ui: OK`
 
-### [ ] Step 7 - Update server card HTML and cloud CSS
+### [x] Step 7 - Update server card HTML and cloud CSS
 
 - File: `src/index.html` (modify) and `src/app.css` (modify)
 - Change: In `src/index.html`, replace the current `<section class="setting-card" id="server-card"> ... </section>` block with:
@@ -561,19 +561,19 @@ In `src/app.css`, insert immediately after the existing `#cloud-status.is-busy` 
 ```
 - VERIFY: `node tests/cloud-ui.test.mjs html` -> expected: `cloud-ui: OK`
 
-### [ ] Step 8 - Run all cloud UI and existing checks
+### [x] Step 8 - Run all cloud UI and existing checks
 
 - File: `tests/cloud-ui.test.mjs` (modify, no change needed)
 - Change: No source change. Run the full UI suite and existing tests.
 - VERIFY: `node tests/cloud-ui.test.mjs` -> expected: `cloud-ui: OK`
 
 ## Definition of done
-- [ ] Cloud card shows e-mail, request-link button, login-link input and connected-device list.
-- [ ] Password input and old `requestCloudAccess` flow are removed from the card.
-- [ ] `cloudConnect()` exchanges the pasted link/code and stores the device token.
-- [ ] Devices can be listed, revoked and renewed from the card.
-- [ ] Beta URL is `https://arts-vivants.fr/MD8-Cloud`.
-- [ ] `node tests/cloud-ui.test.mjs` prints `cloud-ui: OK`.
+- [x] Cloud card shows e-mail, request-link button, login-link input and connected-device list.
+- [x] Password input and old `requestCloudAccess` flow are removed from the card.
+- [x] `cloudConnect()` exchanges the pasted link/code and stores the device token.
+- [x] Devices can be listed, revoked and renewed from the card.
+- [x] Beta URL is `https://arts-vivants.fr/MD8-Cloud`.
+- [x] `node tests/cloud-ui.test.mjs` prints `cloud-ui: OK`.
 
 ## Blockers
 (empty - the executor fills this section)
