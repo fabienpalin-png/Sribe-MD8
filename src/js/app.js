@@ -8734,6 +8734,29 @@ function showFolderContextMenu(x, y, folder, kind) {
   menu.style.top = Math.round(top) + 'px';
 }
 
+function showDocContextMenu(x, y, docId) {
+  const menu = $('folder-context-menu');
+  if (!menu) return;
+  const doc = state.docs.find(function (d) { return d.id === docId; });
+  if (!doc) return;
+  menu.setAttribute('data-doc-id', docId);
+  menu.setAttribute('data-kind', 'doc');
+  menu.innerHTML =
+    '<button type="button" role="menuitem" data-doc-menu-action="open">Ouvrir</button>' +
+    '<button type="button" role="menuitem" data-doc-menu-action="rename">Renommer</button>' +
+    '<button type="button" role="menuitem" data-doc-menu-action="export">Exporter…</button>' +
+    '<button type="button" role="menuitem" data-doc-menu-action="share">Lien de partage</button>' +
+    '<button type="button" role="menuitem" data-doc-menu-action="duplicate">Dupliquer</button>' +
+    '<button type="button" role="menuitem" data-doc-menu-action="pin">' + (doc.pinned ? 'Désépingler (étoile)' : 'Épingler à la racine (étoile)') + '</button>' +
+    '<button type="button" role="menuitem" data-doc-menu-action="trash">Mettre à la corbeille</button>';
+  menu.classList.remove('hidden');
+  const rect = menu.getBoundingClientRect();
+  const left = Math.min(window.innerWidth - rect.width - 8, Math.max(8, x));
+  const top = Math.min(window.innerHeight - rect.height - 8, Math.max(8, y));
+  menu.style.left = Math.round(left) + 'px';
+  menu.style.top = Math.round(top) + 'px';
+}
+
 async function createSubfolderIn(folder, kind) {
   const parent = normalizeFolderPath(folder);
   if (!parent) return;
@@ -9090,6 +9113,13 @@ function bindEvents() {
   const docSwitchList = $('doc-switch-list');
   if (docSwitchList) {
     docSwitchList.addEventListener('contextmenu', function (event) {
+      const docRow = event.target.closest('[data-doc-id]');
+      if (docRow) {
+        event.preventDefault();
+        event.stopPropagation();
+        showDocContextMenu(event.clientX, event.clientY, docRow.getAttribute('data-doc-id'));
+        return;
+      }
       const row = event.target.closest('.folder-row[data-folder]');
       if (!row) return;
       event.preventDefault();
@@ -9348,6 +9378,38 @@ function bindEvents() {
   const folderContextMenu = $('folder-context-menu');
   if (folderContextMenu) {
     folderContextMenu.addEventListener('click', async function (event) {
+      const docBtn = event.target.closest('[data-doc-menu-action]');
+      if (docBtn) {
+        event.stopPropagation();
+        const id = folderContextMenu.getAttribute('data-doc-id') || '';
+        const action = docBtn.getAttribute('data-doc-menu-action');
+        closeFolderContextMenu();
+        if (!id) return;
+        if (action === 'open') {
+          state.expandedDocId = '';
+          await openDoc(id, { focus: true });
+          renderDocSwitcher();
+        } else if (action === 'rename') {
+          state.expandedDocId = id;
+          renderDocSwitcher();
+          const row = document.querySelector('#doc-switch-list [data-doc-id="' + id + '"]');
+          const doc = state.docs.find(function (d) { return d.id === id; });
+          if (row && doc) startInlineDocRename(row, doc);
+        } else if (action === 'export') {
+          state.expandedDocId = id;
+          state.docExportOptionsId = id;
+          renderDocSwitcher();
+        } else if (action === 'share') {
+          await openShareLinkDialog(id);
+        } else if (action === 'duplicate') {
+          await duplicateDoc(id);
+        } else if (action === 'pin') {
+          await togglePin(id);
+        } else if (action === 'trash') {
+          await trashDoc(id, false);
+        }
+        return;
+      }
       const btn = event.target.closest('[data-folder-menu-action]');
       if (!btn) return;
       event.stopPropagation();
