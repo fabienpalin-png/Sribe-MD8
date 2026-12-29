@@ -1,6 +1,6 @@
 # Plan 003 - Cloud client auth helpers and HTTP methods
 
-Status: TODO
+Status: DONE
 
 ## Goal
 Add reusable client-side helpers for magic-link login and device labels, expose request/exchange/device HTTP methods on `createCloudClient()`, and cover both with Node tests.
@@ -262,10 +262,10 @@ Then insert these methods inside the `client` object, immediately after the clos
 - VERIFY: `node tests/cloud-client.test.mjs` -> expected: `cloud-client: OK`
 
 ## Definition of done
-- [ ] `cloud-auth.js` exposes `isLoginCode`, `extractLoginToken`, `loginField`, `deviceLabelFromUserAgent`, `formatDeviceDate`.
-- [ ] `createCloudClient` exposes `requestLoginLink`, `exchangeLoginLink`, `listDevices`, `revokeDevice`, `renewDevice`.
-- [ ] Pure and mocked client tests pass with `cloud-client: OK`.
-- [ ] Existing tests still pass.
+- [x] `cloud-auth.js` exposes `isLoginCode`, `extractLoginToken`, `loginField`, `deviceLabelFromUserAgent`, `formatDeviceDate`.
+- [x] `createCloudClient` exposes `requestLoginLink`, `exchangeLoginLink`, `listDevices`, `revokeDevice`, `renewDevice`.
+- [x] Pure and mocked client tests pass with `cloud-client: OK`.
+- [x] Existing tests still pass.
 
 ## Blockers
 (empty - the executor fills this section)
