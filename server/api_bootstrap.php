@@ -455,6 +455,45 @@ function md8_touch_device(PDO $pdo, int $userId, string $deviceId): bool
     return true;
 }
 
+function md8_consume_login_link(PDO $pdo, string $tokenOrCode, string $deviceId, string $deviceLabel): array
+{
+    $raw = md8_extract_login_token($tokenOrCode);
+    if ($raw === '') {
+        throw new RuntimeException('Lien invalide ou expire.');
+    }
+    if (preg_match('/^[0-9A-Fa-f]{8}$/', $raw)) {
+        $column = 'code_hash';
+        $hash = hash('sha256', strtoupper($raw));
+    } else {
+        $column = 'token_hash';
+        $hash = hash('sha256', $raw);
+    }
+    $stmt = $pdo->prepare("SELECT id, user_id FROM md8_login_links WHERE $column = ? AND used_at IS NULL AND expires_at > NOW() LIMIT 1");
+    $stmt->execute([$hash]);
+    $link = $stmt->fetch();
+    if (!$link) {
+        throw new RuntimeException('Lien invalide ou expire.');
+    }
+    $upd = $pdo->prepare('UPDATE md8_login_links SET used_at = NOW(), device_id = ?, device_label = ? WHERE id = ? AND used_at IS NULL');
+    $upd->execute([substr($deviceId, 0, 120), substr($deviceLabel, 0, 190), (int) $link['id']]);
+    if ($upd->rowCount() !== 1) {
+        throw new RuntimeException('Lien invalide ou expire.');
+    }
+    $stmt = $pdo->prepare('SELECT id, email, role, quota_bytes FROM md8_users WHERE id = ? LIMIT 1');
+    $stmt->execute([(int) $link['user_id']]);
+    $user = $stmt->fetch();
+    if (!$user) {
+        throw new RuntimeException('Lien invalide ou expire.');
+    }
+    md8_register_device($pdo, (int) $user['id'], $deviceId, $deviceLabel);
+    return [
+        'id' => (int) $user['id'],
+        'email' => (string) $user['email'],
+        'role' => (string) ($user['role'] ?? 'user'),
+        'quota_bytes' => (int) ($user['quota_bytes'] ?? 67108864),
+    ];
+}
+
 function md8_register_device(PDO $pdo, int $userId, string $deviceId, string $label = ''): bool
 {
     $deviceId = trim($deviceId);
