@@ -8153,3 +8153,24 @@ html.dark .left-actions #side-import-md-btn {
   border-color: rgba(255, 255, 255, .15);
   color: var(--ink-soft);
 }
+
+
+/* Bordures de panneaux : une seule séparation discrète, poignée visible au survol */
+.editor-side { border-right-color: var(--line-soft); }
+.editor-toc { border-left-color: var(--line-soft); }
+.col-resizer::after {
+  background: transparent;
+  opacity: 0;
+}
+.col-resizer:hover::after,
+.col-resizer.is-dragging::after,
+.col-resizer:focus-visible::after {
+  left: 4px;
+  width: 3px;
+  background: var(--accent);
+  opacity: 1;
+}
+html.dark .editor-side { border-right-color: var(--line); }
+html.dark .editor-toc { border-left-color: var(--line); }
+.editor-layout > #fold-toc-btn { box-shadow: 0 2px 8px -5px rgba(35, 27, 17, .45); }
+.editor-layout > #fold-side-btn { box-shadow: 0 2px 8px -5px rgba(35, 27, 17, .45); }
