@@ -281,23 +281,28 @@
               </select>
               <label class="field-label" for="cloud-url">Adresse du serveur</label>
               <input class="modal-input" id="cloud-url" type="url" placeholder="https://exemple.fr/MD8" autocomplete="off" spellcheck="false">
-              <label class="field-label" for="cloud-email">E-mail du compte</label>
+              <label class="field-label" for="cloud-email">E-mail :</label>
               <input class="modal-input" id="cloud-email" type="email" placeholder="vous@exemple.fr" autocomplete="username">
-              <label class="field-label" for="cloud-password">Mot de passe</label>
-              <input class="modal-input" id="cloud-password" type="password" placeholder="Mot de passe" autocomplete="current-password">
+              <div class="cloud-request-line">
+                <button class="btn btn-accent" id="cloud-request-link-btn" type="button">Recevoir un lien de connexion</button>
+              </div>
+              <div class="cloud-login-field" id="cloud-login-field">
+                <label class="field-label" for="cloud-login-link">Lien de connexion (ou code) :</label>
+                <input class="modal-input" id="cloud-login-link" type="text" placeholder="Collez le lien reçu ou le code à 8 caractères" autocomplete="off" spellcheck="false">
+              </div>
               <div class="card-actions cloud-actions">
                 <button class="btn btn-accent" id="cloud-connect-btn" type="button">Se connecter</button>
                 <button class="btn btn-ghost" id="cloud-test-btn" type="button">Tester le serveur</button>
                 <button class="btn btn-ghost" id="cloud-sync-btn" type="button">Synchroniser</button>
                 <button class="btn btn-quiet" id="cloud-disconnect-btn" type="button">Se déconnecter</button>
               </div>
-              <div class="card-actions cloud-request-actions">
-                <button class="btn btn-ghost" id="cloud-request-access-btn" type="button">Demander l’accès (serveur Bêta OVH)</button>
-              </div>
-              <p class="tool-status" id="cloud-access-status"></p>
               <label class="cloud-check"><input type="checkbox" id="cloud-auto-sync"> Synchronisation automatique (toutes les 60 s)</label>
               <p class="tool-status" id="cloud-status">Local — aucune connexion requise.</p>
               <p class="tool-hint" id="cloud-sync-info"></p>
+              <div class="cloud-devices hidden" id="cloud-devices-block">
+                <h3 class="cloud-devices-title">Appareils connectés</h3>
+                <ul class="cloud-device-list" id="cloud-device-list"></ul>
+              </div>
             </section>
 
             <section class="setting-card" id="updates-card">
