@@ -42,10 +42,7 @@
 
         <!-- Gauche : bibliothèque complète (documents, images, corbeille, historique) -->
         <aside class="editor-side" id="doc-side" aria-label="Bibliothèque et paramètres">
-          <div class="panel-head">
-            <h2 id="left-panel-title"></h2>
-            
-          </div>
+          
           <div class="side-tabs left-tabs" id="left-panel-tabs" role="tablist" aria-label="Bibliothèque et paramètres">
             <button type="button" class="side-tab is-active" data-left-tab="documents" role="tab" aria-selected="true" aria-label="Docs" data-tip="Docs">
               <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3.5h6l3 3v10H5v-13Z"/><path d="M11 3.5v3h3"/><path d="M7 10h5M7 12.5h4"/></svg>
@@ -63,10 +60,7 @@
               <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10" cy="10" r="6.2"/><path d="M10 6.5V10l2.5 1.6"/></svg>
               <span class="side-tab-label">Histo</span>
             </button>
-            <button type="button" class="side-tab" data-left-tab="params" role="tab" aria-selected="false" aria-label="Paramètres" data-tip="Paramètres">
-              <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M4 6h12M4 10h12M4 14h12"/><circle cx="7" cy="6" r="1.5" fill="currentColor"/><circle cx="13" cy="10" r="1.5" fill="currentColor"/><circle cx="9" cy="14" r="1.5" fill="currentColor"/></svg>
-              <span class="side-tab-label">Paramètres</span>
-            </button>
+            
           </div>
 
           <div class="left-panel-body" id="left-documents-panel">
@@ -291,9 +285,18 @@
         <aside class="editor-toc" id="doc-toc" aria-label="Outils du document">
           <div class="panel-head right-panel-head">
             <div class="side-tabs" id="right-panel-tabs" role="tablist" aria-label="Panneau de droite">
-              <button type="button" class="side-tab is-active" data-right-tab="toc" role="tab" aria-selected="true">Sommaire</button>
-              <button type="button" class="side-tab" data-right-tab="stats" role="tab" aria-selected="false">Stats</button>
-              <button type="button" class="side-tab" data-right-tab="proof" role="tab" aria-selected="false">Relecteur</button>
+              <button type="button" class="side-tab is-active" data-right-tab="toc" role="tab" aria-selected="true" aria-label="Sommaire" data-tip="Sommaire">
+                <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5h12M4 10h12M4 14.5h8"/></svg>
+                <span class="side-tab-label">Sommaire</span>
+              </button>
+              <button type="button" class="side-tab" data-right-tab="stats" role="tab" aria-selected="false" aria-label="Statistiques" data-tip="Statistiques">
+                <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 16V9M10 16V4M16 16v-6"/></svg>
+                <span class="side-tab-label">Stats</span>
+              </button>
+              <button type="button" class="side-tab" data-right-tab="proof" role="tab" aria-selected="false" aria-label="Relecteur" data-tip="Relecteur">
+                <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10.5 8 14.5 16 5.5"/><path d="M15.5 3.5v3M14 5h3" stroke-width="1.3"/></svg>
+                <span class="side-tab-label">Relecteur</span>
+              </button>
             </div>
             <button class="panel-fold" id="fold-toc-btn" type="button" aria-label="Masquer le panneau de droite" title="Masquer le panneau (bordure à gauche pour le rouvrir)">
               <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 4.5 13 10l-5 5.5"/></svg>

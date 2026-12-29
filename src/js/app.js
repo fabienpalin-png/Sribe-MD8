@@ -1305,7 +1305,6 @@ function updateLibraryCounts() {
   updateTabTooltip('trash', 'Corbeille', state.trash.length);
   updateTabTooltip('files', 'Fichiers', (state.images || []).length + (state.attachments || []).length);
   updateTabTooltip('history', 'Historique des versions');
-  updateTabTooltip('params', 'Paramètres');
   const count = $('library-count');
   if (count) {
     const n = state.trashView ? state.trash.length : state.docs.length;
