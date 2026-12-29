@@ -8393,3 +8393,23 @@ html.dark .editor-top > #settings-open-btn.is-active { background: var(--paper-d
 #storage-status.is-ok, #cloud-access-status.is-ok { color: var(--moss); }
 #storage-status.is-error, #cloud-access-status.is-error { color: var(--accent-strong); }
 #storage-status.is-busy, #cloud-access-status.is-busy { color: var(--muted); font-style: italic; }
+
+/* Bandeau web non connecte */
+.web-banner {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 9px 16px;
+  background: #fbf1d9;
+  border-bottom: 1px solid #e4d29f;
+  color: #5c4a22;
+  font-size: 11.5px;
+  line-height: 1.45;
+}
+html.dark .web-banner { background: #3a3020; border-color: #5b4a2c; color: #f0dfb8; }
+.web-banner-text { flex: 1 1 420px; min-width: 0; }
+.web-banner-actions { display: flex; align-items: center; gap: 6px; flex: 0 0 auto; }
+.web-banner-actions .btn { height: 26px; padding: 0 8px; font-size: 10px; }

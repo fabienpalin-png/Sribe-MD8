@@ -268,6 +268,7 @@ function renderCloudPanel() {
     info.textContent = parts.join(' · ');
   }
   renderCloudDevices();
+  renderWebBanner();
 }
 
 function renderCloudDevices() {
@@ -381,6 +382,102 @@ async function cloudDeviceAction(id, action) {
   } catch (error) {
     cloudSetStatus('Action impossible : ' + String(error && error.message ? error.message : error), 'error');
   }
+}
+
+function renderWebBanner() {
+  const banner = $('web-local-banner');
+  if (!banner) return;
+  const cfg = state.cloudConfig || {};
+  const show = !isTauriApp() && !cfg.token;
+  banner.classList.toggle('hidden', !show);
+}
+
+function openCloudLoginModal() {
+  if (isTauriApp()) return;
+  const cfg = state.cloudConfig || {};
+  const serverUrl = OVH_BETA_SERVER_URL;
+  const card = showModal(
+    '<h2>Connexion au serveur bêta-test</h2>' +
+    '<p class="tool-hint">Serveur : ' + escapeHtml(serverUrl) + '</p>' +
+    '<label class="field-label" for="modal-cloud-email">E-mail :</label>' +
+    '<input class="modal-input" id="modal-cloud-email" type="email" placeholder="vous@exemple.fr" autocomplete="username" value="' + escapeHtml(cfg.email || '') + '">' +
+    '<button class="btn btn-accent" id="modal-cloud-request-btn" type="button">Recevoir un lien de connexion</button>' +
+    '<label class="field-label" for="modal-cloud-link">Lien de connexion (ou code) :</label>' +
+    '<input class="modal-input" id="modal-cloud-link" type="text" placeholder="Collez le lien reçu ou le code à 8 caractères" autocomplete="off" spellcheck="false">' +
+    '<p class="tool-status" id="modal-cloud-status"></p>' +
+    '<div class="modal-actions">' +
+    '<button class="btn btn-ghost" id="modal-cloud-close-btn" type="button">Fermer</button>' +
+    '<button class="btn btn-accent" id="modal-cloud-connect-btn" type="button">Se connecter</button>' +
+    '</div>'
+  );
+  const emailInput = card.querySelector('#modal-cloud-email');
+  const linkInput = card.querySelector('#modal-cloud-link');
+  const statusEl = card.querySelector('#modal-cloud-status');
+  function setModalStatus(text, kind) {
+    if (!statusEl) return;
+    statusEl.textContent = text || '';
+    statusEl.className = 'tool-status' + (kind ? ' is-' + kind : '');
+  }
+  function emailValue() { return String(emailInput ? emailInput.value : '').trim(); }
+  function linkValue() { return String(linkInput ? linkInput.value : '').trim(); }
+  card.querySelector('#modal-cloud-close-btn').addEventListener('click', hideModal);
+  card.querySelector('#modal-cloud-request-btn').addEventListener('click', async function () {
+    const email = emailValue();
+    if (!email || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
+      setModalStatus('Indiquez une adresse e-mail valide.', 'error');
+      return;
+    }
+    setModalStatus('Demande de lien de connexion…', 'busy');
+    try {
+      const client = createCloudClient({ url: serverUrl });
+      const result = await client.requestLoginLink(email, '');
+      cfg.email = email;
+      cfg.url = serverUrl;
+      cfg.serverMode = 'beta';
+      cfg.pendingRequest = true;
+      cfg.pendingAt = Date.now();
+      cfg.lastError = '';
+      await persistCloudConfig();
+      setModalStatus((result && result.message) || 'Demande en cours de validation par l’administrateur.', 'ok');
+      renderCloudPanel();
+    } catch (error) {
+      setModalStatus('Demande impossible : ' + String(error && error.message ? error.message : error), 'error');
+    }
+  });
+  card.querySelector('#modal-cloud-connect-btn').addEventListener('click', async function () {
+    const value = linkValue();
+    if (!value) {
+      setModalStatus('Collez le lien de connexion ou le code reçu par e-mail.', 'error');
+      return;
+    }
+    setModalStatus('Connexion au serveur…', 'busy');
+    try {
+      const client = createCloudClient({ url: serverUrl });
+      await client.health();
+      const result = await client.exchangeLoginLink(value, cfg.deviceId, deviceLabelFromUserAgent(navigator.userAgent || '', isTauriApp()));
+      if (!result || !result.token) throw new Error('Réponse invalide.');
+      cfg.url = serverUrl;
+      cfg.serverMode = 'beta';
+      cfg.token = result.token;
+      cfg.email = (result.user && result.user.email) || emailValue() || cfg.email || '';
+      cfg.pendingRequest = false;
+      cfg.pendingAt = 0;
+      cfg.lastError = '';
+      state.cloudDevices = [];
+      state.cloudDevicesLoaded = false;
+      state.cloudDevicesError = '';
+      await persistCloudConfig();
+      hideModal();
+      cloudSetStatus('Connecté : ' + cfg.email + '. Cliquez sur Synchroniser pour lancer la synchronisation.', 'ok');
+      renderCloudPanel();
+      setupCloudAutoSync();
+      cloudRefreshDevices();
+      if (cfg.autoSync) cloudSyncNow({ silent: false });
+    } catch (error) {
+      setModalStatus('Connexion impossible : ' + String(error && error.message ? error.message : error), 'error');
+    }
+  });
+  if (emailInput) emailInput.focus();
 }
 
 async function buildLocalWorkspace() {
@@ -798,6 +895,12 @@ function bindCloudEvents() {
     if (cfg.autoSync && cfg.token && !state.cloudSyncing) cloudSyncNow({ silent: false });
   });
   if (state.cloudConfig && state.cloudConfig.token) cloudRefreshDevices();
+  const bannerLogin = $('web-banner-login-btn');
+  if (bannerLogin) bannerLogin.addEventListener('click', openCloudLoginModal);
+  const bannerInstall = $('web-banner-install-btn');
+  if (bannerInstall) bannerInstall.addEventListener('click', showCloudInstallHelp);
+  const bannerExport = $('web-banner-export-btn');
+  if (bannerExport) bannerExport.addEventListener('click', exportAllData);
 }
 
 const OVH_BETA_SERVER_URL = 'https://arts-vivants.fr/MD8-Cloud';

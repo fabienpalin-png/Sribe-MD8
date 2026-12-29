@@ -11,6 +11,14 @@
 <body class="app-mode">
 
   <div class="app-window" id="app-window">
+    <div class="web-banner hidden" id="web-local-banner" role="alert">
+      <span class="web-banner-text">⚠️ Vous n’êtes pas connecté(e). Vos données sont enregistrées dans ce navigateur et peuvent disparaître. Pensez à la sauvegarde : <strong>Stockage → Exporter toutes les données (JSON)</strong>. Vous pouvez vous connecter au serveur bêta-test, mais nous vous conseillons de vous héberger.</span>
+      <span class="web-banner-actions">
+        <button class="btn btn-ghost" id="web-banner-export-btn" type="button">Exporter les données (JSON)</button>
+        <button class="btn btn-accent" id="web-banner-login-btn" type="button">Se connecter</button>
+        <button class="btn btn-ghost" id="web-banner-install-btn" type="button">Installer l’API</button>
+      </span>
+    </div>
 
     <!-- ============================================================
          VUE ÉDITEUR (démarrage : dernier document ouvert, prêt à écrire)
