@@ -14,7 +14,7 @@ try {
         md8_json_response(200, [
             'ok' => true,
             'version' => MD8_API_VERSION,
-            'build' => '20261228-cloud',
+            'build' => '',
             'notes' => '',
             'download_url' => '',
             'schema_version' => MD8_SCHEMA_VERSION,

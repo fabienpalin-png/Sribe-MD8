@@ -19,6 +19,11 @@
         <button class="btn btn-ghost" id="web-banner-install-btn" type="button">Installer l’API</button>
       </span>
     </div>
+    <div class="update-alert hidden" id="update-alert" role="status">
+      <span class="update-alert-text" id="update-alert-text">Mise a jour disponible.</span>
+      <button class="btn btn-accent" id="update-alert-install-btn" type="button">Mettre a jour</button>
+      <button class="btn btn-quiet" id="update-alert-close-btn" type="button">Plus tard</button>
+    </div>
 
     <!-- ============================================================
          VUE ÉDITEUR (démarrage : dernier document ouvert, prêt à écrire)
@@ -318,7 +323,7 @@
               <p class="tool-hint">Mises à jour hébergées sur le Pi (OVH en secours). Version actuelle : <strong id="update-current-version"></strong>.</p>
               <div class="card-actions">
                 <button class="btn btn-accent" id="update-check-btn" type="button">Vérifier les mises à jour</button>
-                <a class="btn btn-ghost hidden" id="update-download-btn" href="#" target="_blank" rel="noopener">Télécharger</a>
+                <a class="btn btn-ghost hidden" id="update-download-btn" href="#" target="_blank" rel="noopener">Mettre à jour</a>
               </div>
               <p class="tool-status" id="update-status">Aucune vérification effectuée.</p>
               <p class="tool-hint" id="update-notes"></p>

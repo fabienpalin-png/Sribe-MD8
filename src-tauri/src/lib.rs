@@ -10,6 +10,7 @@ use tauri::{Emitter, Manager, State};
 use tauri_plugin_deep_link::DeepLinkExt;
 
 mod fs_commands;
+mod update_commands;
 
 struct DbState(Mutex<Connection>);
 
@@ -291,7 +292,8 @@ pub fn run() {
             fs_commands::md_file_read,
             fs_commands::md_file_write,
             fs_commands::md_folder_pick_dialog,
-            md8_deep_link_startup
+            md8_deep_link_startup,
+            update_commands::md_update_install
         ])
         .run(tauri::generate_context!())
         .expect("erreur au demarrage de ScribeMD 8");

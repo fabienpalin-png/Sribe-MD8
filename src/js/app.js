@@ -114,6 +114,8 @@ const state = {
   cloudDevicesLoaded: false,
   cloudDevicesLoading: false,
   cloudDevicesError: '',
+  updateManifest: null,
+  updateDismissed: '',
   expandedDocId: '',
   dragPayload: null,
   statsSearchOnly: false,
@@ -890,7 +892,18 @@ function setupCloudAutoSync() {
 
 function bindCloudEvents() {
   const updateCheckBtn = $('update-check-btn');
-  if (updateCheckBtn) updateCheckBtn.addEventListener('click', checkForUpdates);
+  if (updateCheckBtn) updateCheckBtn.addEventListener('click', function () { checkForUpdates({ silent: false }); });
+  const updateInstallBtn = $('update-alert-install-btn');
+  if (updateInstallBtn) updateInstallBtn.addEventListener('click', runUpdateInstall);
+  const updateCloseBtn = $('update-alert-close-btn');
+  if (updateCloseBtn) updateCloseBtn.addEventListener('click', dismissUpdateAlert);
+  const updateDownloadBtn = $('update-download-btn');
+  if (updateDownloadBtn) {
+    updateDownloadBtn.addEventListener('click', function (event) {
+      event.preventDefault();
+      runUpdateInstall();
+    });
+  }
   const cloudServerMode = $('cloud-server-mode');
   if (cloudServerMode) cloudServerMode.addEventListener('change', changeCloudServerMode);
   const cloudInstallLink = $('cloud-install-link');
@@ -1092,6 +1105,7 @@ async function loadSettings() {
   } catch (e) { state.shortcuts = mergeShortcuts(null); }
   state.customFonts = await storage.listFonts();
   state.cloudConfig = await loadCloudConfig();
+  state.updateDismissed = await storage.getSetting('update_dismissed_v1', '');
   state.storageConfig = await loadStorageConfig();
 }
 
@@ -1408,16 +1422,91 @@ function renderUpdatesPanel() {
   if (current) current.textContent = APP_VERSION + ' (' + APP_BUILD + ')';
 }
 
-async function checkForUpdates() {
+function isUpdateNewer(manifest) {
+  if (!manifest) return false;
+  const cmp = compareVersions(manifest.version, APP_VERSION);
+  if (cmp > 0) return true;
+  return cmp === 0 && Boolean(manifest.build) && manifest.build !== APP_BUILD;
+}
+
+function updateKey(manifest) {
+  return manifest ? (manifest.version || '') + '|' + (manifest.build || '') : '';
+}
+
+function setUpdateAlert(manifest) {
+  const alertEl = $('update-alert');
+  if (!alertEl) return;
+  if (!manifest || !isUpdateNewer(manifest) || state.updateDismissed === updateKey(manifest)) {
+    alertEl.classList.add('hidden');
+    return;
+  }
+  const text = $('update-alert-text');
+  if (text) {
+    const build = manifest.build ? ' (' + manifest.build + ')' : '';
+    text.textContent = 'Mise a jour disponible : ' + (manifest.version || '?') + build + (manifest.notes ? ' — ' + manifest.notes : '');
+  }
+  const installBtn = $('update-alert-install-btn');
+  if (installBtn) installBtn.classList.toggle('hidden', !manifest.download_url);
+  alertEl.classList.remove('hidden');
+}
+
+async function dismissUpdateAlert() {
+  const manifest = state.updateManifest;
+  if (!manifest) return;
+  state.updateDismissed = updateKey(manifest);
+  await storage.setSetting('update_dismissed_v1', state.updateDismissed);
+  setUpdateAlert(manifest);
+}
+
+async function runUpdateInstall() {
+  const manifest = state.updateManifest;
+  const status = $('update-status');
+  if (!manifest || !manifest.download_url) {
+    if (status) {
+      status.textContent = 'Aucun lien de telechargement publie pour cette mise a jour.';
+      status.className = 'tool-status is-error';
+    }
+    return;
+  }
+  const url = manifest.download_url;
+  if (isTauriApp() && window.__TAURI__ && window.__TAURI__.core) {
+    if (status) {
+      status.textContent = 'Telechargement de la mise a jour...';
+      status.className = 'tool-status is-busy';
+    }
+    try {
+      await window.__TAURI__.core.invoke('md_update_install', { url: url });
+      if (status) {
+        status.textContent = 'Installation lancee... L application va se fermer.';
+        status.className = 'tool-status is-busy';
+      }
+    } catch (error) {
+      const message = String(error && error.message ? error.message : error);
+      if (status) {
+        status.textContent = 'Mise a jour impossible : ' + message;
+        status.className = 'tool-status is-error';
+      }
+      await infoDialog('Mise a jour impossible', message);
+    }
+  } else {
+    window.open(url, '_blank', 'noopener');
+  }
+}
+
+async function checkForUpdates(options) {
+  const opts = options || {};
+  const silent = Boolean(opts.silent);
   const status = $('update-status');
   const notes = $('update-notes');
   const download = $('update-download-btn');
-  if (status) {
-    status.textContent = 'Recherche des mises à jour (Pi puis OVH)…';
-    status.className = 'tool-status is-busy';
+  if (!silent) {
+    if (status) {
+      status.textContent = 'Recherche des mises a jour...';
+      status.className = 'tool-status is-busy';
+    }
+    if (notes) notes.textContent = '';
+    if (download) download.classList.add('hidden');
   }
-  if (notes) notes.textContent = '';
-  if (download) download.classList.add('hidden');
   const endpoints = updateEndpoints();
   let found = null;
   let lastError = '';
@@ -1430,35 +1519,46 @@ async function checkForUpdates() {
     }
   }
   if (!found) {
-    if (status) {
-      status.textContent = 'Serveur de mise à jour injoignable (Pi/OVH). ' + lastError;
-      status.className = 'tool-status is-error';
+    if (!silent) {
+      state.updateManifest = null;
+      setUpdateAlert(null);
+      if (status) {
+        status.textContent = 'Serveur de mise a jour injoignable (Pi/OVH). ' + lastError;
+        status.className = 'tool-status is-error';
+      }
     }
     return;
   }
-  const cmp = compareVersions(found.version, APP_VERSION);
-  const different = cmp > 0 || (cmp === 0 && found.build && found.build !== APP_BUILD);
-  if (different) {
+  const newer = isUpdateNewer(found);
+  state.updateManifest = newer ? found : null;
+  setUpdateAlert(found);
+  if (notes) notes.textContent = found.notes || '';
+  if (newer) {
     if (status) {
-      status.textContent = 'Mise à jour disponible : version ' + found.version + (found.build ? ' (' + found.build + ')' : '') + '.';
+      status.textContent = 'Mise a jour disponible : version ' + found.version + (found.build ? ' (' + found.build + ')' : '') + '.';
       status.className = 'tool-status is-warn';
     }
-    if (download && found.download_url) {
-      download.href = found.download_url;
-      download.classList.remove('hidden');
+    if (download) {
+      if (found.download_url) {
+        download.href = found.download_url;
+        download.classList.remove('hidden');
+      } else {
+        download.classList.add('hidden');
+      }
     }
-  } else if (cmp < 0) {
+  } else if (compareVersions(found.version, APP_VERSION) < 0) {
     if (status) {
-      status.textContent = 'Version publiée antérieure (' + found.version + '). Version actuelle conservée : ' + APP_VERSION + '.';
+      status.textContent = 'Version publiee anterieure (' + found.version + '). Version actuelle conservee : ' + APP_VERSION + '.';
       status.className = 'tool-status is-ok';
     }
+    if (download) download.classList.add('hidden');
   } else {
     if (status) {
-      status.textContent = 'Application à jour : version ' + APP_VERSION + ' (' + APP_BUILD + ').';
+      status.textContent = 'Application a jour : version ' + APP_VERSION + ' (' + APP_BUILD + ').';
       status.className = 'tool-status is-ok';
     }
+    if (download) download.classList.add('hidden');
   }
-  if (notes) notes.textContent = found.notes || '';
 }
 
 const CMD_SHORTCUT_ACTIONS = {
@@ -10793,6 +10893,7 @@ async function init() {
   bindStorageEvents();
   setupCloudAutoSync();
   setupCloudDeepLink();
+  setTimeout(function () { checkForUpdates({ silent: true }); }, 2500);
   if (state.settings.prediction) ensureDictionary();
   setTimeout(function () { ensureSynonyms(); }, 600);
   setTimeout(function () { ensureLexique(); }, 900);

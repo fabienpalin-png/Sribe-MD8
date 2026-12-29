@@ -8413,3 +8413,18 @@ html.dark .web-banner { background: #3a3020; border-color: #5b4a2c; color: #f0df
 .web-banner-text { flex: 1 1 420px; min-width: 0; }
 .web-banner-actions { display: flex; align-items: center; gap: 6px; flex: 0 0 auto; }
 .web-banner-actions .btn { height: 26px; padding: 0 8px; font-size: 10px; }
+/* Alerte de mise a jour */
+.update-alert {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 14px;
+  background: #e6f0fb;
+  border-bottom: 1px solid #c5d9ee;
+  color: #1f3c5a;
+  font-size: 11px;
+}
+html.dark .update-alert { background: #1f2c3a; border-color: #2f4257; color: #d7e6f7; }
+.update-alert-text { flex: 1 1 auto; min-width: 0; }
+.update-alert .btn { height: 24px; padding: 0 8px; font-size: 10px; }
