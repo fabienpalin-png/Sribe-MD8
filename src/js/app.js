@@ -232,7 +232,10 @@ function renderCloudPanel() {
   const connectBtn = $('cloud-connect-btn');
   if (connectBtn) connectBtn.disabled = Boolean(state.cloudSyncing);
   const requestBtn = $('cloud-request-link-btn');
-  if (requestBtn) requestBtn.classList.toggle('hidden', Boolean(cfg.token) || Boolean(cfg.pendingRequest));
+  if (requestBtn) {
+    requestBtn.classList.toggle('hidden', Boolean(cfg.token));
+    requestBtn.textContent = cfg.pendingRequest ? 'Redemander un lien de connexion' : 'Recevoir un lien de connexion';
+  }
   const loginField = $('cloud-login-field');
   if (loginField) loginField.classList.toggle('hidden', Boolean(cfg.token));
   const loginInput = $('cloud-login-link');

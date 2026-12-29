@@ -26,7 +26,7 @@ const groups = {
     check('pending config default', app.includes('pendingRequest: false'));
   },
   render: () => {
-    check('render request button', app.includes("const requestBtn = $('cloud-request-link-btn');"));
+    check('render request button', app.includes("const requestBtn = $('cloud-request-link-btn');") && app.includes('Redemander un lien de connexion'));
     check('render login field', app.includes("const loginField = $('cloud-login-field');"));
     check('render pending message', app.includes('Demande en cours de validation par l'));
     check('render devices call', app.includes('renderCloudDevices();'));
