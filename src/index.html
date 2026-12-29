@@ -62,11 +62,7 @@
               <span class="side-tab-label">Histo</span>
             </button>
             
-          </div>
-            <button class="panel-fold" id="fold-side-btn" type="button" aria-label="Masquer le panneau gauche" title="Masquer le panneau gauche">
-              <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4.5 7 10l5 5.5"/></svg>
-            </button>
-          </div>
+          </div></div>
 
           <div class="left-panel-body" id="left-documents-panel">
             <div class="left-search">
@@ -302,11 +298,7 @@
                 <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10.5 8 14.5 16 5.5"/><path d="M15.5 3.5v3M14 5h3" stroke-width="1.3"/></svg>
                 <span class="side-tab-label">Relecteur</span>
               </button>
-            </div>
-            <button class="panel-fold" id="fold-toc-btn" type="button" aria-label="Masquer le panneau de droite" title="Masquer le panneau (bordure à gauche pour le rouvrir)">
-              <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 4.5 13 10l-5 5.5"/></svg>
-            </button>
-          </div>
+            </div></div>
 
           <div class="right-panel-body" id="toc-panel">
             <div class="stats-search-card toc-search-card">
@@ -542,9 +534,19 @@
         <button type="button" class="mobile-panel-btn" data-mobile-panel="side">Bibliothèque</button>
         <button type="button" class="mobile-panel-btn" data-mobile-panel="toc">Outils</button>
       </div>
-      <button class="panel-reveal panel-reveal-side" id="show-side-btn" type="button" aria-label="Afficher le panneau Documents" title="Afficher le panneau Documents">
+      
+            <button class="panel-fold" id="fold-side-btn" type="button" aria-label="Masquer le panneau gauche" title="Masquer le panneau gauche">
+              <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4.5 7 10l5 5.5"/></svg>
+            </button>
+          
+        <button class="panel-reveal panel-reveal-side" id="show-side-btn" type="button" aria-label="Afficher le panneau Documents" title="Afficher le panneau Documents">
           <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 4.5 13 10l-5 5.5"/></svg>
         </button>
+        
+            <button class="panel-fold" id="fold-toc-btn" type="button" aria-label="Masquer le panneau de droite" title="Masquer le panneau (bordure à gauche pour le rouvrir)">
+              <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 4.5 13 10l-5 5.5"/></svg>
+            </button>
+          
         <button class="panel-reveal panel-reveal-toc" id="show-toc-btn" type="button" aria-label="Afficher le panneau Sommaire" title="Afficher le panneau Sommaire">
           <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4.5 7 10l5 5.5"/></svg>
         </button>

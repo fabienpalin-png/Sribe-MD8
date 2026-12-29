@@ -8075,3 +8075,40 @@ html.dark .folder-count { background: rgba(255, 255, 255, .09); }
   flex: 1 1 auto;
   justify-content: center;
 }
+
+
+/* Chevrons replier/déplier : au centre vertical, sur la bordure du panneau */
+.editor-layout > .panel-fold {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 18px;
+  height: 52px;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--line);
+  background: var(--paper);
+  color: var(--muted);
+  box-shadow: var(--shadow-pop);
+  z-index: 36;
+  cursor: pointer;
+}
+.editor-layout > .panel-fold:hover { color: var(--ink); background: var(--paper-soft); }
+.editor-layout > .panel-fold svg { width: 13px; height: 13px; }
+.editor-layout > #fold-side-btn {
+  left: var(--side-w);
+  border-left: 0;
+  border-radius: 0 8px 8px 0;
+}
+.editor-layout > #fold-toc-btn {
+  right: var(--toc-w);
+  border-right: 0;
+  border-radius: 8px 0 0 8px;
+}
+.editor-layout.no-side > #fold-side-btn,
+.editor-layout.no-toc > #fold-toc-btn,
+.editor-shell.settings-open #fold-toc-btn,
+.editor-shell.help-open #fold-toc-btn { display: none !important; }
+.editor-layout.is-compact > .panel-fold { display: none !important; }
