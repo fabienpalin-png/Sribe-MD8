@@ -562,31 +562,43 @@ async function cloudConnect() {
   const cfg = state.cloudConfig;
   const urlInput = $('cloud-url');
   const emailInput = $('cloud-email');
-  const passwordInput = $('cloud-password');
-  const url = normalizeServerUrl(urlInput ? urlInput.value : '');
-  const email = String(emailInput ? emailInput.value : '').trim();
-  const password = passwordInput ? passwordInput.value : '';
-  if (!url || !email || !password) {
-    cloudSetStatus('Renseignez l’adresse du serveur, l’e-mail et le mot de passe.', 'error');
+  const linkInput = $('cloud-login-link');
+  const url = normalizeServerUrl(urlInput ? urlInput.value : '') || (cfg.serverMode === 'beta' ? OVH_BETA_SERVER_URL : '');
+  const email = String(emailInput ? emailInput.value : (cfg.email || '')).trim();
+  const value = String(linkInput ? linkInput.value : '').trim();
+  if (!url) {
+    cloudSetStatus('Adresse du serveur requise.', 'error');
+    renderCloudPanel();
+    return;
+  }
+  if (!value) {
+    cloudSetStatus('Collez le lien de connexion ou le code reçu par e-mail.', 'error');
     renderCloudPanel();
     return;
   }
   cfg.url = url;
-  cfg.email = email;
+  cfg.email = email || cfg.email || '';
   await persistCloudConfig();
   cloudSetStatus('Connexion au serveur…', 'busy');
   renderCloudPanel();
   try {
     const client = createCloudClient({ url: url });
     await client.health();
-    const result = await client.login(email, password);
+    const result = await client.exchangeLoginLink(value, cfg.deviceId, deviceLabelFromUserAgent(navigator.userAgent || '', isTauriApp()));
     cfg.token = result.token;
+    cfg.email = (result.user && result.user.email) || cfg.email || email || '';
+    cfg.pendingRequest = false;
+    cfg.pendingAt = 0;
     cfg.lastError = '';
+    state.cloudDevices = [];
+    state.cloudDevicesLoaded = false;
+    state.cloudDevicesError = '';
     await persistCloudConfig();
-    if (passwordInput) passwordInput.value = '';
-    cloudSetStatus('Connecté : ' + email + '. Cliquez sur Synchroniser pour lancer la synchronisation.', 'ok');
+    if (linkInput) linkInput.value = '';
+    cloudSetStatus('Connecté : ' + cfg.email + '. Cliquez sur Synchroniser pour lancer la synchronisation.', 'ok');
     renderCloudPanel();
     setupCloudAutoSync();
+    cloudRefreshDevices();
     if (cfg.autoSync) cloudSyncNow({ silent: false });
   } catch (error) {
     cfg.lastError = String(error && error.message ? error.message : error);
@@ -600,9 +612,15 @@ async function cloudDisconnect() {
   const cfg = state.cloudConfig;
   cfg.token = '';
   cfg.lastError = '';
+  cfg.pendingRequest = false;
+  cfg.pendingAt = 0;
   await persistCloudConfig();
   stopCloudAutoSync();
   state.cloudStatusOverride = null;
+  state.cloudDevices = [];
+  state.cloudDevicesLoaded = false;
+  state.cloudDevicesLoading = false;
+  state.cloudDevicesError = '';
   renderCloudPanel();
   cloudSetStatus('Déconnecté — mode local.', '');
   renderCloudPanel();
@@ -630,49 +648,43 @@ async function changeCloudServerMode() {
   renderCloudPanel();
 }
 
-function setCloudAccessStatus(text, kind) {
-  const el = $('cloud-access-status');
-  if (!el) return;
-  el.textContent = text || '';
-  el.className = 'tool-status' + (kind ? ' is-' + kind : '');
-}
-
-async function requestCloudAccess() {
+async function requestCloudLink() {
   const cfg = state.cloudConfig;
+  const urlInput = $('cloud-url');
   const emailInput = $('cloud-email');
+  const url = normalizeServerUrl(urlInput ? urlInput.value : '') || (cfg.serverMode === 'beta' ? OVH_BETA_SERVER_URL : '');
   const email = String(emailInput ? emailInput.value : (cfg.email || '')).trim();
+  if (!url) {
+    cloudSetStatus('Adresse du serveur requise.', 'error');
+    renderCloudPanel();
+    return;
+  }
   if (!email || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
-    setCloudAccessStatus('Indiquez une adresse e-mail valide pour demander l’accès.', 'error');
+    cloudSetStatus('Indiquez une adresse e-mail valide pour demander le lien de connexion.', 'error');
+    renderCloudPanel();
     return;
   }
-  const nameInput = await promptDialog('Demande d’accès au serveur Bêta OVH', 'Votre nom ou prénom', '', 'Envoyer la demande');
-  if (nameInput === null) return;
-  const name = String(nameInput || '').trim();
-  if (!name) {
-    setCloudAccessStatus('Indiquez votre nom pour la demande.', 'error');
-    return;
-  }
-  const betaUrl = normalizeServerUrl(OVH_BETA_SERVER_URL);
-  setCloudAccessStatus('Envoi de la demande d’accès…', 'busy');
+  cfg.url = url;
+  cfg.email = email;
+  cfg.pendingRequest = false;
+  cfg.pendingAt = 0;
+  await persistCloudConfig();
+  cloudSetStatus('Demande de lien de connexion…', 'busy');
+  renderCloudPanel();
   try {
-    const response = await fetch(betaUrl + '/request.php', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-      body: JSON.stringify({ name: name, email: email, message: 'Demande d’accès depuis ScribeMD 8', website: '' })
-    });
-    const data = await response.json().catch(function () { return null; });
-    if (!response.ok || !data || !data.ok) {
-      throw new Error((data && (data.error || data.message)) || ('HTTP ' + response.status));
-    }
-    cfg.email = email;
-    cfg.serverMode = 'beta';
-    cfg.url = betaUrl;
+    const client = createCloudClient({ url: url });
+    const result = await client.requestLoginLink(email, '');
+    cfg.pendingRequest = true;
+    cfg.pendingAt = Date.now();
+    cfg.lastError = '';
     await persistCloudConfig();
-    const msg = data.message || 'Demande envoyée.';
-    setCloudAccessStatus(msg + ' Si l’accès est autorisé, un lien de connexion pour votre nouvelle machine sera envoyé à ' + email + '.', 'ok');
+    cloudSetStatus((result && result.message) || 'Demande en cours de validation par l’administrateur.', 'ok');
     renderCloudPanel();
   } catch (error) {
-    setCloudAccessStatus('Demande impossible : ' + String(error && error.message ? error.message : error), 'error');
+    cfg.lastError = String(error && error.message ? error.message : error);
+    await persistCloudConfig();
+    cloudSetStatus('Demande impossible : ' + cfg.lastError, 'error');
+    renderCloudPanel();
   }
 }
 
@@ -747,8 +759,8 @@ function bindCloudEvents() {
   if (cloudServerMode) cloudServerMode.addEventListener('change', changeCloudServerMode);
   const cloudInstallLink = $('cloud-install-link');
   if (cloudInstallLink) cloudInstallLink.addEventListener('click', showCloudInstallHelp);
-  const cloudRequestAccess = $('cloud-request-access-btn');
-  if (cloudRequestAccess) cloudRequestAccess.addEventListener('click', requestCloudAccess);
+  const requestLinkBtn = $('cloud-request-link-btn');
+  if (requestLinkBtn) requestLinkBtn.addEventListener('click', requestCloudLink);
   const testBtn = $('cloud-test-btn');
   if (testBtn) testBtn.addEventListener('click', cloudTestServer);
   const connectBtn = $('cloud-connect-btn');
@@ -765,16 +777,27 @@ function bindCloudEvents() {
       setupCloudAutoSync();
     });
   }
-  const passwordInput = $('cloud-password');
-  if (passwordInput) {
-    passwordInput.addEventListener('keydown', function (event) {
+  const loginInput = $('cloud-login-link');
+  if (loginInput) {
+    loginInput.addEventListener('keydown', function (event) {
       if (event.key === 'Enter') { event.preventDefault(); cloudConnect(); }
+    });
+  }
+  const deviceList = $('cloud-device-list');
+  if (deviceList) {
+    deviceList.addEventListener('click', function (event) {
+      const btn = event.target && event.target.closest ? event.target.closest('[data-cloud-device-action]') : null;
+      if (!btn) return;
+      const id = Number(btn.getAttribute('data-device-id')) || 0;
+      const action = btn.getAttribute('data-cloud-device-action');
+      if (id && action) cloudDeviceAction(id, action);
     });
   }
   window.addEventListener('online', function () {
     const cfg = state.cloudConfig || {};
     if (cfg.autoSync && cfg.token && !state.cloudSyncing) cloudSyncNow({ silent: false });
   });
+  if (state.cloudConfig && state.cloudConfig.token) cloudRefreshDevices();
 }
 
 const OVH_BETA_SERVER_URL = 'https://arts-vivants.fr/MD8-Cloud';
