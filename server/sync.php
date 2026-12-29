@@ -23,6 +23,13 @@ try {
         md8_json_response(403, ['ok' => false, 'error' => 'Appareil revoque.']);
     }
 
+    if ($action === 'revision') {
+        $stmt = $pdo->prepare('SELECT revision FROM md8_workspaces WHERE user_id = ? LIMIT 1');
+        $stmt->execute([$userId]);
+        $revision = $stmt->fetchColumn();
+        md8_json_response(200, ['ok' => true, 'revision' => $revision === false ? 0 : (int) $revision]);
+    }
+
     if ($action === 'pull') {
         $stmt = $pdo->prepare('SELECT revision, data FROM md8_workspaces WHERE user_id = ? LIMIT 1');
         $stmt->execute([$userId]);

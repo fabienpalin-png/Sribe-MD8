@@ -164,16 +164,12 @@ async function mergeDocs(localDocs, remoteDocs, baseDocs, options) {
           const rActive = R.deletedAt == null;
           stats.docsConflicts += 1;
           if (lActive && rActive) {
-            const copy = Object.assign({}, L, {
-              id: makeId('doc'),
-              title: (L.title || 'Sans titre') + ' — version locale ' + stamp,
-              createdAt: now,
-              updatedAt: now,
-              deletedAt: null,
-              pinned: false
+            conflicts.push({
+              kind: 'doc', id: id, title: L.title || 'Sans titre', action: 'history',
+              historyLabel: 'Version locale (conflit de synchronisation)',
+              historyTitle: L.title || 'Sans titre',
+              historyMarkdown: L.markdown || ''
             });
-            merged.push(copy);
-            conflicts.push({ kind: 'doc', id: id, title: L.title || 'Sans titre', action: 'copy', copyId: copy.id });
             chosen = R;
           } else if (lActive && !rActive) {
             chosen = L;
@@ -193,17 +189,15 @@ async function mergeDocs(localDocs, remoteDocs, baseDocs, options) {
         chosen = lNewer ? L : R;
         const other = lNewer ? R : L;
         if (other.deletedAt == null) {
-          const copy = Object.assign({}, other, {
-            id: makeId('doc'),
-            title: (other.title || 'Sans titre') + ' — version locale ' + stamp,
-            createdAt: now,
-            updatedAt: now,
-            deletedAt: null,
-            pinned: false
+          conflicts.push({
+            kind: 'doc', id: id, title: chosen.title || 'Sans titre', action: 'history',
+            historyLabel: lNewer ? 'Version serveur (conflit de synchronisation)' : 'Version locale (conflit de synchronisation)',
+            historyTitle: other.title || 'Sans titre',
+            historyMarkdown: other.markdown || ''
           });
-          merged.push(copy);
+        } else {
+          conflicts.push({ kind: 'doc', id: id, title: chosen.title || 'Sans titre', action: 'keep-local' });
         }
-        conflicts.push({ kind: 'doc', id: id, title: chosen.title || 'Sans titre', action: 'copy' });
       }
     } else if (L) {
       if (!B) chosen = L;
@@ -390,6 +384,20 @@ export function createCloudClient(config, fetchImpl) {
       const payload = await readJsonResponse(response);
       if (!response.ok) throw cloudError('CLOUD_HEALTH', 'Serveur indisponible (HTTP ' + response.status + ').', { status: response.status });
       return payload || { ok: true };
+    },
+
+    async revision() {
+      const response = await requestJson(base + '/sync.php?action=revision', {
+        method: 'POST',
+        headers: headers({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({ deviceId: cfg.deviceId || '' })
+      });
+      const payload = await readJsonResponse(response);
+      if (!response.ok || !payload || payload.ok === false) {
+        const message = (payload && (payload.error || payload.message)) || ('Synchronisation indisponible (HTTP ' + response.status + ').');
+        throw cloudError('CLOUD_REVISION', message, { status: response.status, payload: payload });
+      }
+      return Number(payload.revision) || 0;
     },
 
     async login(email, password) {

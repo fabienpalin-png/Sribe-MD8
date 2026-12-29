@@ -340,9 +340,10 @@ const resLocalOnly = await mergeWorkspaces({ docs: [localA] }, { docs: [baseDocA
 check('cloud merge local change kept', resLocalOnly.merged.docs.length === 1 && resLocalOnly.merged.docs[0].markdown === 'modifie local' && resLocalOnly.conflicts.length === 0);
 const resRemoteOnly = await mergeWorkspaces({ docs: [baseDocA] }, { docs: [remoteA] }, baseHashes, { now: 1000, makeId: () => 'doc_copy_1' });
 check('cloud merge remote change applied', resRemoteOnly.merged.docs.length === 1 && resRemoteOnly.merged.docs[0].markdown === 'modifie distant');
-const resConflict = await mergeWorkspaces({ docs: [localA] }, { docs: [remoteA] }, baseHashes, { now: 1700000000000, makeId: () => 'doc_copy_1' });
-check('cloud merge conflict keeps remote + local copy', resConflict.merged.docs.length === 2 && resConflict.merged.docs.some(d => d.id === 'doc_a' && d.markdown === 'modifie distant') && resConflict.merged.docs.some(d => d.id === 'doc_copy_1' && d.markdown === 'modifie local' && d.title.includes('version locale')));
-check('cloud merge conflict reported', resConflict.conflicts.length === 1 && resConflict.stats.docsConflicts === 1);
+const resConflict = await mergeWorkspaces({ docs: [localA] }, { docs: [remoteA] }, baseHashes, { now: 1700000000000 });
+check('cloud merge conflict keeps remote + local history', resConflict.merged.docs.length === 1 && resConflict.merged.docs[0].id === 'doc_a' && resConflict.merged.docs[0].markdown === 'modifie distant');
+check('cloud merge conflict history entry', resConflict.conflicts.length === 1 && resConflict.conflicts[0].action === 'history' && resConflict.conflicts[0].historyMarkdown === 'modifie local' && resConflict.conflicts[0].historyLabel.includes('Version locale'));
+check('cloud merge conflict reported', resConflict.stats.docsConflicts === 1);
 const resDeletedRemote = await mergeWorkspaces({ docs: [baseDocA] }, { docs: [] }, baseHashes, { now: 1000 });
 check('cloud merge remote deletion applied', resDeletedRemote.merged.docs.length === 0);
 const resDeletedLocal = await mergeWorkspaces({ docs: [] }, { docs: [baseDocA] }, baseHashes, { now: 1000 });
