@@ -337,6 +337,52 @@ async function cloudRefreshDevices() {
   }
 }
 
+async function cloudDeviceAction(id, action) {
+  const cfg = state.cloudConfig || {};
+  if (!cfg.token || !id) return;
+  const device = (state.cloudDevices || []).find(function (d) { return Number(d.id) === Number(id); });
+  if (!device) return;
+  const isCurrent = Boolean(device.current);
+  const renew = action === 'renew';
+  const ok = await confirmDialog(
+    renew ? 'Renouveler le lien de connexion' : 'Révoquer l’appareil',
+    renew
+      ? 'Révoquer cet appareil et renvoyer un nouveau lien de connexion à ' + (cfg.email || 'votre adresse e-mail') + ' ?'
+      : 'Révoquer cet appareil ? Vous devrez vous reconnecter avec un nouveau lien.',
+    renew ? 'Renouveler' : 'Révoquer',
+    true
+  );
+  if (!ok) return;
+  cloudSetStatus('Mise à jour de l’appareil…', 'busy');
+  try {
+    const client = createCloudClient(cfg);
+    const result = renew ? await client.renewDevice(id) : await client.revokeDevice(id);
+    if (renew) {
+      const msg = (result && result.message) || 'Appareil révoqué. Nouveau lien envoyé par e-mail.';
+      const kind = result && result.mail_sent === false ? 'warn' : 'ok';
+      if (isCurrent) {
+        await cloudDisconnect();
+        cloudSetStatus(msg, kind);
+        return;
+      }
+      cloudSetStatus(msg, kind);
+      await cloudRefreshDevices();
+      renderCloudPanel();
+    } else {
+      if (isCurrent) {
+        await cloudDisconnect();
+        cloudSetStatus('Appareil révoqué — reconnexion nécessaire.', 'ok');
+        return;
+      }
+      cloudSetStatus('Appareil révoqué.', 'ok');
+      await cloudRefreshDevices();
+      renderCloudPanel();
+    }
+  } catch (error) {
+    cloudSetStatus('Action impossible : ' + String(error && error.message ? error.message : error), 'error');
+  }
+}
+
 async function buildLocalWorkspace() {
   await flushSave();
   const docs = [];
