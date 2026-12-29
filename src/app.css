@@ -8220,3 +8220,19 @@ html.dark .crumb-btn.is-drop-target {
   border-left: 1px solid var(--line-soft) !important;
 }
 html.dark .editor-toc { border-left-color: var(--line) !important; }
+
+
+/* Surbrillance des poignées : plus fine et plus discrète */
+.col-resizer:hover::after,
+.col-resizer:focus-visible::after {
+  left: 5px;
+  width: 2px;
+  background: var(--accent);
+  opacity: .55;
+}
+.col-resizer.is-dragging::after {
+  left: 4px;
+  width: 3px;
+  background: var(--accent);
+  opacity: .85;
+}
