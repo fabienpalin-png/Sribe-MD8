@@ -38,10 +38,15 @@ Ouvrir `https://exemple.fr/MD8-Cloud/admin.php` et se connecter avec un compte `
 - **Santé des hôtes** : vérifie `health.php` de ce serveur et des hôtes déclarés dans `hosts.local.php`.
 - **Utilisateurs** : création, rôle admin/utilisateur, quota de stockage (1–2048 Mo, appliqué à la
   synchronisation), réinitialisation de mot de passe, suppression.
-- **Invitations / accès de test** : liens uniques `invite.php?code=…` avec e-mail imposé facultatif,
-  note et durée de validité (1–90 jours). L'invité choisit son mot de passe sur la page d'invitation.
-- **Appareils** : chaque `deviceId` qui synchronise est enregistré ; révoquer un appareil fait
-  répondre `403 Appareil revoque` à ses synchronisations suivantes, jusqu'à réautorisation.
+- **Invitations / accès de test** : e-mail obligatoire ; l'approbation crée le compte si besoin,
+  génère un lien unique de 15 min (`scribemd8://login?token=…`) et l'envoie automatiquement.
+  Les invitations manuelles utilisent aussi un lien unique (validité 1–90 jours). Plus aucun mot de
+  passe n'est demandé à l'invité dans l'application.
+- **Demandes** : chaque demande de lien unique est validée dans la console ; l'approbation envoie le
+  lien par e-mail. Le bouton « Renvoyer le lien » régénère un lien unique.
+- **Appareils** : chaque `deviceId` authentifié par lien est enregistré ; révoquer un appareil
+  invalide immédiatement son jeton, et « Renouveler le lien » le révoque puis renvoie un nouveau lien
+  à l'adresse du compte.
 - **Sauvegardes** : export JSON des comptes (sans mots de passe) et des espaces de travail dans
   `server/backups/` (accès web refusé par `.htaccess`), téléchargement et suppression.
 - **Journal d'audit** : 100 dernières actions (connexions, synchronisations, opérations admin).
@@ -54,14 +59,23 @@ formulaires, mots de passe hachés `password_hash()`.
 | Requête | Corps | Réponse |
 |---|---|---|
 | `GET health.php` | — | `{ok, server, version, build, db}` |
-| `POST auth.php?action=login` | `{email, password}` | `{success, token, user}` |
+| `POST auth.php?action=request` | `{email, name?}` | `{ok, state:"pending", message}` (demande à valider en console) |
+| `POST auth.php?action=exchange` | `{token|code, deviceId, deviceLabel}` | `{ok, token, user, deviceId}` |
 | `POST auth.php?action=status` | — (Bearer) | `{auth:"token", user}` |
+| `POST auth.php?action=login` | — | `410` — connexion par mot de passe désactivée pour l'application |
+| `POST devices.php` | `{action:"list"|"revoke"|"renew", id?}` (Bearer) | liste / révocation / nouveau lien |
 | `POST sync.php?action=pull` | `{deviceId}` (Bearer) | `{revision, data}` |
 | `POST sync.php?action=push` | `{deviceId, baseRevision, data}` (Bearer) | `{revision}` ou `409 {revision, data}` |
 | `GET invite.php?code=…` | — | page de création de compte par invitation |
 | `POST md8_review_api.php?action=create` | `{docId,title,markdown,images,reviewer,comments}` (Bearer) | `{token, url, expires_at}` |
 | `GET review.php?t=…` | — | page de relecture hébergée (contenu lecture seule + commentaires) |
 | `POST review.php?t=…&action=comment` | `{author, quote, message}` | `{ok, comment}` (enregistré en base) |
+
+Connexion application : aucun mot de passe. `request` crée une demande en attente (5/heure/IP) ;
+l'administrateur l'approuve dans la console, qui envoie un lien unique (usage unique, 15 min) et un
+code de secours à 8 caractères. `exchange` consomme le lien ou le code (5 échecs/15 min/IP), associe
+l'appareil et émet un jeton contenant l'appareil ; une révocation coupe donc l'accès immédiatement.
+La console d'administration garde sa connexion par mot de passe.
 
 Le jeton est signé HMAC-SHA256, valable 90 jours, sans état côté serveur. La synchronisation
 stocke pour chaque utilisateur un espace JSON unique (`docs`, `images`, `files`, `customFolders`,
@@ -82,19 +96,19 @@ de serveur connecté, l'application retombe sur la page autonome `review.html#da
 
 - `request.php` (public, POST JSON ou formulaire) : enregistre une demande de lien de test depuis
   le mini-site OVH (champ anti-robot `website`, 5 demandes/heure/IP, doublon en attente ignoré).
-  La console › **Demandes de test** permet d'approuver (crée une invitation de 14 jours) ou de
-  refuser.
+  La console › **Demandes de test** permet d'approuver (crée le compte si besoin, envoie un lien
+  unique de 15 min par e-mail) ou de refuser.
 - `update.php` (public, GET) : renvoie la version active publiée (`version`, `build`, `notes`,
   `download_url`, `schema_version`). La console › **Publications / mises à jour** publie ou
   réactive une version ; si son `schema_version` est inférieur à `MD8_SCHEMA_VERSION`, la case
   « Confirmer le retour arrière » est obligatoire.
 
-## E-mails d'invitation
+## E-mails de connexion
 
 Copier `mail.local.example.php` vers `mail.local.php` et renseigner `from`, `from_name` et
-`reply_to`. Lorsqu'une demande d'accès est approuvée dans la console, l'invitation de 14 jours est
-envoyée par `mail()` à l'adresse du demandeur (le lien reste aussi affiché dans l'interface).
-Le bouton « Renvoyer l'e-mail » permet de répéter l'envoi.
+`reply_to`. Lorsqu'une demande est approuvée dans la console, le lien unique (15 min) et son code de
+secours sont envoyés par `mail()` à l'adresse du demandeur. Le bouton « Renvoyer le lien » en génère
+et en envoie un nouveau. Pour une délivrabilité fiable, configurez un vrai SMTP côté PHP.
 
 ## Sécurité du déploiement
 
