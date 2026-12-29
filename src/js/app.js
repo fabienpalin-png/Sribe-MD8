@@ -9128,9 +9128,21 @@ function bindEvents() {
     });
     docSwitchList.addEventListener('dblclick', function (event) {
       const folderOpenBtn = event.target.closest('[data-folder-open-btn]');
-      if (!folderOpenBtn) return;
+      if (folderOpenBtn) {
+        state.pendingDocAction = null;
+        state.docFolderPath = normalizeFolderPath(folderOpenBtn.getAttribute('data-folder-open-btn'));
+        renderDocSwitcher();
+        return;
+      }
+      if (event.target.closest('.lib-icon-btn, select, input, [data-doc-action], [data-folder-action], .lib-side-rename-input')) return;
+      const docRow = event.target.closest('[data-doc-id]');
+      if (!docRow) return;
+      event.preventDefault();
+      event.stopPropagation();
+      const docId = docRow.getAttribute('data-doc-id');
       state.pendingDocAction = null;
-      state.docFolderPath = normalizeFolderPath(folderOpenBtn.getAttribute('data-folder-open-btn'));
+      state.expandedDocId = state.expandedDocId === docId ? '' : docId;
+      if (!state.expandedDocId) state.docExportOptionsId = '';
       renderDocSwitcher();
     });
     docSwitchList.addEventListener('change', async function (event) {
