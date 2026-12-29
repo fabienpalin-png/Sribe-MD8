@@ -52,9 +52,16 @@ if ($action === 'exchange') {
     try {
         $pdo = md8_db();
         md8_migrate_schema($pdo);
+        $ip = substr((string) ($_SERVER['REMOTE_ADDR'] ?? ''), 0, 45);
+        $failed = $pdo->prepare("SELECT COUNT(*) FROM md8_audit_log WHERE action = 'auth.link_exchange_failed' AND ip = ? AND created_at >= DATE_SUB(NOW(), INTERVAL 15 MINUTE)");
+        $failed->execute([$ip]);
+        if ((int) $failed->fetchColumn() >= 5) {
+            md8_json_response(429, ['ok' => false, 'error' => 'Trop de tentatives. Reessayez plus tard.']);
+        }
         try {
             $user = md8_consume_login_link($pdo, $value, $deviceId, $deviceLabel);
         } catch (RuntimeException $e) {
+            md8_audit($pdo, 'anonyme', 'auth.link_exchange_failed', 'device:' . $deviceId, '');
             md8_json_response(401, ['ok' => false, 'error' => 'Lien invalide ou expire.']);
         }
         $token = md8_token_issue((int) $user['id'], (string) $user['email'], $deviceId);
