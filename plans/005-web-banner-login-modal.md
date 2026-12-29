@@ -1,6 +1,6 @@
 # Plan 005 - Web alert banner and login modal
 
-Status: TODO
+Status: DONE
 
 ## Goal
 Show a web-only warning banner when the browser app is not connected, with JSON export, beta login and self-hosting links, and add a modal login dialog (e-mail, magic link, code).
@@ -264,10 +264,10 @@ with:
 - VERIFY: `node tests/cloud-web.test.mjs` -> expected: `cloud-web: OK`
 
 ## Definition of done
-- [ ] The web banner appears only outside Tauri and when no cloud token is stored.
-- [ ] The banner shows the localStorage warning, JSON export button, beta login button and install-API button.
-- [ ] The login modal sends the magic link request and exchanges a pasted link or code.
-- [ ] `node tests/cloud-web.test.mjs` prints `cloud-web: OK`.
+- [x] The web banner appears only outside Tauri and when no cloud token is stored.
+- [x] The banner shows the localStorage warning, JSON export button, beta login button and install-API button.
+- [x] The login modal sends the magic link request and exchanges a pasted link or code.
+- [x] `node tests/cloud-web.test.mjs` prints `cloud-web: OK`.
 
 ## Blockers
 (empty - the executor fills this section)
