@@ -8236,3 +8236,10 @@ html.dark .editor-toc { border-left-color: var(--line) !important; }
   background: var(--accent);
   opacity: .85;
 }
+
+
+/* Poignée du panneau droit alignée sur la séparation du panneau */
+.col-resizer-toc::after { left: 11px; }
+.col-resizer-toc:hover::after,
+.col-resizer-toc:focus-visible::after { left: 11px; width: 2px; opacity: .55; }
+.col-resizer-toc.is-dragging::after { left: 11px; width: 3px; opacity: .85; }
