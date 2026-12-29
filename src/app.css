@@ -8112,3 +8112,44 @@ html.dark .folder-count { background: rgba(255, 255, 255, .09); }
 .editor-shell.settings-open #fold-toc-btn,
 .editor-shell.help-open #fold-toc-btn { display: none !important; }
 .editor-layout.is-compact > .panel-fold { display: none !important; }
+
+
+/* Boutons + Nouveau / Importer : contraste visible sans survol */
+.left-actions .switch-new.left-action-btn {
+  height: 30px;
+  padding: 0 6px;
+  font-size: 10px;
+  border-style: solid;
+  border-width: 1px;
+  box-shadow: 0 1px 2px rgba(36, 32, 26, .07);
+}
+.left-actions #side-new-doc-btn {
+  background: var(--accent-wash);
+  border-color: #d9b7a3;
+  color: var(--accent-strong);
+}
+.left-actions #side-new-doc-btn:hover {
+  background: #f7e9df;
+  border-color: var(--accent);
+  color: var(--accent-strong);
+}
+.left-actions #side-import-md-btn {
+  background: #fffdf8;
+  border-color: #cfc2b0;
+  color: var(--ink-soft);
+}
+.left-actions #side-import-md-btn:hover {
+  background: #fff;
+  border-color: #b9a890;
+  color: var(--ink);
+}
+html.dark .left-actions #side-new-doc-btn {
+  background: rgba(217, 138, 106, .16);
+  border-color: rgba(217, 138, 106, .42);
+  color: var(--ink);
+}
+html.dark .left-actions #side-import-md-btn {
+  background: rgba(255, 255, 255, .055);
+  border-color: rgba(255, 255, 255, .15);
+  color: var(--ink-soft);
+}
