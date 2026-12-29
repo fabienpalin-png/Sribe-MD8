@@ -8715,6 +8715,47 @@ function showAbout() {
 // Liaisons d'evenements
 // ------------------------------------------------------------
 
+function closeFolderContextMenu() {
+  const menu = $('folder-context-menu');
+  if (menu) menu.classList.add('hidden');
+}
+
+function showFolderContextMenu(x, y, folder, kind) {
+  const menu = $('folder-context-menu');
+  if (!menu) return;
+  menu.setAttribute('data-folder', folder);
+  menu.setAttribute('data-kind', kind);
+  menu.innerHTML = '<button type="button" role="menuitem" data-folder-menu-action="new-subfolder">Nouveau dossier</button>';
+  menu.classList.remove('hidden');
+  const rect = menu.getBoundingClientRect();
+  const left = Math.min(window.innerWidth - rect.width - 8, Math.max(8, x));
+  const top = Math.min(window.innerHeight - rect.height - 8, Math.max(8, y));
+  menu.style.left = Math.round(left) + 'px';
+  menu.style.top = Math.round(top) + 'px';
+}
+
+async function createSubfolderIn(folder, kind) {
+  const parent = normalizeFolderPath(folder);
+  if (!parent) return;
+  const label = folderDisplayName(parent);
+  const nameInput = await promptDialog('Nouveau dossier', 'Nom du sous-dossier dans « ' + label + ' »', '', 'Créer');
+  if (nameInput === null) return;
+  const name = normalizeFolderPath(nameInput).replace(/\//g, ' ');
+  if (!name) return;
+  const path = parent + '/' + name;
+  if (kind === 'media') {
+    if (!state.mediaFolders.includes(path)) state.mediaFolders.push(path);
+    state.expandedMediaFolders[parent] = true;
+    await persistMediaFolders();
+    await renderImagesPanel();
+  } else {
+    if (!state.customFolders.includes(path)) state.customFolders.push(path);
+    state.expandedFolders[parent] = true;
+    await persistDocFolders();
+    renderDocSwitcher();
+  }
+}
+
 function bindEvents() {
   // Editeur
   const titleEl = $('doc-title');
@@ -9048,6 +9089,13 @@ function bindEvents() {
   });
   const docSwitchList = $('doc-switch-list');
   if (docSwitchList) {
+    docSwitchList.addEventListener('contextmenu', function (event) {
+      const row = event.target.closest('.folder-row[data-folder]');
+      if (!row) return;
+      event.preventDefault();
+      event.stopPropagation();
+      showFolderContextMenu(event.clientX, event.clientY, row.getAttribute('data-folder'), 'doc');
+    });
     docSwitchList.addEventListener('dblclick', function (event) {
       const folderOpenBtn = event.target.closest('[data-folder-open-btn]');
       if (!folderOpenBtn) return;
@@ -9090,6 +9138,12 @@ function bindEvents() {
       document.querySelectorAll('.is-dragging, .is-drop-target').forEach(function (el) { el.classList.remove('is-dragging', 'is-drop-target'); });
       renderDocSwitcher();
     };
+    docSwitchList.addEventListener('dragenter', function (event) {
+      const target = event.target.closest('.folder-row[data-folder]');
+      if (!target || !state.dragPayload) return;
+      event.preventDefault();
+      target.classList.add('is-drop-target');
+    });
     docSwitchList.addEventListener('dragover', function (event) {
       const target = event.target.closest('.folder-row[data-folder]');
       if (!target || !state.dragPayload) return;
@@ -9110,6 +9164,12 @@ function bindEvents() {
     });
   }
   if (docPathEl) {
+    docPathEl.addEventListener('dragenter', function (event) {
+      const crumb = event.target.closest('[data-crumb]');
+      if (!crumb || !state.dragPayload) return;
+      event.preventDefault();
+      crumb.classList.add('is-drop-target');
+    });
     docPathEl.addEventListener('dragover', function (event) {
       const crumb = event.target.closest('[data-crumb]');
       if (!crumb || !state.dragPayload) return;
@@ -9284,6 +9344,24 @@ function bindEvents() {
     event.preventDefault();
     if (state.view === 'editor' && !state.sourceMode && openHighlightContextMenuAt(event.clientX, event.clientY)) return;
     openGenericContextMenu(event.clientX, event.clientY, event.target);
+  });
+  const folderContextMenu = $('folder-context-menu');
+  if (folderContextMenu) {
+    folderContextMenu.addEventListener('click', async function (event) {
+      const btn = event.target.closest('[data-folder-menu-action]');
+      if (!btn) return;
+      event.stopPropagation();
+      const folder = folderContextMenu.getAttribute('data-folder') || '';
+      const kind = folderContextMenu.getAttribute('data-kind') || 'doc';
+      closeFolderContextMenu();
+      if (btn.getAttribute('data-folder-menu-action') === 'new-subfolder') {
+        await createSubfolderIn(folder, kind);
+      }
+    });
+  }
+  document.addEventListener('click', function (event) {
+    const menu = $('folder-context-menu');
+    if (menu && !menu.classList.contains('hidden') && !menu.contains(event.target)) closeFolderContextMenu();
   });
   const proofContextMenu = $('proof-context-menu');
   if (proofContextMenu) {
@@ -9867,6 +9945,12 @@ function bindEvents() {
       if (folderRow) return { el: folderRow, folder: folderRow.getAttribute('data-media-folder') };
       return null;
     };
+    leftFilesPanel.addEventListener('dragenter', function (event) {
+      const target = mediaDroppable(event);
+      if (!target || !state.dragPayload) return;
+      event.preventDefault();
+      target.el.classList.add('is-drop-target');
+    });
     leftFilesPanel.addEventListener('dragover', function (event) {
       const target = mediaDroppable(event);
       if (!target || !state.dragPayload) return;
@@ -9894,6 +9978,15 @@ function bindEvents() {
   }
   const mediaFolderList = $('media-folder-list');
   if (mediaFolderList) mediaFolderList.addEventListener('click', handleMediaFolderClick);
+  if (mediaFolderList) {
+    mediaFolderList.addEventListener('contextmenu', function (event) {
+      const row = event.target.closest('.folder-row[data-media-folder]');
+      if (!row) return;
+      event.preventDefault();
+      event.stopPropagation();
+      showFolderContextMenu(event.clientX, event.clientY, row.getAttribute('data-media-folder'), 'media');
+    });
+  }
   if (mediaFolderList) {
     mediaFolderList.addEventListener('dblclick', async function (event) {
       const openBtn = event.target.closest('[data-media-folder-open-btn]');
@@ -10081,6 +10174,8 @@ function bindEvents() {
       return;
     }
     if (event.key === 'Escape') {
+      const folderMenu = $('folder-context-menu');
+      if (folderMenu && !folderMenu.classList.contains('hidden')) { event.preventDefault(); closeFolderContextMenu(); return; }
       if (state.helpOpen) { event.preventDefault(); closeHelpView(); return; }
       const readingOptions = $('reading-options');
       if (readingOptions && !readingOptions.classList.contains('hidden')) { readingOptions.classList.add('hidden'); $('reading-aa-btn').setAttribute('aria-expanded', 'false'); return; }
