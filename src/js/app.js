@@ -195,6 +195,10 @@ async function loadCloudConfig() {
     const raw = JSON.parse(await storage.getSetting('cloud_config_v1', '{}'));
     if (raw && typeof raw === 'object') Object.assign(cfg, raw);
   } catch (e) { /* configuration par defaut */ }
+  if (cfg.serverMode === 'beta' && (!cfg.url || cfg.url === 'https://arts-vivants.fr/jeux/MD8-Cloud')) {
+    cfg.url = OVH_BETA_SERVER_URL;
+    await storage.setSetting('cloud_config_v1', JSON.stringify(cfg));
+  }
   if (!cfg.deviceId) {
     cfg.deviceId = newId('device');
     await storage.setSetting('cloud_config_v1', JSON.stringify(cfg));

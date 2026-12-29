@@ -22,6 +22,7 @@ const groups = {
   constants: () => {
     check('auth helpers import', app.includes("import { deviceLabelFromUserAgent, formatDeviceDate } from './cloud-auth.js';"));
     check('beta url updated', app.includes("const OVH_BETA_SERVER_URL = 'https://arts-vivants.fr/MD8-Cloud';"));
+    check('beta url migration', app.includes("cfg.url === 'https://arts-vivants.fr/jeux/MD8-Cloud'"));
     check('cloud state fields', app.includes('cloudDevices: []') && app.includes('cloudDevicesError:'));
     check('pending config default', app.includes('pendingRequest: false'));
   },
