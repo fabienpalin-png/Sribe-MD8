@@ -28,10 +28,10 @@ function syntaxCheck() {
 
 const groups = {
   versions: () => {
-    check('package version', pkg.version === '8.0.1');
-    check('tauri version', conf.version === '8.0.1');
-    check('cargo version', /version\s*=\s*"8\.0\.1"/.test(cargo));
-    check('app version', version.includes("APP_VERSION = '8.0.1'") && version.includes("APP_BUILD = '20261229-1600'"));
+    check('package version', pkg.version === '8.0.2');
+    check('tauri version', conf.version === '8.0.2');
+    check('cargo version', /version\s*=\s*"8\.0\.2"/.test(cargo));
+    check('app version', version.includes("APP_VERSION = '8.0.2'") && version.includes("APP_BUILD = '20261229-1700'"));
     check('update fallback build', updatePhp.includes("'build' => '',"));
   },
   rust: () => {

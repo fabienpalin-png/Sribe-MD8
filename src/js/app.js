@@ -6,17 +6,17 @@ import {
   detectPrefixTransform, tocFromBlocks, countWords, escapeHtml,
   parseImageMarkdown, formatImageMarkdown, parseTableMarkdown, formatTableMarkdown,
   headingAnchors
-} from './markdown.js?v=8.0.1';
-import { storage, newId } from './storage.js?v=8.0.1';
-import { diffTexts } from './diff.js?v=8.0.1';
-import { buildZip, dataUrlToBytes } from './zip.js?v=8.0.1';
-import { markdownToHtml, markdownToRtf, markdownToLatex, markdownToDocx, markdownToOdt, markdownToPdf, markdownToEpub, importDocument } from './convert.js?v=8.0.1';
-import { SHORTCUT_DEFS, DEFAULT_SHORTCUTS, comboFromKeyEvent, formatShortcutCombo, mergeShortcuts, findShortcutConflict, actionForCombo } from './shortcuts.js?v=8.0.1';
-import { normalizeServerUrl, normalizeWorkspace, createCloudClient } from './cloud.js?v=8.0.1';
-import { deviceLabelFromUserAgent, formatDeviceDate } from './cloud-auth.js?v=8.0.1';
-import { APP_VERSION, APP_BUILD } from './version.js?v=8.0.1';
-import { computeStatistics, formatDecimal, escapeRegExp, countWordOccurrences } from './stats.js?v=8.0.1';
-import { predictCompletions, predictNextWords, currentWordContext, setDictionary, isDictionaryLoaded, isDictionaryWord } from './prediction.js?v=8.0.1';
+} from './markdown.js?v=8.0.2';
+import { storage, newId } from './storage.js?v=8.0.2';
+import { diffTexts } from './diff.js?v=8.0.2';
+import { buildZip, dataUrlToBytes } from './zip.js?v=8.0.2';
+import { markdownToHtml, markdownToRtf, markdownToLatex, markdownToDocx, markdownToOdt, markdownToPdf, markdownToEpub, importDocument } from './convert.js?v=8.0.2';
+import { SHORTCUT_DEFS, DEFAULT_SHORTCUTS, comboFromKeyEvent, formatShortcutCombo, mergeShortcuts, findShortcutConflict, actionForCombo } from './shortcuts.js?v=8.0.2';
+import { normalizeServerUrl, normalizeWorkspace, createCloudClient } from './cloud.js?v=8.0.2';
+import { deviceLabelFromUserAgent, formatDeviceDate } from './cloud-auth.js?v=8.0.2';
+import { APP_VERSION, APP_BUILD } from './version.js?v=8.0.2';
+import { computeStatistics, formatDecimal, escapeRegExp, countWordOccurrences } from './stats.js?v=8.0.2';
+import { predictCompletions, predictNextWords, currentWordContext, setDictionary, isDictionaryLoaded, isDictionaryWord } from './prediction.js?v=8.0.2';
 
 const $ = function (id) { return document.getElementById(id); };
 
@@ -3978,7 +3978,7 @@ async function runProofread() {
   try {
     let grammar = null;
     try {
-      grammar = await import('./grammar.js?v=8.0.1');
+      grammar = await import('./grammar.js?v=8.0.2');
     } catch (importError) {
       // Deuxieme tentative sans cache (module absent au moment du premier chargement,
       // ou serveur d'apercu redemarre entre-temps).
@@ -4537,7 +4537,7 @@ let synonymsPromise = null;
 function ensureSynonyms() {
   if (synonymsData) return Promise.resolve(synonymsData);
   if (!synonymsPromise) {
-    synonymsPromise = import('./synonyms.js?v=8.0.1').then(function (mod) {
+    synonymsPromise = import('./synonyms.js?v=8.0.2').then(function (mod) {
       try {
         synonymsData = JSON.parse(mod.SYNONYMS_TEXT || '{}');
       } catch (e) {
@@ -4574,7 +4574,7 @@ let lexiqueIndexCache = null;
 function ensureLexique() {
   if (lexiqueData) return Promise.resolve(lexiqueData);
   if (!lexiquePromise) {
-    lexiquePromise = import('./lexique.js?v=8.0.1').then(function (mod) {
+    lexiquePromise = import('./lexique.js?v=8.0.2').then(function (mod) {
       try {
         lexiqueData = JSON.parse(mod.LEXIQUE_TEXT || '{}');
       } catch (e) {
@@ -4874,7 +4874,7 @@ function replaceContextWord(replacement) {
 function ensureDictionary() {
   if (isDictionaryLoaded()) return Promise.resolve();
   if (!dictionaryPromise) {
-    dictionaryPromise = import('./dictionary.js?v=8.0.1').then(function (mod) {
+    dictionaryPromise = import('./dictionary.js?v=8.0.2').then(function (mod) {
       const words = String(mod.DICTIONARY_TEXT || '').split('\n');
       const frequent = String(mod.FREQUENT_TEXT || '').split('\n');
       setDictionary(words, frequent);
