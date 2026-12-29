@@ -11,7 +11,7 @@ const check = (name, ok) => { if (!ok) { failures += 1; console.log('FAIL ' + na
 
 const groups = {
   helper: () => {
-    check('admin helper exists', admin.includes('function admin_issue_login_link(PDO $pdo, string $email, string $name): array'));
+    check('admin helper exists', admin.includes("function admin_issue_login_link(PDO $pdo, string $email, string $name, int $ttlSeconds = 900, string $purpose = 'login'): array"));
     check('admin helper uses link', admin.includes('md8_create_login_link') && admin.includes('md8_send_login_link_email'));
   },
   approve: () => {
@@ -25,6 +25,12 @@ const groups = {
   ui: () => {
     check('admin UI hint', admin.includes('Approuver envoie automatiquement un lien de connexion unique'));
     check('admin UI button', admin.includes('Renvoyer le lien'));
+  },
+  invites: () => {
+    check('invite creation uses login link', admin.includes("admin_issue_login_link($pdo, $email, '', $days * 86400, 'invite')"));
+    check('invite list uses login links', admin.includes('FROM md8_login_links') && admin.includes('ORDER BY id DESC LIMIT 100'));
+    check('invite delete uses login links', admin.includes('DELETE FROM md8_login_links WHERE id = ?'));
+    check('invite hint', admin.includes('Lien de connexion unique sans mot de passe'));
   }
 };
 

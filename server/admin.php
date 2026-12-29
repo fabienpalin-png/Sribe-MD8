@@ -265,7 +265,7 @@ function admin_send_invite_email(string $to, string $code, string $name): array
     return md8_send_mail($to, $subject, $body);
 }
 
-function admin_issue_login_link(PDO $pdo, string $email, string $name): array
+function admin_issue_login_link(PDO $pdo, string $email, string $name, int $ttlSeconds = 900, string $purpose = 'login'): array
 {
     $email = strtolower(trim($email));
     if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
@@ -281,8 +281,8 @@ function admin_issue_login_link(PDO $pdo, string $email, string $name): array
         $ins->execute([$email, password_hash(bin2hex(random_bytes(32)), PASSWORD_DEFAULT)]);
         $userId = (int) $pdo->lastInsertId();
     }
-    $link = md8_create_login_link($pdo, $userId, $email, 'login', 900);
-    $mail = md8_send_login_link_email($email, $name, $link['token'], $link['code'], 15);
+    $link = md8_create_login_link($pdo, $userId, $email, $purpose, $ttlSeconds);
+    $mail = md8_send_login_link_email($email, $name, $link['token'], $link['code'], max(1, (int) ceil($ttlSeconds / 60)));
     return ['link' => $link, 'mail' => $mail];
 }
 
@@ -347,24 +347,21 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             admin_flash('Utilisateur supprimé.');
         } elseif ($action === 'create_invite') {
             $email = strtolower(trim((string) ($_POST['email'] ?? '')));
-            $note = trim((string) ($_POST['note'] ?? ''));
             $days = max(1, min(90, (int) ($_POST['expires_days'] ?? 7)));
-            if ($email !== '' && !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            if ($email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
                 throw new RuntimeException('E-mail d’invitation invalide.');
             }
-            $code = bin2hex(random_bytes(16));
-            $expires = date('Y-m-d H:i:s', time() + $days * 86400);
-            $stmt = $pdo->prepare('INSERT INTO md8_invitations (code, email, note, created_by, created_at, expires_at, used_at, used_by) VALUES (?, ?, ?, ?, NOW(), ?, NULL, NULL)');
-            $stmt->execute([$code, $email !== '' ? $email : null, substr($note, 0, 255), $adminId, $expires]);
-            md8_audit($pdo, $actor, 'admin.invite_create', $email !== '' ? $email : 'invitation', 'expire=' . $expires);
-            $link = base_url_dir() . '/invite.php?code=' . $code;
-            admin_flash('Invitation créée (' . $days . ' jours) : ' . $link);
+            $issued = admin_issue_login_link($pdo, $email, '', $days * 86400, 'invite');
+            $mail = $issued['mail'];
+            md8_audit($pdo, $actor, 'admin.invite_create', $email, 'expire=' . $issued['link']['expires_at']);
+            $link = 'scribemd8://login?token=' . rawurlencode($issued['link']['token']);
+            admin_flash('Invitation créée pour ' . $email . ' (' . $days . ' jours). ' . ($mail[0] ? 'E-mail envoyé.' : 'E-mail non envoyé : ' . $mail[1] . '.') . ' Lien : ' . $link);
         } elseif ($action === 'delete_invite') {
             $id = (int) ($_POST['id'] ?? 0);
-            $stmt = $pdo->prepare('DELETE FROM md8_invitations WHERE id = ?');
+            $stmt = $pdo->prepare('DELETE FROM md8_login_links WHERE id = ?');
             $stmt->execute([$id]);
-            md8_audit($pdo, $actor, 'admin.invite_delete', 'invite:' . $id);
-            admin_flash('Invitation supprimée.');
+            md8_audit($pdo, $actor, 'admin.invite_delete', 'link:' . $id);
+            admin_flash('Lien supprimé.');
         } elseif ($action === 'revoke_device' || $action === 'restore_device') {
             $id = (int) ($_POST['id'] ?? 0);
             $revoke = $action === 'revoke_device';
@@ -579,9 +576,9 @@ $devices = $pdo->query(
      ORDER BY d.last_seen DESC LIMIT 200'
 )->fetchAll();
 $invitations = $pdo->query(
-    'SELECT i.*, u.email AS used_email
-     FROM md8_invitations i LEFT JOIN md8_users u ON u.id = i.used_by
-     ORDER BY i.id DESC LIMIT 100'
+    'SELECT id, email, purpose, created_at, expires_at, used_at
+     FROM md8_login_links
+     ORDER BY id DESC LIMIT 100'
 )->fetchAll();
 $audit = $pdo->query('SELECT actor, action, target, details, ip, created_at FROM md8_audit_log ORDER BY id DESC LIMIT 100')->fetchAll();
 $backupFiles = [];
@@ -753,27 +750,25 @@ input[type=number]{width:68px}select{height:30px}.quota{width:66px}
 
   <section class="card" id="invitations">
     <h2>Invitations / accès de test</h2>
-    <p class="hint">Créez un lien unique : l’invité ouvre <code>invite.php?code=…</code>, choisit son mot de passe, puis se connecte dans l’application (Paramètres › Réglage serveur).</p>
+    <p class="hint">Lien de connexion unique sans mot de passe : l’invité reçoit par e-mail <code>scribemd8://login?token=…</code> et un code à recopier dans l’application (Paramètres › Cloud ScribeMD).</p>
     <form method="post" action="admin.php" class="row-form" style="margin-bottom:14px">
       <input type="hidden" name="action" value="create_invite"><input type="hidden" name="csrf" value="<?= h($csrf) ?>">
-      <label>E-mail imposé (facultatif)<input type="email" name="email" placeholder="invite@exemple.fr"></label>
-      <label>Note<input type="text" name="note" placeholder="Test OVH, relecture…" maxlength="255"></label>
+      <label>E-mail<input type="email" name="email" required placeholder="invite@exemple.fr"></label>
       <label>Validité (jours)<input type="number" name="expires_days" value="7" min="1" max="90"></label>
       <button class="btn primary" type="submit">Créer l’invitation</button>
     </form>
     <div class="table-wrap"><table>
-      <thead><tr><th>Créée</th><th>E-mail / note</th><th>Lien</th><th>État</th><th></th></tr></thead>
+      <thead><tr><th>Créée</th><th>E-mail</th><th>Type</th><th>État</th><th></th></tr></thead>
       <tbody>
       <?php foreach ($invitations as $inv):
         $expired = $inv['expires_at'] !== null && strtotime((string) $inv['expires_at']) < time();
         $used = $inv['used_at'] !== null;
-        $link = base_url_dir() . '/invite.php?code=' . $inv['code'];
       ?>
         <tr>
           <td class="small"><?= h($inv['created_at']) ?><br><span class="muted">exp. <?= h($inv['expires_at'] ?? '—') ?></span></td>
-          <td class="small"><strong><?= h($inv['email'] ?: '—') ?></strong><br><span class="muted"><?= h($inv['note'] ?: '') ?></span></td>
-          <td><div class="invite-link"><input type="text" readonly value="<?= h($link) ?>" onclick="this.select()"></div></td>
-          <td><?php if ($used): ?><span class="badge used">Utilisée</span> <span class="small muted"><?= h($inv['used_email'] ?? '') ?></span><?php elseif ($expired): ?><span class="badge bad">Expirée</span><?php else: ?><span class="badge">Active</span><?php endif; ?></td>
+          <td class="small"><strong><?= h($inv['email'] ?: '—') ?></strong></td>
+          <td class="small"><?= h($inv['purpose'] === 'invite' ? 'Invitation' : 'Connexion') ?></td>
+          <td><?php if ($used): ?><span class="badge used">Utilisé</span><?php elseif ($expired): ?><span class="badge bad">Expiré</span><?php else: ?><span class="badge">Actif</span><?php endif; ?></td>
           <td>
             <form method="post" action="admin.php">
               <input type="hidden" name="action" value="delete_invite"><input type="hidden" name="csrf" value="<?= h($csrf) ?>"><input type="hidden" name="id" value="<?= (int) $inv['id'] ?>">
@@ -782,7 +777,7 @@ input[type=number]{width:68px}select{height:30px}.quota{width:66px}
           </td>
         </tr>
       <?php endforeach; ?>
-      <?php if (!$invitations): ?><tr><td colspan="5" class="muted">Aucune invitation pour l’instant.</td></tr><?php endif; ?>
+      <?php if (!$invitations): ?><tr><td colspan="5" class="muted">Aucun lien pour l’instant.</td></tr><?php endif; ?>
       </tbody>
     </table></div>
   </section>
