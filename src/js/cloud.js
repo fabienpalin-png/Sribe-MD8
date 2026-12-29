@@ -2,6 +2,8 @@
 // Le document reste la source locale ; la synchronisation fusionne a trois points
 // (base locale, etat local, etat distant) et preserve les conflits par une copie locale.
 
+import { loginField } from './cloud-auth.js';
+
 export function normalizeServerUrl(value) {
   let url = String(value == null ? '' : value).trim();
   if (!url) return '';
@@ -402,6 +404,60 @@ export function createCloudClient(config, fetchImpl) {
         throw cloudError('CLOUD_AUTH', message, { status: response.status, payload: payload });
       }
       return payload;
+    },
+
+    async requestLoginLink(email, name) {
+      const response = await requestJson(base + '/auth.php?action=request', {
+        method: 'POST',
+        headers: headers({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({ email: email || '', name: name || '' })
+      });
+      const payload = await readJsonResponse(response);
+      if (!response.ok || !payload || payload.ok === false) {
+        const message = (payload && (payload.error || payload.message)) || ('Demande impossible (HTTP ' + response.status + ').');
+        throw cloudError('CLOUD_AUTH', message, { status: response.status, payload: payload });
+      }
+      return payload;
+    },
+
+    async exchangeLoginLink(value, deviceId, deviceLabel) {
+      const response = await requestJson(base + '/auth.php?action=exchange', {
+        method: 'POST',
+        headers: headers({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify(Object.assign({ deviceId: deviceId || '', deviceLabel: deviceLabel || '' }, loginField(value)))
+      });
+      const payload = await readJsonResponse(response);
+      if (!response.ok || !payload || payload.ok === false || !payload.token) {
+        const message = (payload && (payload.error || payload.message)) || ('Lien invalide ou expiré (HTTP ' + response.status + ').');
+        throw cloudError('CLOUD_AUTH', message, { status: response.status, payload: payload });
+      }
+      return payload;
+    },
+
+    async devRequest(action, extra) {
+      const response = await requestJson(base + '/devices.php', {
+        method: 'POST',
+        headers: headers({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify(Object.assign({ action: action || 'list' }, extra || {}))
+      });
+      const payload = await readJsonResponse(response);
+      if (!response.ok || !payload || payload.ok === false) {
+        const message = (payload && (payload.error || payload.message)) || ('Appareils indisponibles (HTTP ' + response.status + ').');
+        throw cloudError('CLOUD_DEVICES', message, { status: response.status, payload: payload });
+      }
+      return payload;
+    },
+
+    async listDevices() {
+      return client.devRequest('list');
+    },
+
+    async revokeDevice(id) {
+      return client.devRequest('revoke', { id: Number(id) });
+    },
+
+    async renewDevice(id) {
+      return client.devRequest('renew', { id: Number(id) });
     },
 
     async pull(deviceId) {
