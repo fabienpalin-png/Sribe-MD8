@@ -28,16 +28,17 @@ function syntaxCheck() {
 
 const groups = {
   versions: () => {
-    check('package version', pkg.version === '8.0.2');
-    check('tauri version', conf.version === '8.0.2');
-    check('cargo version', /version\s*=\s*"8\.0\.2"/.test(cargo));
-    check('app version', version.includes("APP_VERSION = '8.0.2'") && version.includes("APP_BUILD = '20261229-1700'"));
+    check('package version', pkg.version === '8.0.3');
+    check('tauri version', conf.version === '8.0.3');
+    check('cargo version', /version\s*=\s*"8\.0\.3"/.test(cargo));
+    check('app version', version.includes("APP_VERSION = '8.0.3'") && version.includes("APP_BUILD = '20261230-0001'"));
     check('update fallback build', updatePhp.includes("'build' => '',"));
   },
   rust: () => {
     check('rust module declared', lib.includes('mod update_commands;'));
     check('rust command exposed', lib.includes('update_commands::md_update_install'));
     check('rust installer command', updater.includes('pub fn md_update_install') && updater.includes('curl') && updater.includes('ScribeMD-setup.exe'));
+    check('rust auto restart', updater.includes('spawn_restart_helper') && updater.includes('WaitForExit') && updater.includes('Start-Process'));
   },
   ui: () => {
     check('alert markup', html.includes('id="update-alert"') && html.includes('id="update-alert-install-btn"') && html.includes('id="update-alert-close-btn"'));
@@ -50,6 +51,7 @@ const groups = {
     check('dismiss state', app.includes('update_dismissed_v1') && app.includes('updateDismissed'));
     check('runUpdateInstall helper', app.includes('async function runUpdateInstall(') && app.includes("invoke('md_update_install'"));
     check('startup alert field', app.includes('updateManifest: null'));
+    check('root crumbs and root drop', app.includes('Revenir à la racine') && app.includes('is-drop-root'));
   },
   check: () => {
     check('silent startup check', app.includes('checkForUpdates({ silent: true })'));

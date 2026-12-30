@@ -22,6 +22,8 @@
   setAppLink($('top-open-app'), appUrl);
   setAppLink($('hero-open-app'), appUrl);
   setAppLink($('download-web'), appUrl);
+  setAppLink($('download-android-pwa'), appUrl);
+  setAppLink($('download-ios-pwa'), appUrl);
   var piLink = $('pi-link');
   if (piLink) {
     if (piUrl) piLink.href = piUrl;
@@ -67,6 +69,13 @@
         }
       })
       .catch(function () { /* serveur optionnel : le mini-site reste statique */ });
+  }
+
+  // Enregistrement du service worker PWA.
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('service-worker.js')
+      .then(function () { })
+      .catch(function () { });
   }
 
   var form = $('access-form');

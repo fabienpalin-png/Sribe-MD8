@@ -51,6 +51,12 @@ async function runMerge() {
     assert.ok(res.conflicts[0].historyLabel.includes('Version locale'));
     assert.equal(res.stats.docsConflicts, 1);
 
+    const foldersBase = await hashWorkspace(normalizeWorkspace({ customFolders: ['Roman', 'Voyage'], mediaFolders: ['Photos'] }));
+    const resFolderDel = await mergeWorkspaces({ customFolders: ['Roman'], mediaFolders: [] }, { customFolders: ['Roman', 'Voyage'], mediaFolders: ['Photos'] }, foldersBase, { now: 1000 });
+    assert.deepEqual(resFolderDel.merged.customFolders, ['Roman']);
+    assert.deepEqual(resFolderDel.merged.mediaFolders, []);
+    const resFolderAdd = await mergeWorkspaces({ customFolders: ['Roman'] }, { customFolders: ['Roman', 'Nouveau'] }, foldersBase, { now: 1000 });
+    assert.ok(resFolderAdd.merged.customFolders.includes('Nouveau'));
     const noBaseLocal = syncDoc('doc_b', 'B', 'local', { updatedAt: 300 });
     const noBaseRemote = syncDoc('doc_b', 'B', 'remote', { updatedAt: 200 });
     const resNoBase = await mergeWorkspaces({ docs: [noBaseLocal] }, { docs: [noBaseRemote] }, { docs: {}, images: {}, files: {} }, { now: 1000 });

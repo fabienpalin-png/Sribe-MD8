@@ -6,17 +6,18 @@ import {
   detectPrefixTransform, tocFromBlocks, countWords, escapeHtml,
   parseImageMarkdown, formatImageMarkdown, parseTableMarkdown, formatTableMarkdown,
   headingAnchors
-} from './markdown.js?v=8.0.2';
-import { storage, newId } from './storage.js?v=8.0.2';
-import { diffTexts } from './diff.js?v=8.0.2';
-import { buildZip, dataUrlToBytes } from './zip.js?v=8.0.2';
-import { markdownToHtml, markdownToRtf, markdownToLatex, markdownToDocx, markdownToOdt, markdownToPdf, markdownToEpub, importDocument } from './convert.js?v=8.0.2';
-import { SHORTCUT_DEFS, DEFAULT_SHORTCUTS, comboFromKeyEvent, formatShortcutCombo, mergeShortcuts, findShortcutConflict, actionForCombo } from './shortcuts.js?v=8.0.2';
-import { normalizeServerUrl, normalizeWorkspace, createCloudClient } from './cloud.js?v=8.0.2';
-import { deviceLabelFromUserAgent, formatDeviceDate } from './cloud-auth.js?v=8.0.2';
-import { APP_VERSION, APP_BUILD } from './version.js?v=8.0.2';
-import { computeStatistics, formatDecimal, escapeRegExp, countWordOccurrences } from './stats.js?v=8.0.2';
-import { predictCompletions, predictNextWords, currentWordContext, setDictionary, isDictionaryLoaded, isDictionaryWord } from './prediction.js?v=8.0.2';
+} from './markdown.js?v=8.0.3i';
+import { storage, newId } from './storage.js?v=8.0.3i';
+import { diffTexts } from './diff.js?v=8.0.3i';
+import { buildZip, dataUrlToBytes } from './zip.js?v=8.0.3i';
+import { markdownToHtml, markdownToRtf, markdownToLatex, markdownToDocx, markdownToOdt, markdownToPdf, markdownToEpub, importDocument } from './convert.js?v=8.0.3i';
+import { SHORTCUT_DEFS, DEFAULT_SHORTCUTS, comboFromKeyEvent, formatShortcutCombo, mergeShortcuts, findShortcutConflict, actionForCombo } from './shortcuts.js?v=8.0.3i';
+import { normalizeServerUrl, normalizeWorkspace, createCloudClient } from './cloud.js?v=8.0.3i';
+import { deviceLabelFromUserAgent, formatDeviceDate } from './cloud-auth.js?v=8.0.3i';
+import { APP_VERSION, APP_BUILD } from './version.js?v=8.0.3i';
+import { computeStatistics, formatDecimal, escapeRegExp, countWordOccurrences } from './stats.js?v=8.0.3i';
+import { predictCompletions, predictNextWords, currentWordContext, setDictionary, isDictionaryLoaded, isDictionaryWord } from './prediction.js?v=8.0.3i';
+import { collectMediaReferences, mediaLockedBy } from './media-lock.js?v=8.0.3i';
 
 const $ = function (id) { return document.getElementById(id); };
 
@@ -113,6 +114,7 @@ const state = {
   cloudSyncQueued: false,
   cloudDirty: false,
   cloudApplying: false,
+  cloudLocalVersion: 0,
   cloudStatusOverride: null,
   cloudDevices: [],
   cloudDevicesLoaded: false,
@@ -240,7 +242,10 @@ function renderCloudPanel() {
   const discBtn = $('cloud-disconnect-btn');
   if (discBtn) discBtn.disabled = !cfg.token;
   const connectBtn = $('cloud-connect-btn');
-  if (connectBtn) connectBtn.disabled = Boolean(state.cloudSyncing);
+  if (connectBtn) {
+    connectBtn.classList.toggle('hidden', Boolean(cfg.token));
+    connectBtn.disabled = Boolean(state.cloudSyncing);
+  }
   const requestBtn = $('cloud-request-link-btn');
   if (requestBtn) {
     requestBtn.classList.toggle('hidden', Boolean(cfg.token));
@@ -361,8 +366,8 @@ async function cloudDeviceAction(id, action) {
   const ok = await confirmDialog(
     renew ? 'Renouveler le lien de connexion' : 'Révoquer l’appareil',
     renew
-      ? 'Révoquer cet appareil et renvoyer un nouveau lien de connexion à ' + (cfg.email || 'votre adresse e-mail') + ' ?'
-      : 'Révoquer cet appareil ? Vous devrez vous reconnecter avec un nouveau lien.',
+      ? 'Révoquer cet appareil et renvoyer un nouveau lien de connexion à ' + (cfg.email || 'votre adresse e-mail') + ' ? Les données locales de ce navigateur seront effacées (pensez à exporter une sauvegarde).'
+      : 'Révoquer cet appareil ? Vous devrez vous reconnecter avec un nouveau lien. Les données locales de ce navigateur seront effacées (pensez à exporter une sauvegarde).',
     renew ? 'Renouveler' : 'Révoquer',
     true
   );
@@ -375,7 +380,7 @@ async function cloudDeviceAction(id, action) {
       const msg = (result && result.message) || 'Appareil révoqué. Nouveau lien envoyé par e-mail.';
       const kind = result && result.mail_sent === false ? 'warn' : 'ok';
       if (isCurrent) {
-        await cloudDisconnect();
+        await cloudDisconnect({ skipConfirm: true });
         cloudSetStatus(msg, kind);
         return;
       }
@@ -384,7 +389,7 @@ async function cloudDeviceAction(id, action) {
       renderCloudPanel();
     } else {
       if (isCurrent) {
-        await cloudDisconnect();
+        await cloudDisconnect({ skipConfirm: true });
         cloudSetStatus('Appareil révoqué — reconnexion nécessaire.', 'ok');
         return;
       }
@@ -476,16 +481,17 @@ function openCloudLoginModal() {
       cfg.pendingRequest = false;
       cfg.pendingAt = 0;
       cfg.lastError = '';
+      cfg.autoSync = true;
       state.cloudDevices = [];
       state.cloudDevicesLoaded = false;
       state.cloudDevicesError = '';
       await persistCloudConfig();
       hideModal();
-      cloudSetStatus('Connecté : ' + cfg.email + '. Cliquez sur Synchroniser pour lancer la synchronisation.', 'ok');
+      cloudSetStatus('Connecté : ' + cfg.email + '. Synchronisation automatique lancée…', 'ok');
       renderCloudPanel();
       setupCloudAutoSync();
       cloudRefreshDevices();
-      if (cfg.autoSync) cloudSyncNow({ silent: false });
+      cloudSyncNow({ silent: false });
     } catch (error) {
       setModalStatus('Connexion impossible : ' + String(error && error.message ? error.message : error), 'error');
     }
@@ -732,16 +738,17 @@ async function cloudConnect() {
     cfg.pendingRequest = false;
     cfg.pendingAt = 0;
     cfg.lastError = '';
+    cfg.autoSync = true;
     state.cloudDevices = [];
     state.cloudDevicesLoaded = false;
     state.cloudDevicesError = '';
     await persistCloudConfig();
     if (linkInput) linkInput.value = '';
-    cloudSetStatus('Connecté : ' + cfg.email + '. Cliquez sur Synchroniser pour lancer la synchronisation.', 'ok');
+    cloudSetStatus('Connecté : ' + cfg.email + '. Synchronisation automatique lancée…', 'ok');
     renderCloudPanel();
     setupCloudAutoSync();
     cloudRefreshDevices();
-    if (cfg.autoSync) cloudSyncNow({ silent: false });
+    cloudSyncNow({ silent: false });
   } catch (error) {
     cfg.lastError = String(error && error.message ? error.message : error);
     await persistCloudConfig();
@@ -750,24 +757,70 @@ async function cloudConnect() {
   }
 }
 
-async function cloudDisconnect() {
+function confirmDisconnectDialog(browser) {
+  return new Promise(function (resolve) {
+    const card = showModal(
+      '<h2>Se déconnecter et effacer le cache ?</h2>' +
+      '<p><strong>Avertissement :</strong> la déconnexion efface toutes les données locales de ' + (browser ? 'ce navigateur' : 'cette application') + ' (documents, images, fichiers, dossiers, historique, réglages). Les modifications non synchronisées seront perdues ; les données déjà synchronisées restent sur le serveur.</p>' +
+      '<p class="tool-hint">Conseil : exportez d’abord une sauvegarde JSON des données locales.</p>' +
+      '<p class="tool-status" id="modal-disconnect-status"></p>' +
+      '<div class="modal-actions">' +
+      '<button class="btn btn-ghost" id="modal-cancel-btn" type="button">Annuler</button>' +
+      '<button class="btn btn-ghost" id="modal-export-btn" type="button">Exporter une sauvegarde (JSON)</button>' +
+      '<button class="btn btn-accent" id="modal-ok-btn" type="button">Se déconnecter et effacer</button></div>'
+    );
+    let done = false;
+    function finish(value) { if (done) return; done = true; hideModal(); resolve(value); }
+    card.querySelector('#modal-ok-btn').addEventListener('click', function () { finish(true); });
+    card.querySelector('#modal-cancel-btn').addEventListener('click', function () { finish(false); });
+    card.querySelector('#modal-export-btn').addEventListener('click', async function () {
+      const status = card.querySelector('#modal-disconnect-status');
+      if (status) { status.textContent = 'Préparation de la sauvegarde…'; status.className = 'tool-status is-busy'; }
+      try {
+        await exportAllData();
+        if (status) { status.textContent = 'Sauvegarde exportée. Vous pouvez maintenant vous déconnecter.'; status.className = 'tool-status is-ok'; }
+      } catch (error) {
+        if (status) { status.textContent = 'Export impossible : ' + String(error && error.message ? error.message : error); status.className = 'tool-status is-error'; }
+      }
+    });
+    $('modal-overlay').onclick = function (event) { if (event.target === $('modal-overlay')) finish(false); };
+  });
+}
+
+async function cloudDisconnect(options) {
+  const opts = options || {};
+  const browser = !storage.isNative();
+  if (!opts.skipConfirm) {
+    const ok = await confirmDisconnectDialog(browser);
+    if (!ok) return false;
+  }
   const cfg = state.cloudConfig;
-  cfg.token = '';
-  cfg.lastError = '';
-  state.cloudDirty = false;
-  state.cloudSyncQueued = false;
-  cfg.pendingRequest = false;
-  cfg.pendingAt = 0;
-  await persistCloudConfig();
+  if (cfg.token) {
+    try {
+      await createCloudClient(cfg).logout();
+    } catch (error) { /* serveur injoignable ou jeton deja revoque : on efface quand meme le jeton local */ }
+  }
   stopCloudAutoSync();
-  state.cloudStatusOverride = null;
-  state.cloudDevices = [];
-  state.cloudDevicesLoaded = false;
-  state.cloudDevicesLoading = false;
-  state.cloudDevicesError = '';
-  renderCloudPanel();
-  cloudSetStatus('Déconnecté — mode local.', '');
-  renderCloudPanel();
+  if (state.saveTimer) clearTimeout(state.saveTimer);
+  if (browser) {
+    try { localStorage.clear(); sessionStorage.clear(); } catch (e) { /* stockage indisponible */ }
+    try {
+      if (typeof caches !== 'undefined' && caches.keys) {
+        const keys = await caches.keys();
+        await Promise.all(keys.map(function (key) { return caches.delete(key); }));
+      }
+    } catch (e) { /* cache indisponible */ }
+    try {
+      if (navigator.serviceWorker && navigator.serviceWorker.getRegistrations) {
+        const regs = await navigator.serviceWorker.getRegistrations();
+        await Promise.all(regs.map(function (reg) { return reg.unregister(); }));
+      }
+    } catch (e) { /* service worker indisponible */ }
+  } else {
+    await storage.clearAll();
+  }
+  window.location.reload();
+  return true;
 }
 
 function showCloudInstallHelp() {
@@ -834,6 +887,7 @@ async function requestCloudLink() {
 
 function markCloudDirty() {
   if (state.cloudApplying) return;
+  state.cloudLocalVersion = (state.cloudLocalVersion || 0) + 1;
   const cfg = state.cloudConfig || {};
   if (!cfg.url || !cfg.token) return;
   state.cloudDirty = true;
@@ -851,7 +905,7 @@ function scheduleCloudSync(reason) {
   state.cloudSyncDebounce = setTimeout(function () {
     state.cloudSyncDebounce = null;
     cloudSyncNow({ silent: true, force: true, reason: reason || 'auto' });
-  }, 600);
+  }, 50);
 }
 
 async function applyCloudConflictHistory(conflicts) {
@@ -902,6 +956,7 @@ async function cloudSyncNow(options) {
       const remoteRevision = await client.revision();
       if (Number(remoteRevision) === Number(cfg.revision || 0)) return null;
     }
+    const localVersion = state.cloudLocalVersion || 0;
     if (!opts.silent) cloudSetStatus('Synchronisation en cours…', 'busy');
     const local = await buildLocalWorkspace();
     let baseline = { docs: {}, images: {}, files: {} };
@@ -910,6 +965,16 @@ async function cloudSyncNow(options) {
       if (raw && typeof raw === 'object') baseline = raw;
     } catch (e) { baseline = { docs: {}, images: {}, files: {} }; }
     const result = await client.syncOnce(local, baseline, {});
+    await storage.setSetting('cloud_baseline_v1', JSON.stringify(result.baseline));
+    cfg.revision = result.revision;
+    cfg.lastSyncAt = Date.now();
+    cfg.lastError = '';
+    if ((state.cloudLocalVersion || 0) !== localVersion) {
+      state.cloudDirty = true;
+      state.cloudSyncQueued = true;
+      await persistCloudConfig();
+      return null;
+    }
     state.cloudApplying = true;
     try {
       await applyCloudWorkspace(result.merged);
@@ -917,10 +982,6 @@ async function cloudSyncNow(options) {
       state.cloudApplying = false;
     }
     await applyCloudConflictHistory(result.conflicts || []);
-    await storage.setSetting('cloud_baseline_v1', JSON.stringify(result.baseline));
-    cfg.revision = result.revision;
-    cfg.lastSyncAt = Date.now();
-    cfg.lastError = '';
     state.cloudDirty = false;
     await persistCloudConfig();
     const conflictCount = (result.conflicts || []).length;
@@ -938,7 +999,7 @@ async function cloudSyncNow(options) {
     state.cloudSyncing = false;
     if (state.cloudSyncQueued) {
       state.cloudSyncQueued = false;
-      setTimeout(function () { cloudSyncNow({ silent: true, force: true }); }, 100);
+      setTimeout(function () { cloudSyncNow({ silent: true, force: true }); }, 10);
     }
     renderCloudPanel();
   }
@@ -960,10 +1021,9 @@ function setupCloudAutoSync() {
   const cfg = state.cloudConfig || {};
   if (!cfg.autoSync || !cfg.token) return;
   state.cloudSyncTimer = setInterval(function () {
-    if (typeof document !== 'undefined' && document.hidden) return;
     const current = state.cloudConfig || {};
     if (current.autoSync && current.token && !state.cloudSyncing) cloudSyncNow({ silent: true, force: false });
-  }, 5000);
+  }, 500);
 }
 
 function bindCloudEvents() {
@@ -1564,7 +1624,7 @@ async function runUpdateInstall() {
     try {
       await window.__TAURI__.core.invoke('md_update_install', { url: url });
       if (status) {
-        status.textContent = 'Installation lancee... L application va se fermer.';
+        status.textContent = 'Installation lancee... L application va redemarrer automatiquement.';
         status.className = 'tool-status is-busy';
       }
     } catch (error) {
@@ -2093,6 +2153,7 @@ function folderDocs(path, recursive) {
 }
 
 async function persistDocFolders() {
+  if (!state.cloudApplying) state.cloudLocalVersion = (state.cloudLocalVersion || 0) + 1;
   await storage.setSetting('doc_folders_v1', JSON.stringify(state.docFolders || {}));
   await storage.setSetting('custom_folders_v1', JSON.stringify(state.customFolders || []));
   markCloudDirty();
@@ -2102,7 +2163,7 @@ function renderBreadcrumbHtml(path, attrName) {
   const base = normalizeFolderPath(path);
   if (!base) return '';
   const parts = base.split('/');
-  let html = '<button type="button" class="crumb-btn" ' + attrName + '="' + escapeHtml(folderParent(base)) + '" title="Dossier parent">/../</button>';
+  let html = '<button type="button" class="crumb-btn" ' + attrName + '="" title="Revenir à la racine (glisser un élément ici pour le remettre à la racine)">Racine</button>';
   let cur = '';
   parts.forEach(function (part, index) {
     cur = cur ? cur + '/' + part : part;
@@ -2861,6 +2922,7 @@ function renderDoc(current) {
     renderHistoryPanel();
   }
   setSaveLabel('Prêt', 'idle');
+  scheduleProofread(350);
 }
 
 function updateSubline() {
@@ -2938,7 +3000,6 @@ function setRightPanelTab(tab) {
     clearStatsHighlightOnly();
     setProofTab(state.proofTab);
   } else {
-    clearProofHighlights();
     clearCommentHighlights();
   }
   if (state.rightPanelTab === 'image') renderImagePanel();
@@ -3443,7 +3504,7 @@ function clearProofHighlights() {
 function applyProofHighlights() {
   if (!window.CSS || !CSS.highlights || typeof Highlight === 'undefined') return;
   clearProofHighlights();
-  if (state.rightPanelTab !== 'proof' || state.proofTab !== 'corrections' || !state.proofAnalyzed || state.proofSource !== 'dom' || !state.proofMap) return;
+  if (!state.proofAnalyzed || state.proofSource !== 'dom' || !state.proofMap) return;
   const spell = new Highlight();
   const gram = new Highlight();
   const current = new Highlight();
@@ -3709,8 +3770,8 @@ function setProofTab(tab) {
   if (proofContent) proofContent.classList.toggle('hidden', state.proofTab !== 'corrections');
   if (commentsContent) commentsContent.classList.toggle('hidden', state.proofTab !== 'comments');
   if (state.proofTab === 'comments') {
-    clearProofHighlights();
     state.proofCurrentIndex = -1;
+    applyProofHighlights();
     renderCommentsPanel();
     applyCommentHighlights();
   } else {
@@ -3978,7 +4039,7 @@ async function runProofread() {
   try {
     let grammar = null;
     try {
-      grammar = await import('./grammar.js?v=8.0.2');
+      grammar = await import('./grammar.js?v=8.0.3i');
     } catch (importError) {
       // Deuxieme tentative sans cache (module absent au moment du premier chargement,
       // ou serveur d'apercu redemarre entre-temps).
@@ -4010,7 +4071,8 @@ async function runProofread() {
 function scheduleProofread(delay) {
   clearTimeout(state.proofTimer);
   state.proofTimer = setTimeout(function () {
-    if (state.rightPanelTab === 'proof' && !state.proofBusy) runProofread();
+    if (state.view !== 'editor' || !state.current || state.proofBusy) return;
+    runProofread();
   }, typeof delay === 'number' ? delay : 900);
 }
 
@@ -4018,6 +4080,8 @@ function invalidateProof() {
   const wasActive = state.proofAnalyzed || state.proofMatches.length > 0;
   clearTimeout(state.proofTimer);
   clearProofHighlights();
+  state.proofGeneration += 1;
+  state.proofBusy = false;
   state.proofAnalyzed = false;
   state.proofStale = true;
   state.proofMatches = [];
@@ -4025,10 +4089,8 @@ function invalidateProof() {
   state.proofMap = null;
   state.proofText = '';
   state.proofCurrentIndex = -1;
-  if (state.rightPanelTab === 'proof') {
-    if (wasActive || state.proofStale) renderProofPanel();
-    scheduleProofread(900);
-  }
+  if (state.rightPanelTab === 'proof' && (wasActive || state.proofStale)) renderProofPanel();
+  scheduleProofread(900);
 }
 
 function openDocumentDictionary() {
@@ -4225,7 +4287,7 @@ function openStatsContextMenu(x, y, entry) {
 
 function openHighlightContextMenuAt(x, y) {
   let entry = null;
-  if (state.rightPanelTab === 'proof' && state.proofAnalyzed) {
+  if (state.proofAnalyzed && state.proofSource === 'dom') {
     entry = findProofMatchAtPoint(x, y);
   }
   if (entry) {
@@ -4537,7 +4599,7 @@ let synonymsPromise = null;
 function ensureSynonyms() {
   if (synonymsData) return Promise.resolve(synonymsData);
   if (!synonymsPromise) {
-    synonymsPromise = import('./synonyms.js?v=8.0.2').then(function (mod) {
+    synonymsPromise = import('./synonyms.js?v=8.0.3i').then(function (mod) {
       try {
         synonymsData = JSON.parse(mod.SYNONYMS_TEXT || '{}');
       } catch (e) {
@@ -4574,7 +4636,7 @@ let lexiqueIndexCache = null;
 function ensureLexique() {
   if (lexiqueData) return Promise.resolve(lexiqueData);
   if (!lexiquePromise) {
-    lexiquePromise = import('./lexique.js?v=8.0.2').then(function (mod) {
+    lexiquePromise = import('./lexique.js?v=8.0.3i').then(function (mod) {
       try {
         lexiqueData = JSON.parse(mod.LEXIQUE_TEXT || '{}');
       } catch (e) {
@@ -4874,7 +4936,7 @@ function replaceContextWord(replacement) {
 function ensureDictionary() {
   if (isDictionaryLoaded()) return Promise.resolve();
   if (!dictionaryPromise) {
-    dictionaryPromise = import('./dictionary.js?v=8.0.2').then(function (mod) {
+    dictionaryPromise = import('./dictionary.js?v=8.0.3i').then(function (mod) {
       const words = String(mod.DICTIONARY_TEXT || '').split('\n');
       const frequent = String(mod.FREQUENT_TEXT || '').split('\n');
       setDictionary(words, frequent);
@@ -6403,12 +6465,28 @@ async function countImageUsage(imageId) {
   return count;
 }
 
+async function loadMediaReferences() {
+  const all = await storage.listDocs(false);
+  const docs = [];
+  for (let i = 0; i < all.length; i++) {
+    const doc = await storage.loadDoc(all[i].id);
+    if (doc) docs.push(doc);
+  }
+  if (state.current && state.current.id && state.current.deletedAt == null) {
+    const current = { id: state.current.id, title: state.current.title || 'Sans titre', markdown: state.current.markdown || '', deletedAt: null };
+    const idx = docs.findIndex(function (doc) { return doc.id === current.id; });
+    if (idx >= 0) docs[idx] = current; else docs.push(current);
+  }
+  return collectMediaReferences(docs);
+}
+
 async function ensureAttachmentsLoaded() {
   state.attachments = await storage.listAttachments();
   return state.attachments;
 }
 
 async function persistMediaFolders() {
+  if (!state.cloudApplying) state.cloudLocalVersion = (state.cloudLocalVersion || 0) + 1;
   const seen = {};
   state.mediaFolders = (state.mediaFolders || []).map(normalizeFolderPath).filter(function (path) {
     if (!path || seen[path]) return false;
@@ -6483,6 +6561,7 @@ async function renderImagesPanel() {
   for (let i = 0; i < state.images.length; i++) {
     imageDataMap[state.images[i].id] = await loadImageData(state.images[i].id);
   }
+  const mediaRefs = await loadMediaReferences();
   const knownFolders = mediaFolderPaths();
   if (state.mediaFolderPath && knownFolders.indexOf(normalizeFolderPath(state.mediaFolderPath)) === -1) state.mediaFolderPath = '';
   const base = normalizeFolderPath(state.mediaFolderPath);
@@ -6491,37 +6570,45 @@ async function renderImagesPanel() {
 
   function imageCardHtml(meta, showFolder) {
     const data = imageDataMap[meta.id] || '';
-    const armed = state.pendingImageDeleteId === meta.id;
+    const lockedBy = mediaLockedBy('image', meta.id, mediaRefs);
+    const locked = lockedBy.length > 0;
+    const armed = !locked && state.pendingImageDeleteId === meta.id;
     const folder = normalizeFolderPath(meta.folder || '');
     const folderMeta = showFolder && folder ? ' · ' + escapeHtml(folder) : '';
-    return '<div class="img-lib-card" data-image-id="' + escapeHtml(meta.id) + '" draggable="true" data-media-kind="image">' +
+    const lockMeta = locked ? '<span class="media-lock-note" title="' + escapeHtml(lockedBy.join(', ')) + '">🔒 Utilisé dans ' + lockedBy.length + ' document' + (lockedBy.length > 1 ? 's' : '') + '</span>' : '';
+    const lockAttrs = locked ? ' disabled title="' + escapeHtml('Verrouillé : utilisé dans ' + lockedBy.join(', ')) + '"' : '';
+    return '<div class="img-lib-card' + (locked ? ' is-locked' : '') + '" data-image-id="' + escapeHtml(meta.id) + '" draggable="true" data-media-kind="image">' +
       '<div class="img-lib-thumb">' + (data ? '<img src="' + escapeHtml(data) + '" alt="">' : '<span class="stats-empty">Aperçu indisponible</span>') + '</div>' +
       '<div class="img-lib-meta"><strong title="' + escapeHtml(meta.name) + '">' + escapeHtml(meta.name) + '</strong>' +
-        '<span>' + (meta.width || '?') + ' × ' + (meta.height || '?') + ' · ' + formatBytes(meta.size) + folderMeta + '</span></div>' +
+        '<span>' + (meta.width || '?') + ' × ' + (meta.height || '?') + ' · ' + formatBytes(meta.size) + folderMeta + '</span>' + lockMeta + '</div>' +
       mediaFolderSelectHtml('img', meta, folder) +
       '<div class="img-lib-actions">' +
         '<button class="btn btn-accent" type="button" data-img-lib-action="insert" data-image-id="' + escapeHtml(meta.id) + '">Insérer</button>' +
         '<button class="btn btn-ghost" type="button" data-img-lib-action="rename" data-image-id="' + escapeHtml(meta.id) + '">Renommer</button>' +
-        '<button class="btn btn-quiet' + (armed ? ' is-armed' : '') + '" type="button" data-img-lib-action="delete" data-image-id="' + escapeHtml(meta.id) + '">' + (armed ? 'Confirmer ?' : 'Supprimer') + '</button>' +
+        '<button class="btn btn-quiet' + (locked ? ' is-locked' : (armed ? ' is-armed' : '')) + '" type="button" data-img-lib-action="delete" data-image-id="' + escapeHtml(meta.id) + '"' + lockAttrs + '>' + (locked ? 'Verrouillé' : (armed ? 'Confirmer ?' : 'Supprimer')) + '</button>' +
       '</div>' +
     '</div>';
   }
 
   function fileCardHtml(meta, showFolder) {
-    const armed = state.pendingAttachmentDeleteId === meta.id;
+    const lockedBy = mediaLockedBy('file', meta.id, mediaRefs);
+    const locked = lockedBy.length > 0;
+    const armed = !locked && state.pendingAttachmentDeleteId === meta.id;
     const folder = normalizeFolderPath(meta.folder || '');
     const folderMeta = showFolder && folder ? ' · ' + escapeHtml(folder) : '';
-    return '<div class="file-lib-card" data-file-id="' + escapeHtml(meta.id) + '" draggable="true" data-media-kind="file">' +
+    const lockMeta = locked ? '<span class="media-lock-note" title="' + escapeHtml(lockedBy.join(', ')) + '">🔒 Utilisé dans ' + lockedBy.length + ' document' + (lockedBy.length > 1 ? 's' : '') + '</span>' : '';
+    const lockAttrs = locked ? ' disabled title="' + escapeHtml('Verrouillé : utilisé dans ' + lockedBy.join(', ')) + '"' : '';
+    return '<div class="file-lib-card' + (locked ? ' is-locked' : '') + '" data-file-id="' + escapeHtml(meta.id) + '" draggable="true" data-media-kind="file">' +
       '<span class="file-lib-badge" aria-hidden="true">' + escapeHtml(attachmentExtension(meta.name)) + '</span>' +
       '<div class="file-lib-main">' +
         '<div class="img-lib-meta"><strong title="' + escapeHtml(meta.name) + '">' + escapeHtml(meta.name) + '</strong>' +
-          '<span>' + formatBytes(meta.size) + ' · ' + escapeHtml(formatRelative(meta.createdAt)) + folderMeta + '</span></div>' +
+          '<span>' + formatBytes(meta.size) + ' · ' + escapeHtml(formatRelative(meta.createdAt)) + folderMeta + '</span>' + lockMeta + '</div>' +
         mediaFolderSelectHtml('file', meta, folder) +
         '<div class="img-lib-actions file-lib-actions">' +
           '<button class="btn btn-accent" type="button" data-file-lib-action="insert" data-file-id="' + escapeHtml(meta.id) + '" title="Insérer un lien téléchargeable dans le document">Lien</button>' +
           '<button class="btn btn-ghost" type="button" data-file-lib-action="download" data-file-id="' + escapeHtml(meta.id) + '">Télécharger</button>' +
           '<button class="btn btn-ghost" type="button" data-file-lib-action="rename" data-file-id="' + escapeHtml(meta.id) + '">Renommer</button>' +
-          '<button class="btn btn-quiet' + (armed ? ' is-armed' : '') + '" type="button" data-file-lib-action="delete" data-file-id="' + escapeHtml(meta.id) + '">' + (armed ? 'Confirmer ?' : 'Supprimer') + '</button>' +
+          '<button class="btn btn-quiet' + (locked ? ' is-locked' : (armed ? ' is-armed' : '')) + '" type="button" data-file-lib-action="delete" data-file-id="' + escapeHtml(meta.id) + '"' + lockAttrs + '>' + (locked ? 'Verrouillé' : (armed ? 'Confirmer ?' : 'Supprimer')) + '</button>' +
         '</div>' +
       '</div>' +
     '</div>';
@@ -6701,6 +6788,11 @@ async function handleImageLibraryClick(event) {
     return;
   }
   if (action === 'delete') {
+    const lockedBy = mediaLockedBy('image', id, await loadMediaReferences());
+    if (lockedBy.length) {
+      await infoDialog('Suppression impossible', 'L’image « ' + (meta.name || id) + ' » est verrouillée car elle est référencée dans : ' + lockedBy.join(', ') + '. Retirez la référence avant de la supprimer.');
+      return;
+    }
     if (state.pendingImageDeleteId !== id) {
       state.pendingImageDeleteId = id;
       await renderImagesPanel();
@@ -6763,6 +6855,11 @@ async function handleFileLibraryClick(event) {
     return;
   }
   if (action === 'delete') {
+    const lockedBy = mediaLockedBy('file', id, await loadMediaReferences());
+    if (lockedBy.length) {
+      await infoDialog('Suppression impossible', 'Le fichier « ' + (meta.name || id) + ' » est verrouillé car il est référencé dans : ' + lockedBy.join(', ') + '. Retirez la référence avant de le supprimer.');
+      return;
+    }
     if (state.pendingAttachmentDeleteId !== id) {
       state.pendingAttachmentDeleteId = id;
       await renderImagesPanel();
@@ -9331,7 +9428,7 @@ function renderHelpTool() {
       '<p>Sur une sélection : Gras, Italique, Lien, Commenter, Insérer lien/image/tableau, Couper / Copier / Coller / Tout sélectionner. Sur un lien : Ouvrir le lien, Modifier le lien. En mode Commentaires du relecteur, « Commenter la sélection » apparaît en premier et les options de mise en forme sont masquées.</p>' },
     { id: 'help-left', title: 'Colonne de gauche', html:
       '<p>La bibliothèque regroupe Documents, Fichiers (images et documents téléchargeables), Corbeille, Historique et Paramètres. L’onglet Docs permet de revenir aux documents.</p>' +
-      '<p><strong>Documents :</strong> dossiers et sous-dossiers, fil d’Ariane cliquable avec <code>/../</code>, glisser-déposer d’un document ou d’un dossier sur un dossier, clic sur une tuile pour déplier ses actions (Ouvrir, Renommer, Exporter, Lien de partage, Dupliquer, Dossier). L’étoile garde un document toujours visible à la racine ; l’icône cloud crée un lien de partage unique ; la poubelle met à la corbeille.</p>' +
+      '<p><strong>Documents :</strong> dossiers et sous-dossiers, fil d’Ariane cliquable avec <code>Racine</code>, glisser-déposer d’un document ou d’un dossier sur un dossier ou sur la racine (fil d’Ariane ou zone vide de la liste), clic sur une tuile pour déplier ses actions (Ouvrir, Renommer, Exporter, Lien de partage, Dupliquer, Dossier). L’étoile garde un document toujours visible à la racine ; l’icône cloud crée un lien de partage unique ; la poubelle met à la corbeille.</p>' +
       '<p><strong>Fichiers :</strong> un seul bouton Importer pour les images et les documents téléchargeables ; mêmes dossiers, glisser-déposer et fil d’Ariane. Un lien <code>file:&lt;id&gt;</code> inséré dans le texte télécharge le document au clic.</p>' +
       '<p><strong>Corbeille :</strong> cliquer sur un document en corbeille l’affiche en lecture seule ; les modifications ne sont pas prises en compte. Restaurez-le pour l’éditer.</p>' +
       '<p><strong>Paramètres :</strong> cliquez sur le titre d’une tuile pour la réduire ou la développer.</p>' },
@@ -9860,6 +9957,7 @@ function bindEvents() {
     });
     docSwitchList.addEventListener('dragend', function () {
       document.querySelectorAll('.is-dragging, .is-drop-target').forEach(function (el) { el.classList.remove('is-dragging', 'is-drop-target'); });
+      docSwitchList.classList.remove('is-drop-root');
       state.dragPayload = null;
     });
     const handleDocDropTarget = async function (target, targetFolder) {
@@ -9868,32 +9966,40 @@ function bindEvents() {
       if (payload.kind === 'doc') await moveDocToFolder(payload.id, targetFolder);
       else if (payload.kind === 'doc-folder') await moveDocFolderTo(payload.path, targetFolder);
       state.dragPayload = null;
+      docSwitchList.classList.remove('is-drop-root');
       document.querySelectorAll('.is-dragging, .is-drop-target').forEach(function (el) { el.classList.remove('is-dragging', 'is-drop-target'); });
       renderDocSwitcher();
     };
     docSwitchList.addEventListener('dragenter', function (event) {
-      const target = event.target.closest('.folder-row[data-folder]');
-      if (!target || !state.dragPayload) return;
+      if (!state.dragPayload) return;
       event.preventDefault();
-      target.classList.add('is-drop-target');
+      const target = event.target.closest('.folder-row[data-folder]');
+      if (target) target.classList.add('is-drop-target');
+      else docSwitchList.classList.add('is-drop-root');
     });
     docSwitchList.addEventListener('dragover', function (event) {
-      const target = event.target.closest('.folder-row[data-folder]');
-      if (!target || !state.dragPayload) return;
+      if (!state.dragPayload) return;
       event.preventDefault();
       if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
+      const target = event.target.closest('.folder-row[data-folder]');
       document.querySelectorAll('.is-drop-target').forEach(function (el) { if (el !== target) el.classList.remove('is-drop-target'); });
-      target.classList.add('is-drop-target');
+      if (target) {
+        docSwitchList.classList.remove('is-drop-root');
+        target.classList.add('is-drop-target');
+      } else {
+        docSwitchList.classList.add('is-drop-root');
+      }
     });
     docSwitchList.addEventListener('dragleave', function (event) {
       const target = event.target.closest('.folder-row[data-folder]');
       if (target && !target.contains(event.relatedTarget)) target.classList.remove('is-drop-target');
+      if (!docSwitchList.contains(event.relatedTarget)) docSwitchList.classList.remove('is-drop-root');
     });
     docSwitchList.addEventListener('drop', async function (event) {
-      const target = event.target.closest('.folder-row[data-folder]');
-      if (!target) return;
+      if (!state.dragPayload) return;
       event.preventDefault();
-      await handleDocDropTarget(target, target.getAttribute('data-folder'));
+      const target = event.target.closest('.folder-row[data-folder]');
+      await handleDocDropTarget(target, target ? target.getAttribute('data-folder') : '');
     });
   }
   if (docPathEl) {
@@ -10701,6 +10807,7 @@ function bindEvents() {
     });
     leftFilesPanel.addEventListener('dragend', function () {
       document.querySelectorAll('.is-dragging, .is-drop-target').forEach(function (el) { el.classList.remove('is-dragging', 'is-drop-target'); });
+      leftFilesPanel.classList.remove('is-drop-root');
       state.dragPayload = null;
     });
     const mediaDroppable = function (event) {
@@ -10711,31 +10818,38 @@ function bindEvents() {
       return null;
     };
     leftFilesPanel.addEventListener('dragenter', function (event) {
-      const target = mediaDroppable(event);
-      if (!target || !state.dragPayload) return;
+      if (!state.dragPayload) return;
       event.preventDefault();
-      target.el.classList.add('is-drop-target');
+      const target = mediaDroppable(event);
+      if (target) target.el.classList.add('is-drop-target');
+      else leftFilesPanel.classList.add('is-drop-root');
     });
     leftFilesPanel.addEventListener('dragover', function (event) {
-      const target = mediaDroppable(event);
-      if (!target || !state.dragPayload) return;
+      if (!state.dragPayload) return;
       event.preventDefault();
       if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
-      document.querySelectorAll('.is-drop-target').forEach(function (el) { if (el !== target.el) el.classList.remove('is-drop-target'); });
-      target.el.classList.add('is-drop-target');
+      const target = mediaDroppable(event);
+      document.querySelectorAll('.is-drop-target').forEach(function (el) { if (!target || el !== target.el) el.classList.remove('is-drop-target'); });
+      if (target) {
+        leftFilesPanel.classList.remove('is-drop-root');
+        target.el.classList.add('is-drop-target');
+      } else {
+        leftFilesPanel.classList.add('is-drop-root');
+      }
     });
     leftFilesPanel.addEventListener('dragleave', function (event) {
       const target = mediaDroppable(event);
       if (target && !target.el.contains(event.relatedTarget)) target.el.classList.remove('is-drop-target');
+      if (!leftFilesPanel.contains(event.relatedTarget)) leftFilesPanel.classList.remove('is-drop-root');
     });
     leftFilesPanel.addEventListener('drop', async function (event) {
-      const target = mediaDroppable(event);
-      if (!target) return;
-      event.preventDefault();
       const payload = state.dragPayload;
       if (!payload) return;
-      const dest = normalizeFolderPath(target.folder);
+      event.preventDefault();
+      const target = mediaDroppable(event);
+      const dest = normalizeFolderPath(target ? target.folder : '');
       state.dragPayload = null;
+      leftFilesPanel.classList.remove('is-drop-root');
       document.querySelectorAll('.is-dragging, .is-drop-target').forEach(function (el) { el.classList.remove('is-dragging', 'is-drop-target'); });
       if (payload.kind === 'media-folder') await moveMediaFolderTo(payload.path, dest);
       else if (payload.kind === 'image' || payload.kind === 'file') await moveMediaItemToFolder(payload.kind, payload.id, dest);

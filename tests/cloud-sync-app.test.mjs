@@ -20,9 +20,11 @@ const groups = {
     check('sync state', app.includes('cloudSyncDebounce: null') && app.includes('cloudSyncQueued: false') && app.includes('cloudDirty: false') && app.includes('cloudApplying: false'));
     check('dirty helper', app.includes('function markCloudDirty()'));
     check('debounced schedule', app.includes('function scheduleCloudSync(reason)') && app.includes("cloudSyncNow({ silent: true, force: true, reason: reason || 'auto' })"));
-    check('revision check', app.includes('await client.revision()') && app.includes('force: false'));
+    check('syncOnce direct', app.includes('await client.syncOnce(local, baseline, {})'));
     check('conflict history helper', app.includes('async function applyCloudConflictHistory(conflicts)') && app.includes('conflict.action !== \'history\''));
-    check('polling interval 5s', app.includes('}, 5000);'));
+    check('polling interval 500ms', app.includes('}, 500);'));
+    check('revision poll skip', app.includes('if (!force && !state.cloudDirty)') && app.includes('client.revision()'));
+    check('local change during sync kept', app.includes('cloudLocalVersion') && app.includes('state.cloudSyncQueued = true;'));
     check('startup dirty', app.includes('state.cloudDirty = Boolean(state.cloudConfig.token);'));
   },
   hooks: () => {
@@ -30,7 +32,7 @@ const groups = {
     check('mutation hooks', calls >= 8);
     check('visibility listener', app.includes("document.addEventListener('visibilitychange'"));
     check('focus listener', app.includes("window.addEventListener('focus'"));
-    check('auto sync label', html.includes('toutes les 5 s'));
+    check('auto sync label', html.includes('quasi-instantanée'));
     check('conflict status wording', app.includes("conservé(s) dans l\\'historique"));
   }
 };

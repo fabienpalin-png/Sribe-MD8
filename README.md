@@ -50,7 +50,8 @@ La version 7 reste intacte dans `MD7/` (sauvegarde) ; la maquette validée est d
   document = curseur dans le titre ; tuiles Documents dépliables au clic (Ouvrir, Renommer,
   Exporter, Lien de partage, Dupliquer, Dossier) avec étoile (toujours visible à la racine),
   lien cloud et poubelle ; glisser-déposer des documents/dossiers et des images/fichiers ;
-  fil d’Ariane cliquable `/../` ; bouton Importer unique dans Fichiers ; corbeille en lecture
+  fil d’Ariane cliquable `Racine` et dépôt sur `Racine` ou la zone vide de la liste pour remettre
+  un document, un dossier ou un fichier à la racine ; bouton Importer unique dans Fichiers ; corbeille en lecture
   impossible (« Modification impossible ») ; Paramètres repliables au clic sur le titre ;
   sommaire avec recherche seule, `Ctrl+F` limité à Rechercher/Remplacer ; menu contextuel
   Commentaires (Commenter en premier, sans mise en forme) et **lien de relecture web** épuré
@@ -109,8 +110,9 @@ La version 7 reste intacte dans `MD7/` (sauvegarde) ; la maquette validée est d
   choix **Mon serveur / Serveur Bêta test (OVH)**, e-mail et bouton **Demander l’accès** (envoi
   d’une demande à `request.php`). Côté serveur, l’approbation d’une demande crée l’invitation et
   envoie le lien de connexion par e-mail (`mail.local.php`), avec bouton de renvoi.
-- En attente : déploiement effectif sur OVH/Pi (mini-site, serveur cloud) et build des binaires
-  Windows/macOS/Linux/Android/iOS.
+- En attente : déploiement effectif sur OVH/Pi (mini-site, serveur cloud), build des binaires
+  Windows/macOS/Linux/Android/iOS, et wrapper mobile pour les stores (PWA déjà fonctionnelle,
+  voir « Applications mobiles » ci-dessous).
 
 ## Ce qui fonctionne dans ce prototype (étape 2 → 3)
 
@@ -295,3 +297,14 @@ MD8/v1/
 4. Fichiers système natifs (ouvrir/enregistrer `.md`, association), sauvegarde/export.
 5. Projet livre/chapitres et compilation PDF/DOCX/EPUB.
 6. Profils d'hébergement (auto-hébergé FTP+MySQL, Drive Nextcloud, etc.) puis version cloud.
+
+## Applications mobiles (iOS / Android)
+
+En attendant les applications natives, **l'application web s'installe comme une PWA** (Progressive Web App) :
+
+- **Android** : ouvrir l'app dans Chrome, appuyer sur ⋮ → « Installer l'application »
+- **iOS / iPadOS** : ouvrir l'app dans Safari, appuyer sur Partager → « Sur l'écran d'accueil »
+
+Le manifeste (`manifest.webmanifest`) et le service worker (`service-worker.js`) sont déjà en place sur les deux sites (`site/` et `v1/site/`). Les icônes sont dans `icons/`.
+
+Un **wrapper Tauri pour mobile** sera produit pour les boutiques d'applications quand la version bureau sera stabilisée (étape 7 de CADRAGE.md).

@@ -30,6 +30,11 @@ const groups = {
     check('render cloud panel calls banner', app.includes('renderWebBanner();'));
     check('login modal function', app.includes('function openCloudLoginModal()'));
     check('modal fields', app.includes('modal-cloud-email') && app.includes('modal-cloud-request-btn') && app.includes('modal-cloud-link') && app.includes('modal-cloud-connect-btn'));
+    check('web disconnect warning', app.includes('Se déconnecter et effacer le cache ?') && app.includes('Exporter une sauvegarde (JSON)'));
+    check('web disconnect clears cache', app.includes('localStorage.clear()') && app.includes('caches.keys()') && app.includes('window.location.reload()'));
+    check('desktop disconnect clears db', app.includes('storage.clearAll()') && app.includes('confirmDisconnectDialog'));
+    check('first connect auto sync', app.includes('cfg.autoSync = true;') && app.includes('Synchronisation automatique lancée') && !app.includes('Cliquez sur Synchroniser pour lancer la synchronisation'));
+    check('connect always syncs', (app.match(/cloudSyncNow\(\{ silent: false \}\);/g) || []).length >= 2);
   },
   events: () => {
     check('banner listeners', app.includes("$('web-banner-login-btn')") && app.includes("$('web-banner-install-btn')") && app.includes("$('web-banner-export-btn')"));

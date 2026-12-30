@@ -5,8 +5,15 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>ScribeMD 8</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2324201a'/%3E%3Cpath d='M9 10.5h14M9 15.5h10M9 20.5h12' stroke='%23f8f4ec' stroke-width='2' stroke-linecap='round'/%3E%3Ccircle cx='23.5' cy='21' r='2.4' fill='%23c9784f'/%3E%3C/svg%3E">
-  <link rel="modulepreload" href="js/dictionary.js?v=8.0.2">
-  <link rel="stylesheet" href="app.css?v=8.0.2">
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="ScribeMD">
+  <link rel="apple-touch-icon" sizes="192x192" href="icons/pwa-192.png">
+  <link rel="apple-touch-icon" sizes="512x512" href="icons/pwa-512.png">
+  <meta name="mobile-web-app-capable" content="yes">
+  <link rel="modulepreload" href="js/dictionary.js?v=8.0.3i">
+  <link rel="stylesheet" href="app.css?v=8.0.3ia">
 </head>
 <body class="app-mode">
 
@@ -307,9 +314,9 @@
                 <button class="btn btn-accent" id="cloud-connect-btn" type="button">Se connecter</button>
                 <button class="btn btn-ghost" id="cloud-test-btn" type="button">Tester le serveur</button>
                 <button class="btn btn-ghost" id="cloud-sync-btn" type="button">Synchroniser</button>
-                <button class="btn btn-quiet" id="cloud-disconnect-btn" type="button">Se déconnecter</button>
+                <button class="btn btn-ghost" id="cloud-disconnect-btn" type="button">Se déconnecter</button>
               </div>
-              <label class="cloud-check"><input type="checkbox" id="cloud-auto-sync"> Synchronisation automatique (toutes les 5 s)</label>
+              <label class="cloud-check"><input type="checkbox" id="cloud-auto-sync"> Synchronisation automatique (quasi-instantanée)</label>
               <p class="tool-status" id="cloud-status">Local — aucune connexion requise.</p>
               <p class="tool-hint" id="cloud-sync-info"></p>
               <div class="cloud-devices hidden" id="cloud-devices-block">
@@ -917,6 +924,6 @@
     <input type="file" id="font-file-input" accept=".ttf,.otf,.woff,.woff2,font/ttf,font/otf,font/woff,font/woff2" class="hidden">
   </div>
 
-  <script type="module" src="js/app.js?v=8.0.2"></script>
+  <script type="module" src="js/app.js?v=8.0.3ih"></script>
 </body>
 </html>

@@ -42,6 +42,14 @@ try {
         md8_audit($pdo, (string) $user['email'], 'device.revoke', 'device:' . $id);
         md8_json_response(200, ['ok' => true]);
     }
+    if ($action === 'logout') {
+        if ($currentDeviceId !== '') {
+            $stmt = $pdo->prepare('UPDATE md8_devices SET revoked_at = NOW() WHERE user_id = ? AND device_id = ? AND revoked_at IS NULL');
+            $stmt->execute([$userId, $currentDeviceId]);
+        }
+        md8_audit($pdo, (string) $user['email'], 'device.logout', 'device:' . $currentDeviceId);
+        md8_json_response(200, ['ok' => true]);
+    }
     if ($action === 'renew') {
         $id = (int) ($body['id'] ?? 0);
         if ($id <= 0) {

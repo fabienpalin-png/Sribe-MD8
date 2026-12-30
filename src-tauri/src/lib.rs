@@ -237,6 +237,14 @@ fn md_setting_set(state: State<DbState>, key: String, value: String) -> Result<(
 }
 
 #[tauri::command]
+fn md_db_clear(state: State<DbState>) -> Result<(), String> {
+    let conn = state.0.lock().map_err(|e| e.to_string())?;
+    conn.execute_batch("DELETE FROM documents; DELETE FROM settings;")
+        .map_err(|e| e.to_string())?;
+    Ok(())
+}
+
+#[tauri::command]
 fn md8_deep_link_startup(app: tauri::AppHandle) -> Vec<String> {
     #[cfg(desktop)]
     {
@@ -287,6 +295,7 @@ pub fn run() {
             md_doc_pin,
             md_setting_get,
             md_setting_set,
+            md_db_clear,
             fs_commands::md_file_open_dialog,
             fs_commands::md_file_save_dialog,
             fs_commands::md_file_read,

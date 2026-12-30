@@ -5254,23 +5254,14 @@ html.dark .history-preview { background: rgba(255, 255, 255, .03); }
 
 /* Surlignage coloré des fautes dans le document */
 ::highlight(md-proof) {
-  text-decoration: underline wavy rgba(120, 105, 84, .8);
-  text-underline-offset: 3px;
-  text-decoration-skip-ink: auto;
   background-color: rgba(120, 105, 84, .06);
   color: inherit;
 }
 ::highlight(md-proof-spell) {
-  text-decoration: underline wavy #cf5636;
-  text-underline-offset: 3px;
-  text-decoration-skip-ink: auto;
   background-color: rgba(207, 86, 54, .12);
   color: inherit;
 }
 ::highlight(md-proof-gram) {
-  text-decoration: underline wavy #b47a1f;
-  text-underline-offset: 3px;
-  text-decoration-skip-ink: auto;
   background-color: rgba(180, 122, 31, .14);
   color: inherit;
 }
@@ -6286,6 +6277,9 @@ html.dark .tool-card { background: rgba(255, 255, 255, .025); }
 }
 html.dark .img-lib-rename-input { background: var(--paper-soft); }
 .img-lib-actions .btn.is-armed { background: var(--accent); color: #fff; border-color: var(--accent); }
+.media-lock-note { color: var(--accent-strong) !important; font-weight: 600; }
+.img-lib-actions .btn.is-locked { opacity: .65; cursor: not-allowed; }
+.img-lib-card.is-locked, .file-lib-card.is-locked { border-style: dashed; }
 .about-tool { padding: 4px 2px; }
 .about-tool h3 { margin: 0 0 4px; font-family: var(--serif); font-size: 18px; font-weight: 600; }
 .about-tool p { margin: 0 0 8px; font-size: 11px; line-height: 1.55; color: var(--muted); }
@@ -6418,6 +6412,8 @@ html.dark .lib-icon-btn { background: rgba(255, 255, 255, .04); }
 .lib-icon-btn.wide { width: auto; font-size: 9px; }
 .lib-icon-btn.is-armed {
   width: auto;
+  flex: 0 0 auto;
+  white-space: nowrap;
   padding: 0 6px;
   background: var(--accent);
   border-color: var(--accent);
@@ -7295,6 +7291,8 @@ html.dark .shortcut-editor-key { background: var(--paper-deep); }
 .crumb-sep { color: var(--faint); }
 .crumb-current { color: var(--muted); padding: 1px 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .crumb-btn.is-drop-target,
+#doc-switch-list.is-drop-root,
+#left-files-panel.is-drop-root,
 .folder-row.is-drop-target,
 .doc-tile.is-drop-target,
 .img-lib-card.is-drop-target,
@@ -7578,6 +7576,7 @@ html.dark .md-cheat-list > div { background: rgba(255, 255, 255, .03); }
 .folder-toggle { cursor: pointer; }
 .folder-toggle:hover { background: var(--accent-wash); }
 .folder-row .folder-open-btn { padding-left: 0; }
+.folder-row .lib-side-actions { flex: 0 0 auto; flex-wrap: nowrap; }
 .folder-row .folder-symbol { display: none; }
 
 /* Panneaux d'export dans les tuiles */
@@ -8215,7 +8214,9 @@ html.dark .editor-toc { border-left-color: var(--line); }
   outline-offset: -1px;
 }
 html.dark #doc-switch-list .folder-row.is-drop-target,
+html.dark #doc-switch-list.is-drop-root,
 html.dark #left-files-panel .folder-row.is-drop-target,
+html.dark #left-files-panel.is-drop-root,
 html.dark .crumb-btn.is-drop-target {
   background: rgba(217, 138, 106, .22) !important;
 }
@@ -8360,6 +8361,7 @@ html.dark .editor-top > #settings-open-btn.is-active { background: var(--paper-d
   height: 19px;
   padding: 2px;
 }
+#doc-switch-list .doc-tile .doc-tile-quick .lib-icon-btn.is-armed { width: auto; padding: 0 5px; }
 #doc-switch-list .doc-tile .doc-tile-quick .lib-icon-btn svg { width: 12px; height: 12px; }
 #doc-switch-list .doc-tile .doc-tile-expanded { min-width: 0; max-width: 100%; overflow: hidden; }
 

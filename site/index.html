@@ -6,6 +6,13 @@
   <title>ScribeMD 8 — Écrire, simplement</title>
   <meta name="description" content="ScribeMD 8 : éditeur Markdown local-first, hors ligne, avec synchronisation cloud optionnelle. Vos écrits restent sur votre appareil.">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2324201a'/%3E%3Cpath d='M9 10.5h14M9 15.5h10M9 20.5h12' stroke='%23f8f4ec' stroke-width='2' stroke-linecap='round'/%3E%3Ccircle cx='23.5' cy='21' r='2.4' fill='%23c9784f'/%3E%3C/svg%3E">
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="ScribeMD">
+  <link rel="apple-touch-icon" sizes="192x192" href="icons/pwa-192.png">
+  <link rel="apple-touch-icon" sizes="512x512" href="icons/pwa-512.png">
+  <meta name="mobile-web-app-capable" content="yes">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -56,7 +63,7 @@
 
     <section class="downloads" id="telecharger">
       <h2>Télécharger ScribeMD 8</h2>
-      <p class="section-sub">La version web s’ouvre dans le navigateur. Les applications de bureau et mobiles sont publiées progressivement.</p>
+      <p class="section-sub">La version web s’ouvre dans le navigateur. Les applications de bureau et mobiles sont publiées progressivement. En attendant les applications natives, <strong>l’application web s’installe comme une application mobile</strong> sur Android et iOS.</p>
       <div class="grid download-grid">
         <article class="download-card">
           <div class="platform">Web</div>
@@ -85,14 +92,14 @@
         <article class="download-card">
           <div class="platform">Android</div>
           <h3>Application mobile</h3>
-          <p>À venir après la version bureau.</p>
-          <a class="btn" data-download="android" href="#">Bientôt disponible</a>
+          <p><svg class="pwa-icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2v8m0 0l-3-3m3 3l3-3M4 14v2a1 1 0 001 1h10a1 1 0 001-1v-2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg> <strong>Installez l’application web</strong> : ouvrez l’app dans Chrome, appuyez sur ⋮ &gt; « Installer l’application ». Application native à venir.</p>
+          <a class="btn btn-primary" id="download-android-pwa" href="#" target="_blank" rel="noopener">Ouvrir → Installer</a>
         </article>
         <article class="download-card">
           <div class="platform">iOS / iPadOS</div>
           <h3>Application mobile</h3>
-          <p>À venir ; synchronisation via le serveur ou les fichiers iCloud Drive.</p>
-          <a class="btn" data-download="ios" href="#">Bientôt disponible</a>
+          <p><svg class="pwa-icon" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2v8m0 0l-3-3m3 3l3-3M4 14v2a1 1 0 001 1h10a1 1 0 001-1v-2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg> <strong>Installez l’application web</strong> : ouvrez l’app dans Safari, tapez Partager &gt; « Sur l’écran d’accueil ». Application native à venir.</p>
+          <a class="btn btn-primary" id="download-ios-pwa" href="#" target="_blank" rel="noopener">Ouvrir → Installer</a>
         </article>
       </div>
       <p class="mirror">Hôte de secours : <a id="pi-link" href="#">Pi</a></p>

@@ -23,6 +23,10 @@
 - **Mac/iOS** : pas de Mac pour l'instant, mais un **iPad + un compte Apple**. iOS est donc
   une cible réelle ; il faudra un Mac (prêté, loué ou CI macOS) pour compiler/signer, ou
   passer par TestFlight.
+- **PWA comme pont mobile** : en attendant les applications natives, l'application web
+  est configurée en PWA (manifeste + service worker + icônes) pour être installable sur
+  Android et iOS directement depuis le navigateur, avec icône, lancement plein écran et
+  cache partiel hors ligne. Voir `site/`.
 - **Projet livre confirmé** : la v8 compile plusieurs documents en un **livre** (chapitres et
   parties, table des matières, exports PDF/DOCX/EPUB sobres). Les chapitres restent des
   documents Markdown de la bibliothèque.
@@ -193,7 +197,7 @@ la connexion serveur ; **Reporté** = pas prioritaire, réévalué plus tard.
 
 | Fonction 7.17 | Sort v8 | Remarque |
 |---|---|---|
-| PWA (manifeste, service worker, installation) | **V8 cloud** | Pour la version web |
+| PWA (manifeste, service worker, installation) | **V8** | Déjà en place sur `site/` et `v1/site/`. Installable sur Android/iOS. |
 | Page de téléchargement | **V8 cloud** | Ajouter macOS et iOS |
 | Multi-hôtes / bascule de secours | **V8.x** | |
 | `install.php` existant | **V8.x** | À adapter pour l'auto-hébergement |

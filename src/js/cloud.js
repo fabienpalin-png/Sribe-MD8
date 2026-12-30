@@ -2,7 +2,7 @@
 // Le document reste la source locale ; la synchronisation fusionne a trois points
 // (base locale, etat local, etat distant) et preserve les conflits par une copie locale.
 
-import { loginField } from './cloud-auth.js?v=8.0.2';
+import { loginField } from './cloud-auth.js?v=8.0.3i';
 
 export function normalizeServerUrl(value) {
   let url = String(value == null ? '' : value).trim();
@@ -87,7 +87,7 @@ export async function hashDataItem(item) {
 
 export async function hashWorkspace(workspace) {
   const ws = normalizeWorkspace(workspace);
-  const out = { docs: {}, images: {}, files: {} };
+  const out = { docs: {}, images: {}, files: {}, customFolders: ws.customFolders.slice(), mediaFolders: ws.mediaFolders.slice() };
   for (const doc of ws.docs) out.docs[doc.id] = await hashDoc(doc);
   for (const image of ws.images) out.images[image.id] = await hashDataItem(image);
   for (const file of ws.files) out.files[file.id] = await hashDataItem(file);
@@ -121,6 +121,14 @@ function collectParentFolders(path) {
     out.push(cur);
   });
   return out.slice(0, -1);
+}
+
+function mergeFolderSet(local, remote, base) {
+  if (!Array.isArray(base)) return uniqueFolders(local.concat(remote));
+  const baseMap = {};
+  uniqueFolders(base).forEach(function (path) { baseMap[path] = true; });
+  const keep = function (path, other) { return other.indexOf(path) !== -1 || !baseMap[path]; };
+  return uniqueFolders(local.filter(function (p) { return keep(p, remote); }).concat(remote.filter(function (p) { return keep(p, local); })));
 }
 
 async function mergeDocs(localDocs, remoteDocs, baseDocs, options) {
@@ -300,14 +308,14 @@ export async function mergeWorkspaces(localInput, remoteInput, baseline, options
   const imagesResult = await mergeDataItems(local.images, remote.images, base.images || {}, opts, 'image');
   const filesResult = await mergeDataItems(local.files, remote.files, base.files || {}, opts, 'file');
 
-  const mediaFolders = uniqueFolders((local.mediaFolders || []).concat(remote.mediaFolders || []).concat(
+  const mediaFolders = uniqueFolders(mergeFolderSet(local.mediaFolders || [], remote.mediaFolders || [], base.mediaFolders).concat(
     imagesResult.items.map(function (item) { return item.folder; }),
     filesResult.items.map(function (item) { return item.folder; })
   ).concat(
     imagesResult.items.reduce(function (acc, item) { return acc.concat(collectParentFolders(item.folder)); }, []),
     filesResult.items.reduce(function (acc, item) { return acc.concat(collectParentFolders(item.folder)); }, [])
   ));
-  const customFolders = uniqueFolders((local.customFolders || []).concat(remote.customFolders || []).concat(
+  const customFolders = uniqueFolders(mergeFolderSet(local.customFolders || [], remote.customFolders || [], base.customFolders).concat(
     docsResult.docs.map(function (doc) { return doc.folder; }),
     docsResult.docs.reduce(function (acc, doc) { return acc.concat(collectParentFolders(doc.folder)); }, [])
   ));
@@ -466,6 +474,10 @@ export function createCloudClient(config, fetchImpl) {
 
     async renewDevice(id) {
       return client.devRequest('renew', { id: Number(id) });
+    },
+
+    async logout() {
+      return client.devRequest('logout');
     },
 
     async pull(deviceId) {

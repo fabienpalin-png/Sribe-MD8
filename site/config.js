@@ -4,7 +4,7 @@ window.MD8_SITE_CONFIG = {
   appUrl: '/MD8-Cloud/',
   piUrl: 'https://fabiencloud.duckdns.org/MD8-Cloud/',
   downloads: {
-    windows: 'https://arts-vivants.fr/MD8-Cloud/downloads/ScribeMD_8.0.2_x64-setup.exe',
+    windows: 'https://arts-vivants.fr/MD8-Cloud/downloads/ScribeMD_8.0.3_x64-setup.exe',
     macos: '',
     linux: '',
     android: '',

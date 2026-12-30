@@ -505,6 +505,14 @@ export const storage = {
     const map = readLocalFonts();
     delete map[id];
     writeLocalFonts(map);
+  },
+
+  async clearAll() {
+    if (hasTauri()) {
+      await invoke('md_db_clear');
+      return;
+    }
+    try { localStorage.clear(); sessionStorage.clear(); } catch (e) { /* stockage indisponible */ }
   }
 };
 
